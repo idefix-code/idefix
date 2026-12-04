@@ -53,6 +53,8 @@ jobs:
         run: scripts/ci/run-tests $IDEFIX_DIR/test/HD/MachReflection -all $TESTME_OPTIONS
       - name: Sedov blast wave
         run: scripts/ci/run-tests $IDEFIX_DIR/test/HD/SedovBlastWave -all $TESTME_OPTIONS
+      - name: Forcing test
+        run: scripts/ci/run-tests $IDEFIX_DIR/test/HD/forcing -all $TESTME_OPTIONS
 
   ParabolicHydro:
     runs-on: self-hosted

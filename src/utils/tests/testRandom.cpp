@@ -57,6 +57,12 @@ IdefixArray2D<double> DrawNormal(idfx::RandomXorShift64 &rng, int nStreams,
   return draws;
 }
 
+}  // namespace
+
+// The tests are deliberately kept in the global namespace: GoogleTest's TEST
+// macro declares a static test_info_ member, and nvcc reports an unreferenced
+// member (diagnostic 177) when the test class has internal linkage.
+//
 // First N draws of a seeded stream must match the stream produced by the
 // upstream Kokkos pool. The pool keeps its state private, so comparing the
 // seeded streams is the black-box equivalent of comparing the initial state
@@ -176,5 +182,3 @@ TEST(RandomXorShift64, DistributionRangeAndMoments) {
         << "stream " << i << " reached zero";
   }
 }
-
-}  // namespace

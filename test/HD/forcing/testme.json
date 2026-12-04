@@ -1,0 +1,39 @@
+{
+  "default": {
+    "dumpname": "dump.0002.dmp",
+    "noplot": true,
+    "reconstruction": 2,
+    "single": false,
+    "mpi": false,
+    "dec": [2, 2, 2],
+    "tolerance": 0,
+    "nonRegressionTest": true,
+    "standardTest": false
+  },
+  "variants": [
+    {
+      "ini": ["idefix.ini"],
+      "multirun": [
+        {
+          "restart": false
+        },
+        {
+          "restart": true,
+          "restart_no_overwrite": ["dump.0001.dmp"]
+        }
+      ]
+    },
+    {
+      "ini": ["idefix-solenoidal.ini"],
+      "multirun": [
+        {
+          "restart": false
+        },
+        {
+          "restart": true,
+          "restart_no_overwrite": ["dump.0001.dmp"]
+        }
+      ]
+    }
+  ]
+}

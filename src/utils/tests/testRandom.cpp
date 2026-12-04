@@ -172,7 +172,8 @@ TEST(RandomXorShift64, DistributionRangeAndMoments) {
   auto stateHost =
       Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace(), rng.state());
   for (int i = 0; i < static_cast<int>(stateHost.extent(0)); i++) {
-    EXPECT_NE(stateHost(i), uint64_t(0)) << "stream " << i << " reached zero";
+    EXPECT_NE(stateHost(i), static_cast<uint64_t>(0))
+        << "stream " << i << " reached zero";
   }
 }
 

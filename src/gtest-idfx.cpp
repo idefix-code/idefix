@@ -126,13 +126,15 @@ int main(int argc, char* argv[]) {
   //ini gtest
   ::testing::InitGoogleTest(&argc, argv);
 
-  //init MPI & Kokkos with right order
+  //init MPI & Kokkos with right order (same order as in main.cpp: by default MPI
+  //is initialised before Kokkos, except on GPUs with Omnipath network where
+  //Kokkos needs to be initialised *before* the MPI layer)
   if (initKokkosBeforeMPI) {
-    ::testing::AddGlobalTestEnvironment(new MPIEnvironment(&argc, &argv));
     ::testing::AddGlobalTestEnvironment(new KokkosEnvironment(argc, argv));
+    ::testing::AddGlobalTestEnvironment(new MPIEnvironment(&argc, &argv));
   } else {
-    ::testing::AddGlobalTestEnvironment(new KokkosEnvironment(argc, argv));
     ::testing::AddGlobalTestEnvironment(new MPIEnvironment(&argc, &argv));
+    ::testing::AddGlobalTestEnvironment(new KokkosEnvironment(argc, argv));
   }
 
   //init idefix

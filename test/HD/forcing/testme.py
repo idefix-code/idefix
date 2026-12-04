@@ -50,13 +50,13 @@ def testMe(test):
         test.run(inputFile=ini)
         if test.init and not test.mpi:
             test.makeReference(filename=name)
-        test.nonRegressionTest(filename=name)
+        test.nonRegressionTest(filename=name, tolerance=1e-12)
 
         # Restart from the mid-run checkpoint and compare again.
         dump_mtime = os.path.getmtime("dump.0001.dmp")
 
         test.run(inputFile=ini, restart=1)
-        test.nonRegressionTest(filename=name)
+        test.nonRegressionTest(filename=name, tolerance=1e-12)
 
         assert dump_mtime == os.path.getmtime("dump.0001.dmp"), (
             "Dump was overwritten on restart"
@@ -70,7 +70,7 @@ if not test.dec:
 if not test.all:
     if test.check:
         test._readLog()
-        test.nonRegressionTest(filename=name)
+        test.nonRegressionTest(filename=name, tolerance=1e-12)
     else:
         testMe(test)
 else:

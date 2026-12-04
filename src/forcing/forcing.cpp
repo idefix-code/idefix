@@ -331,9 +331,6 @@ void Forcing::InitForcingParameters() {
 void Forcing::InitForcingModes() {
   idfx::pushRegion("Forcing::InitForcingModes");
 
-  real kx0 = this->kx0;
-  real ky0 = this->ky0;
-  real kz0 = this->kz0;
   EXPAND(
   IdefixArray4D<Kokkos::complex<real>> forcingModesIdir = this->forcingModesIdir; ,
   IdefixArray4D<Kokkos::complex<real>> forcingModesJdir = this->forcingModesJdir; ,

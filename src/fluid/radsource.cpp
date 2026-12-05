@@ -14,6 +14,9 @@
 void RadSource::RelativistCorrection(const real dt) {
   idfx::pushRegion("RadSource::RelativistCorrection");
 
+  // Ensure that radiation cannot be run with isothermal eos
+  #ifndef ISOTHERMAL
+
   auto UcGas = this->UcGas;
   auto VcGas = this->VcGas;
   auto UcRad = this->UcRad;
@@ -227,6 +230,8 @@ void RadSource::RelativistCorrection(const real dt) {
         UcGas(nv,k,j,i) = UGas[nv];
       }
   });
+  #endif
+  idfx::popRegion();
 }
 
 void RadSource::SourceFullImplicit(const real dt) {

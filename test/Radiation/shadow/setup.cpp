@@ -86,7 +86,6 @@ void Setup::InitFlow(DataBlock &data) {
     DataBlockHost d(data);
 
     real C_ar = idfx::units.ar;
-    real mu = muGlob;
     real rho0 = rho0Glob;
     real rho1 = rho1Glob;
     real T0 = T0Glob;

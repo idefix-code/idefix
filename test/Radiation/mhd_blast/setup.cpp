@@ -47,7 +47,6 @@ Setup::Setup(Input &input, Grid &grid, DataBlock &data, Output &output)
 void Setup::InitFlow(DataBlock &data) {
     // Create a host copy
     DataBlockHost d(data);
-    real T0 = T0Glob;
     real rho0 = rho0Glob;
     real w = wGlob;
     real r2,T;

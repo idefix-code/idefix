@@ -92,7 +92,7 @@ class DataBlockHost {
 
   DataBlockHost() = default;                  ///< Default constructor
 
-  void IniPhysics();          ///< Init the physics part of the host data block
+  void InitPhysics();          ///< Init the physics part of the host data block
 
   // The Planetary system (actually a copy from the dataBlock)
   bool haveplanetarySystem{false};

@@ -8,6 +8,7 @@
 #ifndef FORCING_FORCING_HPP_
 #define FORCING_FORCING_HPP_
 
+#include <array>
 #include <string>
 #include <vector>
 
@@ -45,7 +46,7 @@ class Forcing {
   IdefixArray4D<Kokkos::complex<real>> forcingModesIdir; ,
   IdefixArray4D<Kokkos::complex<real>> forcingModesJdir; ,
   IdefixArray4D<Kokkos::complex<real>> forcingModesKdir; )
-  std::vector<std::vector<std::string>> modeNames;
+  std::vector<std::array<std::string, 3>> modeNames;
   // Forcing terms
   IdefixArray4D<real> forcingTerm;
   IdefixArray4D<real> pristineForcingTerm;

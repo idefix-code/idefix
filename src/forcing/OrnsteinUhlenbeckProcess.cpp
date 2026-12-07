@@ -15,7 +15,7 @@ OrnsteinUhlenbeckProcesses::OrnsteinUhlenbeckProcesses() {  // Default (empty) c
 }
 
 void OrnsteinUhlenbeckProcesses::InitProcesses(std::string folder, int seed, int nSeries,
-                                                 std::vector<std::vector<std::string>> modeNames) {
+                                                 std::vector<std::array<std::string, 3>> modeNames) {
   this->names = modeNames;
   this->nSeries = nSeries;
   this->ouValues = IdefixArray2D<Kokkos::complex<real>>("ouValues", nSeries, COMPONENTS);

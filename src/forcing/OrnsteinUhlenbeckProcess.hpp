@@ -8,6 +8,7 @@
 #ifndef FORCING_ORNSTEINUHLENBECKPROCESS_HPP_
 #define FORCING_ORNSTEINUHLENBECKPROCESS_HPP_
 
+#include <array>
 #include <cstdint>
 #include <fstream>
 #include <iomanip>
@@ -21,7 +22,7 @@
 
 class OrnsteinUhlenbeckProcesses {
  private:
-  std::vector<std::vector<std::string>> names;
+  std::vector<std::array<std::string, 3>> names;
   int nSeries;
 
  public:
@@ -42,7 +43,7 @@ class OrnsteinUhlenbeckProcesses {
   IdefixHostArray2D<real> normalValuesImagHost;
 
   OrnsteinUhlenbeckProcesses();  // Default (empty) constructor
-  void InitProcesses(std::string, int, int, std::vector<std::vector<std::string>>);
+  void InitProcesses(std::string, int, int, std::vector<std::array<std::string, 3>>);
   void SetProcesses(IdefixArray2D<real>, IdefixArray2D<real>, IdefixArray2D<real>);
   void UpdateProcessesValues(real);
 

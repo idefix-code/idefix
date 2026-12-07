@@ -6,6 +6,7 @@
 // ***********************************************************************************
 
 #include <array>
+#include <format>
 #include <limits>
 #include <string>
 #include <vector>
@@ -77,36 +78,24 @@ Forcing::Forcing(Input &input, DataBlock *datain) {
           if (k_2 >= kmin*kmin && k_2 <= kmax*kmax) {
             nForcingModes++;
             k3Disovec.push_back({kx, ky, kz});
-            modeNames.push_back({"I" + std::to_string(nx) + std::to_string(ny)
-                                 + std::to_string(nz),
-                                 "J" + std::to_string(nx) + std::to_string(ny)
-                                 + std::to_string(nz),
-                                 "K" + std::to_string(nx) + std::to_string(ny)
-                                 + std::to_string(nz)});
+            modeNames.push_back({std::format("I{}{}{}", nx, ny, nz),
+                                 std::format("J{}{}{}", nx, ny, nz),
+                                 std::format("K{}{}{}", nx, ny, nz)});
             nForcingModes++;
             k3Disovec.push_back({kx, -ky, kz});
-            modeNames.push_back({"I" + std::to_string(nx) + std::to_string(-ny)
-                                 + std::to_string(nz),
-                                 "J" + std::to_string(nx) + std::to_string(-ny)
-                                 + std::to_string(nz),
-                                 "K" + std::to_string(nx) + std::to_string(-ny)
-                                 + std::to_string(nz)});
+            modeNames.push_back({std::format("I{}{}{}", nx, -ny, nz),
+                                 std::format("J{}{}{}", nx, -ny, nz),
+                                 std::format("K{}{}{}", nx, -ny, nz)});
             nForcingModes++;
             k3Disovec.push_back({kx, ky, -kz});
-            modeNames.push_back({"I" + std::to_string(nx) + std::to_string(ny)
-                                 + std::to_string(-nz),
-                                 "J" + std::to_string(nx) + std::to_string(ny)
-                                 + std::to_string(-nz),
-                                 "K" + std::to_string(nx) + std::to_string(ny)
-                                 + std::to_string(-nz)});
+            modeNames.push_back({std::format("I{}{}{}", nx, ny, -nz),
+                                 std::format("J{}{}{}", nx, ny, -nz),
+                                 std::format("K{}{}{}", nx, ny, -nz)});
             nForcingModes++;
             k3Disovec.push_back({kx, -ky, -kz});
-            modeNames.push_back({"I" + std::to_string(nx) + std::to_string(-ny)
-                                 + std::to_string(-nz),
-                                 "J" + std::to_string(nx) + std::to_string(-ny)
-                                 + std::to_string(-nz),
-                                 "K" + std::to_string(nx) + std::to_string(-ny)
-                                 + std::to_string(-nz)});
+            modeNames.push_back({std::format("I{}{}{}", nx, -ny, -nz),
+                                 std::format("J{}{}{}", nx, -ny, -nz),
+                                 std::format("K{}{}{}", nx, -ny, -nz)});
           }
         }
       }
@@ -184,20 +173,14 @@ Forcing::Forcing(Input &input, DataBlock *datain) {
           if (k_2 >= kmin*kmin && k_2 <= kmax*kmax) {
             nForcingModes++;
             k2Disovec.push_back({kx, ky, kz});
-            modeNames.push_back({"I" + std::to_string(nx) + std::to_string(ny)
-                                 + std::to_string(nz),
-                                 "J" + std::to_string(nx) + std::to_string(ny)
-                                 + std::to_string(nz),
-                                 "K" + std::to_string(nx) + std::to_string(ny)
-                                 + std::to_string(nz)});
+            modeNames.push_back({std::format("I{}{}{}", nx, ny, nz),
+                                 std::format("J{}{}{}", nx, ny, nz),
+                                 std::format("K{}{}{}", nx, ny, nz)});
             nForcingModes++;
             k2Disovec.push_back({xsign*kx, ysign*ky, zsign*kz});
-            modeNames.push_back({"I" + std::to_string(xsign*nx) + std::to_string(ysign*ny)
-                                 + std::to_string(zsign*nz),
-                                 "J" + std::to_string(xsign*nx) + std::to_string(ysign*ny)
-                                 + std::to_string(zsign*nz),
-                                 "K" + std::to_string(xsign*nx) + std::to_string(ysign*ny)
-                                 + std::to_string(zsign*nz)});
+            modeNames.push_back({std::format("I{}{}{}", xsign*nx, ysign*ny, zsign*nz),
+                                 std::format("J{}{}{}", xsign*nx, ysign*ny, zsign*nz),
+                                 std::format("K{}{}{}", xsign*nx, ysign*ny, zsign*nz)});
           }
         }
       }

@@ -17,7 +17,6 @@
 
 
 real T0Glob;
-real muGlob;
 real rho0Glob;
 real wGlob;
 
@@ -29,7 +28,6 @@ Setup::Setup(Input &input, Grid &grid, DataBlock &data, Output &output)
   T0Glob = input.Get<real>("Setup","T0",0);
   wGlob = input.Get<real>("Setup","w",0);
   rho0Glob = input.Get<real>("Setup","rho0",0);
-  muGlob = input.Get<real>("Hydro","mu",0);
 }
 
 // This routine initialize the flow
@@ -39,7 +37,6 @@ Setup::Setup(Input &input, Grid &grid, DataBlock &data, Output &output)
 void Setup::InitFlow(DataBlock &data) {
     // Create a host copy
     DataBlockHost d(data);
-    real mu = muGlob;
     real T0 = T0Glob;
     real rho0 = rho0Glob;
     real w = wGlob;

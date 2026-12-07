@@ -23,6 +23,9 @@ class RadSource {
   // Type of irradiation flux
   enum class IradiationFlux{constant,usertable,userfunc,usergeometry};
   // Type of implicit solver for radiation source terms
+  // Note: fixed_point_rad and fixed_point_gas have not been tested in all configurations and do
+  // not include the relativistic corrections of the dynamic diffusion limit (the dominant ones are
+  // included in full_implicit). Their use is not recommended.
   enum class ImplicitSolver{full_implicit,fixed_point_rad,fixed_point_gas};
 
   // RadSource constructor
@@ -36,9 +39,6 @@ class RadSource {
   void SourceFullImplicit(const real);
   void SourceFixedPointRad(const real);
   void SourceFixedPointGas(const real);
-
-  // Add Relativistic Corrections in an explicit way as in Melon & Fuksman & Klahr 2022
-  void RelativistCorrection(const real);
 
   // Compute divergence of external irradiation flux
   void IrrFlux(IdefixArray3D<real>);
@@ -157,9 +157,6 @@ class RadSource {
 
   // Have irradiation or not
   bool haveIrradiation{false};
-
-  // Have relativist correction or not
-  bool haveRelativistCorrection{false};
 
   // Dimension of irradiation flux table
   int irr_ndim;
@@ -327,13 +324,20 @@ RadSource::RadSource(Input &input, Fluid<Phys> *hydroin):
       IDEFIX_ERROR(msg);
     }
 
+    if(this->source_solver == ImplicitSolver::fixed_point_rad ||
+       this->source_solver == ImplicitSolver::fixed_point_gas) {
+      std::stringstream msg;
+      msg << "The " << sourceType << " source solver has not been tested in all configurations "
+          << "and does not include the relativistic corrections of the dynamic diffusion limit "
+          << "(the dominant ones are included in the full_implicit solver). "
+          << "Its use is not recommended; use full_implicit instead." << std::endl;
+      IDEFIX_WARNING(msg);
+    }
+
   } else {
     IDEFIX_ERROR("A *source* line in your [Rad] block is required"
                  "in your input file to define the solver for the radiation source terms.");
   }
-
-  // Information on relativist correction
-  haveRelativistCorrection = input.GetOrSet<bool>(BlockName,"relativist_correction",0,false);
 
   // Information on irradiation source term
   if(input.CheckEntry(BlockName,"irr")>=0) {

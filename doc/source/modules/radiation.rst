@@ -54,6 +54,7 @@ The source terms in the radiation equations are defined as
 where :math:`\kappa_\mathrm{P}` is the Planck absorption opacity, :math:`\chi\equiv\kappa_\mathrm{R}+\sigma` where :math:`\kappa_\mathrm{R}` and :math:`\sigma` are the Rosseland absorption and scattering opacities respectively.
 The present formulation of the source terms is only valid for non-relativistic sources with :math:`\beta\equiv\frac{||\mathbf{v}||}{c} \ll 1` so that we only take into account a correction of order :math:`\tau \beta` to model the dynamic diffusion limit.
 For midly relativistic sources, higher order corrections that are included here are likely to be important.
+The dominant terms of these relativistic corrections in the dynamic diffusion limit are included in the ``full_implicit`` source solver described below.
 
 In addition to the matter-radiation interaction source terms, the user can add an additional heating term :math:`- \nabla \cdot \mathbf{F}_\mathrm{irr}`.
 This irradiation source term is not part of the radiation scheme.
@@ -81,7 +82,10 @@ Two explicit solvers are implemented, ``hll_rad`` and ``hllc_rad``, although we 
 Implicit part:
 +++++++++++++++
 
-The source terms are included using an implicit scheme. All of the tests have been carried with the full_implicit solver but two iterative other solvers (fixed_point_rad and fixed_point_gas) described in ??? are also implemented although less tested.
+The source terms are included using an implicit scheme. All of the tests have been carried with the ``full_implicit`` solver, but two iterative solvers (``fixed_point_rad`` and ``fixed_point_gas``) are also implemented.
+
+.. warning::
+   The ``fixed_point_rad`` and ``fixed_point_gas`` solvers have not been tested in all configurations and do not include the relativistic corrections of the dynamic diffusion limit (the dominant ones are included in the ``full_implicit`` solver). Their use is not recommended; use ``full_implicit`` instead.
 
 When using the ``full_implicit`` solver the radiation energy and the radiation fluxes are evolved by inverting the following system
 
@@ -161,9 +165,15 @@ The radiation module can be enabled adding a block `[Rad]` in your input .ini fi
 |                |                         | | For ``fixed_point_rad``, the source terms are solved using a fixed point iterative method where iteration    |
 |                |                         | | is made on the computation of the radiative energy. This method is to be used when radiation pressure        |
 |                |                         | | dominates over gas pressure.                                                                                 |
+|                |                         | | **Warning:** this solver has not been tested in all configurations and does not include                      |
+|                |                         | | the relativistic corrections of the dynamic diffusion limit (included in ``full_implicit``).                 |
+|                |                         | | Use ``full_implicit`` instead.                                                                               |
 |                |                         | | For ``fixed_point_gas``, the source terms are solved using a fixed point iterative method where iteration    |
 |                |                         | | is made on the computation of the gas energy. This method is to be used when gas pressure                    |
 |                |                         | | dominates over radiation pressure.                                                                           |
+|                |                         | | **Warning:** this solver has not been tested in all configurations and does not include                      |
+|                |                         | | the relativistic corrections of the dynamic diffusion limit (included in ``full_implicit``).                 |
+|                |                         | | Use ``full_implicit`` instead.                                                                               |
 +----------------+-------------------------+----------------------------------------------------------------------------------------------------------------+
 | irr            | string, ...             | | (optional, default is no irradiation source) Sets the irradiation source.                                    |
 |                |                         | | The first parameter sets the type of irradiation source.                                                     |

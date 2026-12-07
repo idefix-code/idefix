@@ -20,219 +20,6 @@
 #include "lookupTable.hpp"
 #include "column.hpp"
 
-void RadSource::RelativistCorrection(const real dt) {
-  idfx::pushRegion("RadSource::RelativistCorrection");
-
-  auto UcGas = this->UcGas;
-  auto VcGas = this->VcGas;
-  auto UcRad = this->UcRad;
-  auto VcRad = this->VcRad;
-
-  auto units = idfx::units;
-
-  auto kp1D = this->kappa_planck_1D;
-  auto kr1D = this->kappa_ross_1D;
-  auto xi1D = this->xi_1D;
-
-  auto kp2D = this->kappa_planck_2D;
-  auto kr2D = this->kappa_ross_2D;
-  auto xi2D = this->xi_2D;
-
-  EquationOfState eos = this->eos;
-
-  // Local copy of opacity parameters
-  const Opacity kappa_type = this->kappa_type;
-  const int kappa_ndim = this->kappa_ndim;
-  const int xi_ndim = this->xi_ndim;
-
-  IdefixArray3D<real> kappapArr;
-  IdefixArray3D<real> kapparArr;
-  IdefixArray3D<real> xiArr;
-  real kappap_0,kappar_0,rho_0,T_0,xi_0;
-  if (kappa_type == Opacity::constant) {
-    kappap_0 = this->kappap_0;
-    kappar_0 = this->kappar_0;
-  } else if (kappa_type == Opacity::kramers) {
-    kappap_0 = this->kappap_0;
-    kappar_0 = this->kappar_0;
-    T_0 = this->T_0;
-    rho_0 = this->rho_0;
-  } else if (kappa_type == Opacity::userfunc) {
-    kappapArr = this->kappapArr;
-    kapparArr = this->kapparArr;
-  }
-
-  const Opacity xi_type = this->xi_type;
-  if (xi_type == Opacity::constant) {
-    xi_0 = this->xi_0;
-  } else if (xi_type == Opacity::userfunc) {
-    xiArr = this->xiArr;
-  }
-
-  real reduced_c = this->reduced_c;
-
-
-   idefix_for("RadSourceRelativistCorrection",0,data->np_tot[KDIR],0,data->np_tot[JDIR],0,data->np_tot[IDIR],
-    KOKKOS_LAMBDA (int k, int j, int i) {
-
-      real URad[RadiationPhysics::nvar];
-      real UGas[DefaultPhysics::nvar];
-      real VRad[RadiationPhysics::nvar];
-      real VGas[DefaultPhysics::nvar];
-
-      real kappa_p, kappa_r, xi;
-
-      for(int nv = 0 ; nv < RadiationPhysics::nvar ; nv++) {
-        URad[nv] = UcRad(nv,k,j,i);
-        VRad[nv] = VcRad(nv,k,j,i);
-      }
-      for(int nv = 0 ; nv < DefaultPhysics::nvar ; nv++) {
-        VGas[nv] = VcGas(nv,k,j,i);
-        UGas[nv] = UcGas(nv,k,j,i);
-      }
-
-      // Compute total modified energy and momentum
-      real Etot = UGas[ENG]+URad[ER]*units.c/(reduced_c*units.GetVelocity());
-      EXPAND(real m1tot = UGas[MX1]+URad[FR1]/reduced_c;,
-             real m2tot = UGas[MX2]+URad[FR2]/reduced_c;,
-             real m3tot = UGas[MX3]+URad[FR3]/reduced_c;)
-
-      real mu = eos.GetMu(VGas[PRS],VGas[RHO]);
-      real T = VGas[PRS]/(VGas[RHO])*units.GetKelvin()*mu;
-
-      // Compute opacities
-      if (kappa_type == Opacity::constant) {
-        kappa_p = kappap_0;
-        kappa_r = kappar_0;
-      } else if (kappa_type == Opacity::kramers) {
-        kappa_p = kappap_0*VGas[RHO]*units.GetDensity()/rho_0*std::pow(T/T_0,-3.5);
-        kappa_r = kappar_0*VGas[RHO]*units.GetDensity()/rho_0*std::pow(T/T_0,-3.5);
-      } else if (kappa_type == Opacity::usertable) {
-        real logT = std::log10(T);
-        real logrho = std::log10(VGas[RHO]*units.GetDensity());
-        if (kappa_ndim == 1) {
-          kappa_p = kp1D.Get(&logT);
-          kappa_r = kr1D.Get(&logT);
-        } else if (kappa_ndim == 2) {
-          real x[2];
-          x[1] = FMIN(FMAX(logT,2.5),5.98);
-          x[0] = FMIN(-4.05,FMAX(-14.,logrho));
-          kappa_p = std::pow(10.,kp2D.Get(x));
-          kappa_r = std::pow(10.,kr2D.Get(x));
-        }
-      } else if (kappa_type == Opacity::userfunc) {
-        kappa_p = kappapArr(k,j,i);
-        kappa_r = kapparArr(k,j,i);
-      }
-
-      if (xi_type == Opacity::constant) {
-        xi = xi_0;
-      } else if (xi_type == Opacity::usertable) {
-        real logT = std::log10(T);
-        real logrho = std::log10(VGas[RHO]*units.GetDensity());
-        if (xi_ndim == 1) {
-          xi = xi1D.Get(&logT);
-        } else if (xi_ndim == 2) {
-          real x[2];
-          x[1] = logT;
-          x[0] = logrho;
-          xi = std::pow(10.,xi2D.Get(x));
-        }
-      } else if (xi_type== Opacity::userfunc) {
-        xi = xiArr(k,j,i);
-      }
-
-      // Compute beta parameter vector
-      EXPAND(real beta1 = VGas[VX1]*units.GetVelocity()/units.c;,
-             real beta2 = VGas[VX2]*units.GetVelocity()/units.c;,
-             real beta3 = VGas[VX3]*units.GetVelocity()/units.c;)
-
-      // Dot product of beta and Fr
-      real betaFr = EXPAND(VRad[FR1]*beta1,+VRad[FR2]*beta2,+VRad[FR3]*beta3);
-
-      // Compute beta**2
-      real betasq = EXPAND(beta1*beta1,+beta2*beta2,+beta3*beta3);
-
-      // Compute radiation pressure tensor
-      real Fnorm2 = EXPAND(VRad[FR1]*VRad[FR1] , + VRad[FR2]*VRad[FR2], + VRad[FR3]*VRad[FR3]);
-      real inv_Fnorm2 = (Fnorm2 <= 1.e-100 ? 1.e-100 : ONE_F / Fnorm2);
-      real Er2 = VRad[ER]*VRad[ER];
-      real f_param2 = (Er2 < 1.e-100 ? Fnorm2/(1.e-100) : Fnorm2/(Er2));
-      real chi  = 3.+4.*f_param2;
-      chi /= 5.+2.*std::sqrt(4.-3.*f_param2);
-
-      // Add momentum-like part of the radiation pressure tensor
-      EXPAND ( real P11 = HALF_F*(3.*chi-1.)*VRad[ER]*VRad[FR1]*VRad[FR1]*inv_Fnorm2;,
-               real P12 = HALF_F*(3.*chi-1.)*VRad[ER]*VRad[FR1]*VRad[FR2]*inv_Fnorm2;
-               real P22 = HALF_F*(3.*chi-1.)*VRad[ER]*VRad[FR2]*VRad[FR2]*inv_Fnorm2;,
-               real P13 = HALF_F*(3.*chi-1.)*VRad[ER]*VRad[FR1]*VRad[FR3]*inv_Fnorm2;
-               real P23 = HALF_F*(3.*chi-1.)*VRad[ER]*VRad[FR2]*VRad[FR3]*inv_Fnorm2;
-               real P33 = HALF_F*(3.*chi-1.)*VRad[ER]*VRad[FR3]*VRad[FR3]*inv_Fnorm2;)
-
-      // Add pressure-like part of the radiation pressure tensor
-      EXPAND ( P11 += HALF_F*(1.-chi)*VRad[ER];,
-               P22 += HALF_F*(1.-chi)*VRad[ER];,
-               P33 += HALF_F*(1.-chi)*VRad[ER];)
-
-      // Compute beta.(beta.P)
-      real beta2P = EXPAND(beta1*beta1*P11, +2.*beta1*beta2*P12+beta2*beta2*P22, +2.*beta1*beta3*P13+2.*beta2*beta3*P23+beta3*beta3*P33);
-
-      // Add relativistic correction to energy source term
-      real G0 = -2.*betaFr*kappa_p;
-      G0 += (xi+kappa_r)*(betaFr - betasq*VRad[ER] - beta2P);
-      G0 *= VGas[RHO]*units.GetDensity();
-
-      // Add relativistic correction to flux source term
-      EXPAND ( real G1 = kappa_p*beta1*(VRad[ER]-units.ar*std::pow(T,4)/units.GetEnergy()-2.*betaFr);,
-              real G2 = kappa_p*beta2*(VRad[ER]-units.ar*std::pow(T,4)/units.GetEnergy()-2.*betaFr);,
-               real G3 = kappa_p*beta3*(VRad[ER]-units.ar*std::pow(T,4)/units.GetEnergy()-2.*betaFr);)
-
-
-      EXPAND ( G1 -= (xi+kappa_r)*(beta1*P11+VRad[ER]*beta1);,
-               G1 -= (xi+kappa_r)*beta2*P12;
-               G2 -= (xi+kappa_r)*(beta1*P12+beta2*P22+VRad[ER]*beta2);,
-               G1 -= (xi+kappa_r)*beta3*P13;
-               G2 -= (xi+kappa_r)*beta3*P23;
-               G3 -= (xi+kappa_r)*(beta1*P13+beta2*P23+beta3*P33+VRad[ER]*beta3);)
-      EXPAND ( G1 *= VGas[RHO]*units.GetDensity();,
-               G2 *= VGas[RHO]*units.GetDensity();,
-               G3 *= VGas[RHO]*units.GetDensity();)
-
-
-      URad[ER] -= G0*dt*units.GetTime()*reduced_c*units.GetVelocity();
-      EXPAND( URad[FR1] -= G1*dt*units.GetTime()*reduced_c*units.GetVelocity();,
-              URad[FR2] -= G2*dt*units.GetTime()*reduced_c*units.GetVelocity();,
-              URad[FR3] -= G3*dt*units.GetTime()*reduced_c*units.GetVelocity();)
-
-      if ((Etot - URad[ER]*units.c/(reduced_c*units.GetVelocity()))<=ZERO_F) {
-        #ifdef SMALL_ER
-        URad[ER] = SMALL_ER;
-        //std::printf("URad[ER]=%e UGas[ENG]=%e Etot=%e T=%e rho=%e kappap=%e at i=%i j=%i and k=%i\n",URad[ER],UGas[ENG],Etot,T,VGas[RHO]*units.GetDensity(),kappa_p,i,j,k);
-        //UGas[ENG] = Etot - URad[ER]*units.c/(reduced_c*units.GetVelocity());
-        #else
-        Kokkos::abort("ENG=0 in RadSourceRelativistCorrection");
-        #endif
-      } else {
-        UGas[ENG] = Etot - URad[ER]*units.c/(reduced_c*units.GetVelocity());
-      }
-      EXPAND( UGas[MX1] = m1tot - URad[FR1]/reduced_c;,
-              UGas[MX2] = m2tot - URad[FR2]/reduced_c;,
-              UGas[MX3] = m3tot - URad[FR3]/reduced_c;)
-
-      for(int nv = 0 ; nv < RadiationPhysics::nvar ; nv++) {
-        UcRad(nv,k,j,i) = URad[nv];
-      }
-
-      for(int nv = 0 ; nv < DefaultPhysics::nvar ; nv++) {
-        UcGas(nv,k,j,i) = UGas[nv];
-      }
-
-  });
-
-
-
-}
-
 void RadSource::SourceFullImplicit(const real dt) {
   idfx::pushRegion("RadSource::Source_full_implicit");
 
@@ -946,10 +733,12 @@ void RadSource::ShowConfig() {
       idfx::cout << "full_implicit." << std::endl;
       break;
     case ImplicitSolver::fixed_point_rad:
-      idfx::cout << "fixed_point_rad." << std::endl;
+      idfx::cout << "fixed_point_rad (not tested in all configurations, "
+                   "no relativistic corrections in the dynamic diffusion limit)." << std::endl;
       break;
     case ImplicitSolver::fixed_point_gas:
-      idfx::cout << "fixed_point_gas (to test)." << std::endl;
+      idfx::cout << "fixed_point_gas (not tested in all configurations, "
+                   "no relativistic corrections in the dynamic diffusion limit)." << std::endl;
       break;
   }
 
@@ -962,12 +751,13 @@ void RadSource::ShowConfig() {
 void RadSource::AddRadSource(const real dt) {
   idfx::pushRegion("RadSource::AddRadSource");
 
-  if(haveRelativistCorrection) RadSource::RelativistCorrection(dt);
-
   switch(source_solver) {
     case ImplicitSolver::full_implicit:
+      // full_implicit includes the dominant relativistic corrections of the dynamic diffusion limit
       RadSource::SourceFullImplicit(dt);
       break;
+    // fixed_point solvers: not tested in all configurations and do not include the
+    // relativistic corrections of the dynamic diffusion limit (included in full_implicit)
     case ImplicitSolver::fixed_point_rad:
       RadSource::SourceFixedPointRad(dt);
       break;

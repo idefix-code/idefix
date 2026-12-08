@@ -6,7 +6,6 @@
 // ***********************************************************************************
 
 #include <array>
-#include <format>
 #include <limits>
 #include <string>
 #include <vector>
@@ -16,6 +15,15 @@
 #include "dataBlockHost.hpp"
 #include "dump.hpp"
 #include "input.hpp"
+
+namespace {
+// Build a forcing-mode name such as "I1-23" without relying on <format>,
+// which is not available in every compiler supported by Idefix (e.g. GCC 11).
+std::string MakeModeName(char comp, int nx, int ny, int nz) {
+  return std::string(1, comp) + std::to_string(nx) + std::to_string(ny)
+         + std::to_string(nz);
+}
+}  // namespace
 
 Forcing::Forcing(Input &input, DataBlock *datain) {
   idfx::pushRegion("Forcing::Forcing");
@@ -79,30 +87,30 @@ Forcing::Forcing(Input &input, DataBlock *datain) {
             nForcingModes++;
             k3Disovec.push_back({kx, ky, kz});
             if (this->write) {
-              modeNames.push_back({std::format("I{}{}{}", nx, ny, nz),
-                                   std::format("J{}{}{}", nx, ny, nz),
-                                   std::format("K{}{}{}", nx, ny, nz)});
+              modeNames.push_back({MakeModeName('I', nx, ny, nz),
+                                   MakeModeName('J', nx, ny, nz),
+                                   MakeModeName('K', nx, ny, nz)});
             }
             nForcingModes++;
             k3Disovec.push_back({kx, -ky, kz});
             if (this->write) {
-              modeNames.push_back({std::format("I{}{}{}", nx, -ny, nz),
-                                   std::format("J{}{}{}", nx, -ny, nz),
-                                   std::format("K{}{}{}", nx, -ny, nz)});
+              modeNames.push_back({MakeModeName('I', nx, -ny, nz),
+                                   MakeModeName('J', nx, -ny, nz),
+                                   MakeModeName('K', nx, -ny, nz)});
             }
             nForcingModes++;
             k3Disovec.push_back({kx, ky, -kz});
             if (this->write) {
-              modeNames.push_back({std::format("I{}{}{}", nx, ny, -nz),
-                                   std::format("J{}{}{}", nx, ny, -nz),
-                                   std::format("K{}{}{}", nx, ny, -nz)});
+              modeNames.push_back({MakeModeName('I', nx, ny, -nz),
+                                   MakeModeName('J', nx, ny, -nz),
+                                   MakeModeName('K', nx, ny, -nz)});
             }
             nForcingModes++;
             k3Disovec.push_back({kx, -ky, -kz});
             if (this->write) {
-              modeNames.push_back({std::format("I{}{}{}", nx, -ny, -nz),
-                                   std::format("J{}{}{}", nx, -ny, -nz),
-                                   std::format("K{}{}{}", nx, -ny, -nz)});
+              modeNames.push_back({MakeModeName('I', nx, -ny, -nz),
+                                   MakeModeName('J', nx, -ny, -nz),
+                                   MakeModeName('K', nx, -ny, -nz)});
             }
           }
         }
@@ -175,16 +183,16 @@ Forcing::Forcing(Input &input, DataBlock *datain) {
             nForcingModes++;
             k2Disovec.push_back({kx, ky, kz});
             if (this->write) {
-              modeNames.push_back({std::format("I{}{}{}", nx, ny, nz),
-                                   std::format("J{}{}{}", nx, ny, nz),
-                                   std::format("K{}{}{}", nx, ny, nz)});
+              modeNames.push_back({MakeModeName('I', nx, ny, nz),
+                                   MakeModeName('J', nx, ny, nz),
+                                   MakeModeName('K', nx, ny, nz)});
             }
             nForcingModes++;
             k2Disovec.push_back({xsign*kx, ysign*ky, zsign*kz});
             if (this->write) {
-              modeNames.push_back({std::format("I{}{}{}", xsign*nx, ysign*ny, zsign*nz),
-                                   std::format("J{}{}{}", xsign*nx, ysign*ny, zsign*nz),
-                                   std::format("K{}{}{}", xsign*nx, ysign*ny, zsign*nz)});
+              modeNames.push_back({MakeModeName('I', xsign*nx, ysign*ny, zsign*nz),
+                                   MakeModeName('J', xsign*nx, ysign*ny, zsign*nz),
+                                   MakeModeName('K', xsign*nx, ysign*ny, zsign*nz)});
             }
           }
         }

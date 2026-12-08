@@ -20,7 +20,7 @@
 #include "dataBlockHost.hpp"
 #include "fluid.hpp"
 
-DataBlockHost::DataBlockHost(DataBlock& datain) {
+DataBlockHost::DataBlockHost(DataBlock& datain, bool init_physics) {
   idfx::pushRegion("DataBlockHost::DataBlockHost(DataBlock)");
 
   // copy the dataBlock object for later use
@@ -58,31 +58,9 @@ DataBlockHost::DataBlockHost(DataBlock& datain) {
     // TO BE COMPLETED...
 
   dV = Kokkos::create_mirror_view(Kokkos::HostSpace(), data->dV);
-  Vc = Kokkos::create_mirror_view(Kokkos::HostSpace(), data->hydro->Vc);
-  Uc = Kokkos::create_mirror_view(Kokkos::HostSpace(), data->hydro->Uc);
-  InvDt = Kokkos::create_mirror_view(Kokkos::HostSpace(), data->hydro->InvDt);
 
-#if MHD == YES
-  Vs = Kokkos::create_mirror_view(Kokkos::HostSpace(), data->hydro->Vs);
-  this->haveCurrent = data->hydro->haveCurrent;
-  if(data->hydro->haveCurrent) {
-    J = Kokkos::create_mirror_view(Kokkos::HostSpace(), data->hydro->J);
-  }
-  #ifdef EVOLVE_VECTOR_POTENTIAL
-    Ve = Kokkos::create_mirror_view(Kokkos::HostSpace(), data->hydro->Ve);
-  #endif
-
-  D_EXPAND( Ex3 = Kokkos::create_mirror_view(Kokkos::HostSpace(), data->hydro->emf->ez);  ,
-                                                             ,
-            Ex1 = Kokkos::create_mirror_view(Kokkos::HostSpace(), data->hydro->emf->ex);
-            Ex2 = Kokkos::create_mirror_view(Kokkos::HostSpace(), data->hydro->emf->ey);  )
-#endif
-  if(haveDust) {
-    dustVc = std::vector<IdefixHostArray4D<real>>(data->dust.size());
-    for(int i = 0 ; i < data->dust.size() ; i++) {
-      dustVc[i] = Kokkos::create_mirror_view(Kokkos::HostSpace(), data->dust[i]->Vc);
-    }
-  }
+  if (init_physics)
+    this->InitPhysics();
 
   // if grid coarsening is enabled
   if(data->haveGridCoarsening) {
@@ -115,27 +93,58 @@ DataBlockHost::DataBlockHost(DataBlock& datain) {
   idfx::popRegion();
 }
 
+void DataBlockHost::InitPhysics() {
+  Vc = Kokkos::create_mirror_view(Kokkos::HostSpace(), data->hydro->Vc);
+  Uc = Kokkos::create_mirror_view(Kokkos::HostSpace(), data->hydro->Uc);
+  InvDt = Kokkos::create_mirror_view(Kokkos::HostSpace(), data->hydro->InvDt);
+
+  #if MHD == YES
+  Vs = Kokkos::create_mirror_view(Kokkos::HostSpace(), data->hydro->Vs);
+  this->haveCurrent = data->hydro->haveCurrent;
+  if(data->hydro->haveCurrent) {
+    J = Kokkos::create_mirror_view(Kokkos::HostSpace(), data->hydro->J);
+  }
+  #ifdef EVOLVE_VECTOR_POTENTIAL
+    Ve = Kokkos::create_mirror_view(Kokkos::HostSpace(), data->hydro->Ve);
+  #endif
+
+  D_EXPAND( Ex3 = Kokkos::create_mirror_view(Kokkos::HostSpace(), data->hydro->emf->ez);  ,
+                                                             ,
+            Ex1 = Kokkos::create_mirror_view(Kokkos::HostSpace(), data->hydro->emf->ex);
+            Ex2 = Kokkos::create_mirror_view(Kokkos::HostSpace(), data->hydro->emf->ey);  )
+#endif
+  if(haveDust) {
+    dustVc = std::vector<IdefixHostArray4D<real>>(data->dust.size());
+    for(int i = 0 ; i < data->dust.size() ; i++) {
+      dustVc[i] = Kokkos::create_mirror_view(Kokkos::HostSpace(), data->dust[i]->Vc);
+    }
+  }
+}
+
 // Synchronisation routines of Data (*Only*)
 void DataBlockHost::SyncToDevice() {
   idfx::pushRegion("DataBlockHost::SyncToDevice()");
 
   data->t = this->t;
   data->dt = this->dt;
-  Kokkos::deep_copy(data->hydro->Vc,Vc);
-  Kokkos::deep_copy(data->hydro->InvDt,InvDt);
+
+  if (data->hydro) {
+    Kokkos::deep_copy(data->hydro->Vc,Vc);
+    Kokkos::deep_copy(data->hydro->InvDt,InvDt);
 
 #if MHD == YES
-  Kokkos::deep_copy(data->hydro->Vs,Vs);
-  if(this->haveCurrent && data->hydro->haveCurrent) Kokkos::deep_copy(data->hydro->J,J);
-  #ifdef EVOLVE_VECTOR_POTENTIAL
-    Kokkos::deep_copy(data->hydro->Ve,Ve);
-  #endif
+    Kokkos::deep_copy(data->hydro->Vs,Vs);
+    if(this->haveCurrent && data->hydro->haveCurrent) Kokkos::deep_copy(data->hydro->J,J);
+    #ifdef EVOLVE_VECTOR_POTENTIAL
+      Kokkos::deep_copy(data->hydro->Ve,Ve);
+    #endif
 
-  D_EXPAND( Kokkos::deep_copy(data->hydro->emf->ez,Ex3);  ,
-                                                  ,
-            Kokkos::deep_copy(data->hydro->emf->ex,Ex1);
-            Kokkos::deep_copy(data->hydro->emf->ey,Ex2);  )
+    D_EXPAND( Kokkos::deep_copy(data->hydro->emf->ez,Ex3);  ,
+                                                    ,
+              Kokkos::deep_copy(data->hydro->emf->ex,Ex1);
+              Kokkos::deep_copy(data->hydro->emf->ey,Ex2);  )
 #endif
+  }
   if(haveDust) {
     for(int i = 0 ; i < dustVc.size() ; i++) {
       Kokkos::deep_copy(data->dust[i]->Vc, dustVc[i]);
@@ -160,22 +169,24 @@ void DataBlockHost::SyncFromDevice() {
   this->t = data->t;
   this->dt = data->dt;
 
-  Kokkos::deep_copy(Vc,data->hydro->Vc);
-  Kokkos::deep_copy(InvDt,data->hydro->InvDt);
+  if (data->hydro) {
+    Kokkos::deep_copy(Vc,data->hydro->Vc);
+    Kokkos::deep_copy(InvDt,data->hydro->InvDt);
 
 #if MHD == YES
-  Kokkos::deep_copy(Vs,data->hydro->Vs);
-  if(this->haveCurrent && data->hydro->haveCurrent) Kokkos::deep_copy(J,data->hydro->J);
-  #ifdef EVOLVE_VECTOR_POTENTIAL
-    Kokkos::deep_copy(Ve,data->hydro->Ve);
-  #endif
-  D_EXPAND( Kokkos::deep_copy(Ex3,data->hydro->emf->ez);  ,
-                                                  ,
-            Kokkos::deep_copy(Ex1,data->hydro->emf->ex);
-            Kokkos::deep_copy(Ex2,data->hydro->emf->ey);  )
+    Kokkos::deep_copy(Vs,data->hydro->Vs);
+    if(this->haveCurrent && data->hydro->haveCurrent) Kokkos::deep_copy(J,data->hydro->J);
+    #ifdef EVOLVE_VECTOR_POTENTIAL
+      Kokkos::deep_copy(Ve,data->hydro->Ve);
+    #endif
+    D_EXPAND( Kokkos::deep_copy(Ex3,data->hydro->emf->ez);  ,
+                                                    ,
+              Kokkos::deep_copy(Ex1,data->hydro->emf->ex);
+              Kokkos::deep_copy(Ex2,data->hydro->emf->ey);  )
 #endif
 
-  Kokkos::deep_copy(Uc,data->hydro->Uc);
+    Kokkos::deep_copy(Uc,data->hydro->Uc);
+  }
 
   if(haveDust) {
     for(int i = 0 ; i < dustVc.size() ; i++) {

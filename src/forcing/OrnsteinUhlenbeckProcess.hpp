@@ -43,15 +43,16 @@ class OrnsteinUhlenbeckProcesses {
   IdefixHostArray2D<real> normalValuesImagHost;
 
   OrnsteinUhlenbeckProcesses();  // Default (empty) constructor
-  void InitProcesses(std::string, int, int, std::vector<std::array<std::string, 3>>);
+  void InitProcesses(const std::string&, int, int,
+                     const std::vector<std::array<std::string, 3>>&);
   void SetProcesses(IdefixArray2D<real>, IdefixArray2D<real>, IdefixArray2D<real>);
   void UpdateProcessesValues(real);
 
   std::string ouFilename;
   std::string normalFilename;
-  void ResetProcessesValues();
+  void WriteProcessesHeader();   ///< (re)create the OU time-series file and write its header
   void WriteProcessesValues(real);
-  void ResetNormalValues();
+  void WriteNormalHeader();      ///< (re)create the normal time-series file and write its header
   void WriteNormalValues(real);
   int precision;
 

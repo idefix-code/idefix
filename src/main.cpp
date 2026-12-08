@@ -186,7 +186,15 @@ int main( int argc, char* argv[] ) {
       data.SetBoundaries();
       data.Validate();
       output.CheckForWrites(data);
-      if(data.haveForcing) data.forcing->InitForcingParameters();
+      if(data.haveForcing) {
+        data.forcing->InitForcingParameters();
+        // Fresh run: (re)create the optional forcing time-series files and
+        // write their headers. On a restart, these files are left untouched.
+        if(data.forcing->write) {
+          data.forcing->oUprocesses.WriteProcessesHeader();
+          data.forcing->oUprocesses.WriteNormalHeader();
+        }
+      }
     }
 
     ///////////////////////////////

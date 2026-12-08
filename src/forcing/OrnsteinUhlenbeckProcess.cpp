@@ -14,8 +14,11 @@
 OrnsteinUhlenbeckProcesses::OrnsteinUhlenbeckProcesses() {  // Default (empty) constructor
 }
 
-void OrnsteinUhlenbeckProcesses::InitProcesses(std::string folder, int seed, int nSeries,
-                                                 std::vector<std::array<std::string, 3>> modeNames) {
+void OrnsteinUhlenbeckProcesses::InitProcesses(const std::string& folder, int seed, int nSeries,
+                                               const std::vector<std::array<std::string, 3>>&
+                                               modeNames) {
+  // modeNames is empty when the optional time-series output is disabled (see
+  // the Forcing constructor); it is only used when writing those files.
   this->names = modeNames;
   this->nSeries = nSeries;
   this->ouValues = IdefixArray2D<Kokkos::complex<real>>("ouValues", nSeries, COMPONENTS);
@@ -101,7 +104,7 @@ void OrnsteinUhlenbeckProcesses::UpdateProcessesValues(real dt) {
   });
 }
 
-void OrnsteinUhlenbeckProcesses::ResetProcessesValues() {
+void OrnsteinUhlenbeckProcesses::WriteProcessesHeader() {
   if (idfx::prank==0) {
     file.open(ouFilename, std::ios::trunc);
     int col_width = 3*precision + 10;
@@ -135,7 +138,7 @@ void OrnsteinUhlenbeckProcesses::WriteProcessesValues(real time) {
   }
 }
 
-void OrnsteinUhlenbeckProcesses::ResetNormalValues() {
+void OrnsteinUhlenbeckProcesses::WriteNormalHeader() {
   if (idfx::prank==0) {
     file.open(normalFilename, std::ios::trunc);
     int col_width = 3*precision + 10;

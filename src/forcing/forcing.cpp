@@ -78,24 +78,32 @@ Forcing::Forcing(Input &input, DataBlock *datain) {
           if (k_2 >= kmin*kmin && k_2 <= kmax*kmax) {
             nForcingModes++;
             k3Disovec.push_back({kx, ky, kz});
-            modeNames.push_back({std::format("I{}{}{}", nx, ny, nz),
-                                 std::format("J{}{}{}", nx, ny, nz),
-                                 std::format("K{}{}{}", nx, ny, nz)});
+            if (this->write) {
+              modeNames.push_back({std::format("I{}{}{}", nx, ny, nz),
+                                   std::format("J{}{}{}", nx, ny, nz),
+                                   std::format("K{}{}{}", nx, ny, nz)});
+            }
             nForcingModes++;
             k3Disovec.push_back({kx, -ky, kz});
-            modeNames.push_back({std::format("I{}{}{}", nx, -ny, nz),
-                                 std::format("J{}{}{}", nx, -ny, nz),
-                                 std::format("K{}{}{}", nx, -ny, nz)});
+            if (this->write) {
+              modeNames.push_back({std::format("I{}{}{}", nx, -ny, nz),
+                                   std::format("J{}{}{}", nx, -ny, nz),
+                                   std::format("K{}{}{}", nx, -ny, nz)});
+            }
             nForcingModes++;
             k3Disovec.push_back({kx, ky, -kz});
-            modeNames.push_back({std::format("I{}{}{}", nx, ny, -nz),
-                                 std::format("J{}{}{}", nx, ny, -nz),
-                                 std::format("K{}{}{}", nx, ny, -nz)});
+            if (this->write) {
+              modeNames.push_back({std::format("I{}{}{}", nx, ny, -nz),
+                                   std::format("J{}{}{}", nx, ny, -nz),
+                                   std::format("K{}{}{}", nx, ny, -nz)});
+            }
             nForcingModes++;
             k3Disovec.push_back({kx, -ky, -kz});
-            modeNames.push_back({std::format("I{}{}{}", nx, -ny, -nz),
-                                 std::format("J{}{}{}", nx, -ny, -nz),
-                                 std::format("K{}{}{}", nx, -ny, -nz)});
+            if (this->write) {
+              modeNames.push_back({std::format("I{}{}{}", nx, -ny, -nz),
+                                   std::format("J{}{}{}", nx, -ny, -nz),
+                                   std::format("K{}{}{}", nx, -ny, -nz)});
+            }
           }
         }
       }
@@ -108,13 +116,6 @@ Forcing::Forcing(Input &input, DataBlock *datain) {
       k3DisoHost(l,2) = k3Disovec[l][2];
     }
     Kokkos::deep_copy(k3Diso, k3DisoHost);
-    EXPAND(
-    this->forcingModesIdir = IdefixArray4D<Kokkos::complex<real>>("forcingModesIdir", nForcingModes,
-                               data->np_tot[KDIR], data->np_tot[JDIR], data->np_tot[IDIR]);  ,
-    this->forcingModesJdir = IdefixArray4D<Kokkos::complex<real>>("forcingModesJdir", nForcingModes,
-                               data->np_tot[KDIR], data->np_tot[JDIR], data->np_tot[IDIR]);  ,
-    this->forcingModesKdir = IdefixArray4D<Kokkos::complex<real>>("forcingModesKdir", nForcingModes,
-                               data->np_tot[KDIR], data->np_tot[JDIR], data->np_tot[IDIR]);  )
   } else if (input.CheckEntry("Forcing", "iso2D")>=0) {
     this->forcingType = iso2D;
     this->normal2DisoStr = input.Get<std::string>("Forcing", "iso2D", 0);
@@ -173,14 +174,18 @@ Forcing::Forcing(Input &input, DataBlock *datain) {
           if (k_2 >= kmin*kmin && k_2 <= kmax*kmax) {
             nForcingModes++;
             k2Disovec.push_back({kx, ky, kz});
-            modeNames.push_back({std::format("I{}{}{}", nx, ny, nz),
-                                 std::format("J{}{}{}", nx, ny, nz),
-                                 std::format("K{}{}{}", nx, ny, nz)});
+            if (this->write) {
+              modeNames.push_back({std::format("I{}{}{}", nx, ny, nz),
+                                   std::format("J{}{}{}", nx, ny, nz),
+                                   std::format("K{}{}{}", nx, ny, nz)});
+            }
             nForcingModes++;
             k2Disovec.push_back({xsign*kx, ysign*ky, zsign*kz});
-            modeNames.push_back({std::format("I{}{}{}", xsign*nx, ysign*ny, zsign*nz),
-                                 std::format("J{}{}{}", xsign*nx, ysign*ny, zsign*nz),
-                                 std::format("K{}{}{}", xsign*nx, ysign*ny, zsign*nz)});
+            if (this->write) {
+              modeNames.push_back({std::format("I{}{}{}", xsign*nx, ysign*ny, zsign*nz),
+                                   std::format("J{}{}{}", xsign*nx, ysign*ny, zsign*nz),
+                                   std::format("K{}{}{}", xsign*nx, ysign*ny, zsign*nz)});
+            }
           }
         }
       }
@@ -193,13 +198,6 @@ Forcing::Forcing(Input &input, DataBlock *datain) {
       k2DisoHost(l,2) = k2Disovec[l][2];
     }
     Kokkos::deep_copy(k2Diso, k2DisoHost);
-    EXPAND(
-    this->forcingModesIdir = IdefixArray4D<Kokkos::complex<real>>("forcingModesIdir", nForcingModes,
-                               data->np_tot[KDIR], data->np_tot[JDIR], data->np_tot[IDIR]);  ,
-    this->forcingModesJdir = IdefixArray4D<Kokkos::complex<real>>("forcingModesJdir", nForcingModes,
-                               data->np_tot[KDIR], data->np_tot[JDIR], data->np_tot[IDIR]);  ,
-    this->forcingModesKdir = IdefixArray4D<Kokkos::complex<real>>("forcingModesKdir", nForcingModes,
-                               data->np_tot[KDIR], data->np_tot[JDIR], data->np_tot[IDIR]);  )
   }
 
   if (input.CheckEntry("Forcing", "solenoidal")>=0) {
@@ -209,13 +207,27 @@ Forcing::Forcing(Input &input, DataBlock *datain) {
     this->haveSolenoidalForcing = true;
   }
 
-  // Allocate required arrays
-  this->forcingTerm = IdefixArray4D<real>("forcingTerm", COMPONENTS,
-                              data->np_tot[KDIR], data->np_tot[JDIR], data->np_tot[IDIR]);
+  // Allocate required arrays. The forcing term is an alias of pristine or
+  // solenoidal, so it does not need its own storage. The solenoidal field is
+  // only needed when the forcing is projected.
   this->pristineForcingTerm = IdefixArray4D<real>("pristineForcingTerm", COMPONENTS,
                               data->np_tot[KDIR], data->np_tot[JDIR], data->np_tot[IDIR]);
-  this->solenoidalForcingTerm = IdefixArray4D<real>("solenoidalForcingTerm", COMPONENTS,
-                              data->np_tot[KDIR], data->np_tot[JDIR], data->np_tot[IDIR]);
+  this->forcingTerm = this->pristineForcingTerm;
+  if (this->haveSolenoidalForcing) {
+    this->solenoidalForcingTerm = IdefixArray4D<real>("solenoidalForcingTerm", COMPONENTS,
+                                data->np_tot[KDIR], data->np_tot[JDIR], data->np_tot[IDIR]);
+  }
+
+  // Separable phase factors: exp(i k.x) is rebuilt from three 1D tables,
+  // which replaces the former nModes x (k,j,i) complex arrays.
+  if (this->nForcingModes > 0) {
+    this->phaseIDir = IdefixArray2D<Kokkos::complex<real>>("phaseIDir",
+                                data->np_tot[IDIR], nForcingModes);
+    this->phaseJDir = IdefixArray2D<Kokkos::complex<real>>("phaseJDir",
+                                data->np_tot[JDIR], nForcingModes);
+    this->phaseKDir = IdefixArray2D<Kokkos::complex<real>>("phaseKDir",
+                                data->np_tot[KDIR], nForcingModes);
+  }
 
   this->means = IdefixArray2D<real>("means", nForcingModes, COMPONENTS);
   this->tcorrs = IdefixArray2D<real>("tcorrs", nForcingModes, COMPONENTS);
@@ -314,54 +326,36 @@ void Forcing::InitForcingParameters() {
 void Forcing::InitForcingModes() {
   idfx::pushRegion("Forcing::InitForcingModes");
 
-  EXPAND(
-  IdefixArray4D<Kokkos::complex<real>> forcingModesIdir = this->forcingModesIdir; ,
-  IdefixArray4D<Kokkos::complex<real>> forcingModesJdir = this->forcingModesJdir; ,
-  IdefixArray4D<Kokkos::complex<real>> forcingModesKdir = this->forcingModesKdir; )
+  if (this->nForcingModes == 0) {
+    idfx::popRegion();
+    return;
+  }
+
+  IdefixArray2D<Kokkos::complex<real>> phaseIDir = this->phaseIDir;
+  IdefixArray2D<Kokkos::complex<real>> phaseJDir = this->phaseJDir;
+  IdefixArray2D<Kokkos::complex<real>> phaseKDir = this->phaseKDir;
   IdefixArray1D<real> x1 = data->x[IDIR];
   IdefixArray1D<real> x2 = data->x[JDIR];
   IdefixArray1D<real> x3 = data->x[KDIR];
-  IdefixArray2D<real> k3Diso = this->k3Diso;
-  IdefixArray2D<real> k2Diso = this->k2Diso;
+  IdefixArray2D<real> kiso = (this->forcingType == iso3D) ? this->k3Diso : this->k2Diso;
   Kokkos::complex<real> unit_j(0., 1.);
   int nForcingModes = this->nForcingModes;
-  ForcingType forcingType = this->forcingType;
 
-  EXPAND(
-  Kokkos::deep_copy(forcingModesIdir, 0); ,
-  Kokkos::deep_copy(forcingModesJdir, 0); ,
-  Kokkos::deep_copy(forcingModesKdir, 0); )
+  // Store only the separable 1D phase factors; the full exp(i k.x) is rebuilt
+  // on the fly in ComputePristineForcing.
+  idefix_for("phaseIDir", 0, data->np_tot[IDIR], 0, nForcingModes,
+             KOKKOS_LAMBDA (int i, int l) {
+               phaseIDir(i,l) = exp(unit_j * kiso(l, IDIR) * x1(i));
+  });
+  idefix_for("phaseJDir", 0, data->np_tot[JDIR], 0, nForcingModes,
+             KOKKOS_LAMBDA (int j, int l) {
+               phaseJDir(j,l) = exp(unit_j * kiso(l, JDIR) * x2(j));
+  });
+  idefix_for("phaseKDir", 0, data->np_tot[KDIR], 0, nForcingModes,
+             KOKKOS_LAMBDA (int k, int l) {
+               phaseKDir(k,l) = exp(unit_j * kiso(l, KDIR) * x3(k));
+  });
 
-  switch (forcingType) {
-    case ForcingType::iso3D:
-      idefix_for("iso3D", 0, nForcingModes, 0, data->np_tot[KDIR],
-                 0, data->np_tot[JDIR], 0, data->np_tot[IDIR],
-                 KOKKOS_LAMBDA (int l, int k, int j, int i) {
-                   real kx = k3Diso(l, IDIR);
-                   real ky = k3Diso(l, JDIR);
-                   real kz = k3Diso(l, KDIR);
-                   real kdotx = kx*x1(i) + ky*x2(j) + kz*x3(k);
-                   EXPAND(
-                   forcingModesIdir(l,k,j,i) = exp(unit_j * kdotx); ,
-                   forcingModesJdir(l,k,j,i) = exp(unit_j * kdotx); ,
-                   forcingModesKdir(l,k,j,i) = exp(unit_j * kdotx); )
-      });
-      break;
-    case ForcingType::iso2D:
-      idefix_for("iso2D", 0, nForcingModes, 0, data->np_tot[KDIR],
-                 0, data->np_tot[JDIR], 0, data->np_tot[IDIR],
-                 KOKKOS_LAMBDA (int l, int k, int j, int i) {
-                   real kx = k2Diso(l, IDIR);
-                   real ky = k2Diso(l, JDIR);
-                   real kz = k2Diso(l, KDIR);
-                   real kdotx = kx*x1(i) + ky*x2(j) + kz*x3(k);
-                   EXPAND(
-                   forcingModesIdir(l,k,j,i) = exp(unit_j * kdotx); ,
-                   forcingModesJdir(l,k,j,i) = exp(unit_j * kdotx); ,
-                   forcingModesKdir(l,k,j,i) = exp(unit_j * kdotx); )
-      });
-      break;
-  }
   idfx::popRegion();
 }
 
@@ -386,10 +380,9 @@ void Forcing::ComputeForcing(real dt) {
 void Forcing::ComputePristineForcing(real dt) {
   idfx::pushRegion("Forcing::ComputePristineForcing");
 
-  EXPAND(
-  IdefixArray4D<Kokkos::complex<real>> forcingModesIdir = this->forcingModesIdir; ,
-  IdefixArray4D<Kokkos::complex<real>> forcingModesJdir = this->forcingModesJdir; ,
-  IdefixArray4D<Kokkos::complex<real>> forcingModesKdir = this->forcingModesKdir; )
+  IdefixArray2D<Kokkos::complex<real>> phaseIDir = this->phaseIDir;
+  IdefixArray2D<Kokkos::complex<real>> phaseJDir = this->phaseJDir;
+  IdefixArray2D<Kokkos::complex<real>> phaseKDir = this->phaseKDir;
   IdefixArray4D<real> pristineForcingTerm = this->pristineForcingTerm;
   IdefixArray2D<Kokkos::complex<real>> ouValues = this->oUprocesses.ouValues;
   int nForcingModes = this->nForcingModes;
@@ -400,9 +393,11 @@ void Forcing::ComputePristineForcing(real dt) {
                  Kokkos::complex<real> forcingX2 = 0.;
                  Kokkos::complex<real> forcingX3 = 0.;
                  for (int l=0; l<nForcingModes; l++) {
-                   EXPAND( forcingX1 += ouValues(l,IDIR)*forcingModesIdir(l,k,j,i); ,
-                           forcingX2 += ouValues(l,JDIR)*forcingModesJdir(l,k,j,i); ,
-                           forcingX3 += ouValues(l,KDIR)*forcingModesKdir(l,k,j,i); )
+                   // exp(i k.x) rebuilt from the three separable phase factors.
+                   Kokkos::complex<real> phase = phaseIDir(i,l)*phaseJDir(j,l)*phaseKDir(k,l);
+                   EXPAND( forcingX1 += ouValues(l,IDIR)*phase; ,
+                           forcingX2 += ouValues(l,JDIR)*phase; ,
+                           forcingX3 += ouValues(l,KDIR)*phase; )
                  }
                  pristineForcingTerm(IDIR,k,j,i) += forcingX1.real();
                  pristineForcingTerm(JDIR,k,j,i) += forcingX2.real();
@@ -415,11 +410,6 @@ void Forcing::ComputePristineForcing(real dt) {
 // This function compute the solenoidal part of the forcing field
 void Forcing::ComputeSolenoidalForcing(real dt) {
   idfx::pushRegion("Forcing::ComputeSolenoidalForcing");
-
-  IdefixArray2D<real> kiso = (this->forcingType == iso3D) ? this->k3Diso : this->k2Diso;
-  EXPAND( IdefixArray4D<Kokkos::complex<real>> forcingModesIdir = this->forcingModesIdir; ,
-          IdefixArray4D<Kokkos::complex<real>> forcingModesJdir = this->forcingModesJdir; ,
-          IdefixArray4D<Kokkos::complex<real>> forcingModesKdir = this->forcingModesKdir; )
 
   IdefixArray4D<real> pristineForcingTerm = this->pristineForcingTerm;
   IdefixArray4D<real> solenoidalForcingTerm = this->solenoidalForcingTerm;
@@ -508,9 +498,13 @@ void Forcing::ComputeAverageSoundSpeed() {
 void Forcing::ResetForcingTerms() {
   idfx::pushRegion("Forcing::ResetForcingTerms");
 
-  Kokkos::deep_copy(this->forcingTerm, 0);
+  // forcingTerm is an alias of pristineForcingTerm or solenoidalForcingTerm,
+  // so it does not need to be zeroed separately. The solenoidal field is only
+  // allocated (and only used) when the forcing is projected.
   Kokkos::deep_copy(this->pristineForcingTerm, 0);
-  Kokkos::deep_copy(this->solenoidalForcingTerm, 0);
+  if (this->haveSolenoidalForcing) {
+    Kokkos::deep_copy(this->solenoidalForcingTerm, 0);
+  }
 
   idfx::popRegion();
 }

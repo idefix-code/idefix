@@ -41,11 +41,14 @@ class Forcing {
 
   void ShowConfig();                     ///< Show the forcing configuration
 
-  // Forcing modes
-  EXPAND(
-  IdefixArray4D<Kokkos::complex<real>> forcingModesIdir; ,
-  IdefixArray4D<Kokkos::complex<real>> forcingModesJdir; ,
-  IdefixArray4D<Kokkos::complex<real>> forcingModesKdir; )
+  // Separable phase factors exp(i k_dir * x_dir), stored per (cell, mode).
+  // The full phase is exp(i k.x) = phaseIDir * phaseJDir * phaseKDir, so the
+  // forcing field can be synthesised on the fly without any (mode, k, j, i)
+  // array. Layout is (cell, mode) so that the inner loop over modes is
+  // contiguous in memory.
+  IdefixArray2D<Kokkos::complex<real>> phaseIDir;  ///< (np_tot[IDIR], nForcingModes)
+  IdefixArray2D<Kokkos::complex<real>> phaseJDir;  ///< (np_tot[JDIR], nForcingModes)
+  IdefixArray2D<Kokkos::complex<real>> phaseKDir;  ///< (np_tot[KDIR], nForcingModes)
   std::vector<std::array<std::string, 3>> modeNames;
   // Forcing terms
   IdefixArray4D<real> forcingTerm;

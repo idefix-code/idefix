@@ -35,7 +35,7 @@ void UserdefBoundary(Fluid<DefaultPhysics> *hydro, int dir, BoundarySide side, r
           Vc(RHO,k,j,i) = Vc(RHO,k,j,ighost+nxi-1);
           Vc(PRS,k,j,i) = Vc(PRS,k,j,ighost+nxi-1);
           Vc(VX1,k,j,i) = Vc(VX1,k,j,ighost+nxi-1);
-        });
+      });
     }
   }
 }
@@ -58,7 +58,7 @@ void UserdefBoundaryRad(Fluid<RadiationPhysics> *radiation, int dir, BoundarySid
         KOKKOS_LAMBDA (int k, int j, int i) {
           Vc(ER,k,j,i) = Vc(ER,k,j,ighost+nxi-1);
           Vc(FR1,k,j,i) = Vc(FR1,k,j,ighost+nxi-1);
-        });
+      });
     }
   }
 }
@@ -88,28 +88,28 @@ Setup::Setup(Input &input, Grid &grid, DataBlock &data, Output &output)
 // One can therefore define locally
 // a datahost and sync it, if needed
 void Setup::InitFlow(DataBlock &data) {
-    // Create a host copy
-    DataBlockHost d(data);
+  // Create a host copy
+  DataBlockHost d(data);
 
-    real T = T0Glob;
-    real rho0 = rho0Glob;
-    real vx1 = vx1Glob;
-    real mu = muGlob;
+  real T = T0Glob;
+  real rho0 = rho0Glob;
+  real vx1 = vx1Glob;
+  real mu = muGlob;
 
-    for(int k = 0; k < d.np_tot[KDIR] ; k++) {
-        for(int j = 0; j < d.np_tot[JDIR] ; j++) {
-            for(int i = 0; i < d.np_tot[IDIR] ; i++) {
-              d.Vc(RHO,k,j,i) = rho0/idfx::units.GetDensity();
-              d.Vc(PRS,k,j,i) = d.Vc(RHO,k,j,i)*idfx::units.GetDensity()*idfx::units.k_B*T/(mu*idfx::units.u*idfx::units.GetEnergy());
-              d.Vc(VX1,k,j,i) = vx1/idfx::units.GetVelocity();
-              d.RadVc[0](ER,k,j,i) = idfx::units.ar*std::pow(T,4)/(idfx::units.GetEnergy());
-              d.RadVc[0](FR1,k,j,i) = ZERO_F;
-            }
-        }
+  for(int k = 0; k < d.np_tot[KDIR] ; k++) {
+    for(int j = 0; j < d.np_tot[JDIR] ; j++) {
+      for(int i = 0; i < d.np_tot[IDIR] ; i++) {
+        d.Vc(RHO,k,j,i) = rho0/idfx::units.GetDensity();
+        d.Vc(PRS,k,j,i) = d.Vc(RHO,k,j,i)*idfx::units.GetDensity()*idfx::units.k_B*T/(mu*idfx::units.u*idfx::units.GetEnergy());
+        d.Vc(VX1,k,j,i) = vx1/idfx::units.GetVelocity();
+        d.RadVc[0](ER,k,j,i) = idfx::units.ar*std::pow(T,4)/(idfx::units.GetEnergy());
+        d.RadVc[0](FR1,k,j,i) = ZERO_F;
+      }
     }
+  }
 
-    // Send it all, if needed
-    d.SyncToDevice();
+  // Send it all, if needed
+  d.SyncToDevice();
 }
 
 

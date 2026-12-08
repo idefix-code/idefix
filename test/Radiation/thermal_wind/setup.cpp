@@ -68,62 +68,62 @@ void MySourceTerm(Fluid<DefaultPhysics> *hydro, const real tin, const real dtin)
 
   IdefixArray3D<real> tau;
   IdefixArray3D<real> kapparho("rho",data->np_tot[KDIR],data->np_tot[JDIR],data->np_tot[IDIR]);
-  idefix_for("Compute kapparho in MySourceTerm",0,data->np_tot[KDIR],0,data->np_tot[JDIR],0,data->np_tot[IDIR],
+
+  idefix_for("Compute kapparho in MySourceTerm",
+    0,data->np_tot[KDIR],
+    0,data->np_tot[JDIR],
+    0,data->np_tot[IDIR],
     KOKKOS_LAMBDA(int k, int j, int i) {
       kapparho(k,j,i) = Vc(RHO,k,j,i)*kappaX*units.GetDensity()*units.GetLength();
-    });
+    }
+  );
+
   column->ComputeColumn(kapparho);
   tau = column->GetColumn();
 
-  idefix_for("MySourceTerm",0,data->np_tot[KDIR],0,data->np_tot[JDIR],0,data->np_tot[IDIR],
-              KOKKOS_LAMBDA (int k, int j, int i) {
+  idefix_for("MySourceTerm",
+    0,data->np_tot[KDIR],
+    0,data->np_tot[JDIR],
+    0,data->np_tot[IDIR],
+    KOKKOS_LAMBDA (int k, int j, int i) {
 
-                real FX = Lstar * std::exp(-tau(k,j,i));
-                FX /= r(i)*r(i)*units.GetLength()*units.GetLength();
-                real nH = Vc(RHO,k,j,i)*units.GetDensity()/(units.u*mu);
+      real FX = Lstar * std::exp(-tau(k,j,i));
+      FX /= r(i)*r(i)*units.GetLength()*units.GetLength();
+      real nH = Vc(RHO,k,j,i)*units.GetDensity()/(units.u*mu);
 
-                real xi = FX/nH;
+      real xi = FX/nH;
 
-                real T = Vc(PRS,k,j,i)/Vc(RHO,k,j,i)*units.GetKelvin()*mu;
+      real T = Vc(PRS,k,j,i)/Vc(RHO,k,j,i)*units.GetKelvin()*mu;
 
-                real ne1 = 2.545825721359034e-52*std::pow(T,12.27740153);
-                real ne2 = 0.00015577691900385798*std::pow(T,0.86092628);
-                real ne3 = 1.21;
-                real ne = FMIN(FMIN(ne1,ne2),ne3);
-                ne *= nH;
+      real ne1 = 2.545825721359034e-52*std::pow(T,12.27740153);
+      real ne2 = 0.00015577691900385798*std::pow(T,0.86092628);
+      real ne3 = 1.21;
+      real ne = FMIN(FMIN(ne1,ne2),ne3);
+      ne *= nH;
 
-                //Blondin formula from Proga, Stone & Kallman 2000
-                //Compton heating/cooling
-                real Gcompton = ne*8.9e-36*xi*(TX-4.*T); //Compton heating/cooling
-                //if (std::isnan(Gcompton)) {
-                //  std::printf("xi=%e, T=%e\n",xi,T);
-                //  Kokkos::abort("Nan in Gcompton");
-                //}
-                //net rate of X-ray photoionization heating-recombination cooling
-                real GX = nH*1.5e-21*std::pow(xi,0.25)*std::pow(T,-0.5)*(1.-T/TX);
-                //if (std::isnan(GX)) {
-                //  std::printf("xi=%e, T=%e, PRS=%e, RHO=%e\n",xi,T,Vc(PRS,k,j,i),Vc(RHO,k,j,i));
-                //  Kokkos::abort("Nan in GX");
-                //}
-                //Bremsstrahlung cooling
-                real Lbt = ne*3.3e-27*std::sqrt(T);
-                //Line cooling
-                real delta = 0.; //parameter controlling line cooling
-        delta *= FMIN(ONE_F,(t*units.GetTime()-tstart)/t_trans); // don't start line cooling at beginning
-                Lbt += ne*(1.7e-18*std::exp(FMAX(-1.3e5/T,-30.))/xi*std::pow(T,-0.5)+1.e-24)*delta;
+      //Blondin formula from Proga, Stone & Kallman 2000
+      //Compton heating/cooling
+      real Gcompton = ne*8.9e-36*xi*(TX-4.*T); //Compton heating/cooling
+      //net rate of X-ray photoionization heating-recombination cooling
+      real GX = nH*1.5e-21*std::pow(xi,0.25)*std::pow(T,-0.5)*(1.-T/TX);
+      //Bremsstrahlung cooling
+      real Lbt = ne*3.3e-27*std::sqrt(T);
+      //Line cooling
+      real delta = 0.; //parameter controlling line cooling
+      delta *= FMIN(ONE_F,(t*units.GetTime()-tstart)/t_trans); // don't start line cooling at beginning
+      Lbt += ne*(1.7e-18*std::exp(FMAX(-1.3e5/T,-30.))/xi*std::pow(T,-0.5)+1.e-24)*delta;
 
-                real total_cooling = nH*(Gcompton+GX-Lbt)*units.GetTime()/units.GetEnergy();
-                total_cooling *= FMIN(ONE_F,(t*units.GetTime()-tstart)/t_trans);
+      real total_cooling = nH*(Gcompton+GX-Lbt)*units.GetTime()/units.GetEnergy();
+      total_cooling *= FMIN(ONE_F,(t*units.GetTime()-tstart)/t_trans);
 
-                real new_dt = dt;
-                real frac_ENG = 0.8;
-                if (total_cooling*dt > frac_ENG*Uc(ENG,k,j,i)) {
-                    InvDt(k,j,i) = total_cooling/(frac_ENG*Uc(ENG,k,j,i));
-                    new_dt = 1./InvDt(k,j,i);
-                }
-                Uc(ENG,k,j,i) -= new_dt*total_cooling;
-              }
-            );
+      real new_dt = dt;
+      real frac_ENG = 0.8;
+      if (total_cooling*dt > frac_ENG*Uc(ENG,k,j,i)) {
+        InvDt(k,j,i) = total_cooling/(frac_ENG*Uc(ENG,k,j,i));
+        new_dt = 1./InvDt(k,j,i);
+      }
+      Uc(ENG,k,j,i) -= new_dt*total_cooling;
+  });
 }
 
 
@@ -147,16 +147,16 @@ void InternalBoundary(Hydro *hydro, const real t) {
     0, data->np_tot[KDIR],
     0, data->np_tot[JDIR],
     0, data->np_tot[IDIR],
-              KOKKOS_LAMBDA (int k, int j, int i) {
-                real densfloor = densityFloor*std::pow(x1beg/x1(i),rhoindex);
-                if(Vc(RHO,k,j,i)*units.GetDensity() <= densfloor) {
-                  real T= Vc(PRS,k,j,i)/Vc(RHO,k,j,i);
-                  Vc(RHO,k,j,i)=densfloor/units.GetDensity();
-                  Vc(PRS,k,j,i)=T*Vc(RHO,k,j,i);
-                  Vc(VX1,k,j,i)=ZERO_F;
-                  Vc(VX2,k,j,i)=ZERO_F;
-                }
-              });
+    KOKKOS_LAMBDA (int k, int j, int i) {
+      real densfloor = densityFloor*std::pow(x1beg/x1(i),rhoindex);
+      if(Vc(RHO,k,j,i)*units.GetDensity() <= densfloor) {
+        real T= Vc(PRS,k,j,i)/Vc(RHO,k,j,i);
+        Vc(RHO,k,j,i)=densfloor/units.GetDensity();
+        Vc(PRS,k,j,i)=T*Vc(RHO,k,j,i);
+        Vc(VX1,k,j,i)=ZERO_F;
+        Vc(VX2,k,j,i)=ZERO_F;
+      }
+  });
 }
 
 
@@ -200,8 +200,7 @@ void UserdefBoundary(Fluid<DefaultPhysics> *hydro, int dir, BoundarySide side, r
           Vc(VX2,k,j,i) = ZERO_F;
           Vc(VX3,k,j,i) =  Omega*R;
           Vc(PRS,k,j,i) = Vc(RHO,k,j,i)*cs*cs;
-
-        });
+      });
     }
   }
 }
@@ -221,17 +220,17 @@ void FluxBoundary(Fluid<DefaultPhysics> *hydro, int dir, BoundarySide side, cons
         ibeg =0;
         iend = data->beg[IDIR];
         idefix_for("FluxIDIR",
-                    0, data->np_tot[KDIR],
-                    0, data->np_tot[JDIR],
-                    ibeg, iend,
-           KOKKOS_LAMBDA (int k, int j, int i) {
-           if(Vc(VX1,k,j,i) >= ZERO_F) {
-             Flux(RHO, k, j, i) = ZERO_F;
-             Flux(MX1, k, j, i) = ZERO_F;
-             Flux(MX2, k, j, i) = ZERO_F;
-             Flux(MX3, k, j, i) = ZERO_F;
-             Flux(ENG, k, j, i) = ZERO_F;
-           }
+                   0, data->np_tot[KDIR],
+                   0, data->np_tot[JDIR],
+                   ibeg, iend,
+          KOKKOS_LAMBDA (int k, int j, int i) {
+            if(Vc(VX1,k,j,i) >= ZERO_F) {
+              Flux(RHO, k, j, i) = ZERO_F;
+              Flux(MX1, k, j, i) = ZERO_F;
+              Flux(MX2, k, j, i) = ZERO_F;
+              Flux(MX3, k, j, i) = ZERO_F;
+              Flux(ENG, k, j, i) = ZERO_F;
+            }
         });
       }
     } else if ( dir == JDIR ) {
@@ -244,21 +243,18 @@ void FluxBoundary(Fluid<DefaultPhysics> *hydro, int dir, BoundarySide side, cons
                     jbeg, jend,
                     0, data->np_tot[IDIR],
            KOKKOS_LAMBDA (int k, int j, int i) {
-           if(Vc(VX2,k,j,i) >= ZERO_F) {
-             Flux(RHO, k, j, i) = ZERO_F;
-             Flux(MX1, k, j, i) = ZERO_F;
-             Flux(MX2, k, j, i) = ZERO_F;
-             Flux(MX3, k, j, i) = ZERO_F;
-             Flux(ENG, k, j, i) = ZERO_F;
-           }
+            if(Vc(VX2,k,j,i) >= ZERO_F) {
+              Flux(RHO, k, j, i) = ZERO_F;
+              Flux(MX1, k, j, i) = ZERO_F;
+              Flux(MX2, k, j, i) = ZERO_F;
+              Flux(MX3, k, j, i) = ZERO_F;
+              Flux(ENG, k, j, i) = ZERO_F;
+            }
         });
       }
     }
 
-
-
     idfx::popRegion();
-
 }
 
 // Compute user variables which will be written in vtk files
@@ -273,15 +269,15 @@ void ComputeUserVars(DataBlock & data, UserDefVariablesContainer &variables) {
 
   IdefixArray4D<real> Vc=(&data)->hydro->Vc;
 
-  IdefixHostArray3D<real> FX  = variables["FX"];
-  IdefixHostArray3D<real> xi  = variables["xi"];
-  IdefixHostArray3D<real> Hcompton  = variables["Hcompton"];
-  IdefixHostArray3D<real> Ccompton  = variables["Ccompton"];
-  IdefixHostArray3D<real> HX  = variables["HX"];
-  IdefixHostArray3D<real> CX  = variables["CX"];
-  IdefixHostArray3D<real> bremLbt  = variables["bremLbt"];
-  IdefixHostArray3D<real> lineLbt  = variables["lineLbt"];
-  IdefixHostArray3D<real> ne  = variables["ne"];
+  IdefixHostArray3D<real> FX = variables["FX"];
+  IdefixHostArray3D<real> xi = variables["xi"];
+  IdefixHostArray3D<real> Hcompton = variables["Hcompton"];
+  IdefixHostArray3D<real> Ccompton = variables["Ccompton"];
+  IdefixHostArray3D<real> HX = variables["HX"];
+  IdefixHostArray3D<real> CX = variables["CX"];
+  IdefixHostArray3D<real> bremLbt = variables["bremLbt"];
+  IdefixHostArray3D<real> lineLbt = variables["lineLbt"];
+  IdefixHostArray3D<real> ne = variables["ne"];
 
   real mu = muGlob;
   real TX = TXGlob;
@@ -294,7 +290,7 @@ void ComputeUserVars(DataBlock & data, UserDefVariablesContainer &variables) {
   idefix_for("Compute kapparho in MySourceTerm",0,data.np_tot[KDIR],0,data.np_tot[JDIR],0,data.np_tot[IDIR],
     KOKKOS_LAMBDA(int k, int j, int i) {
       kapparho(k,j,i) = Vc(RHO,k,j,i)*kappaX*units.GetDensity()*units.GetLength();
-    });
+  });
   column->ComputeColumn(kapparho);
   tau = column->GetColumn();
 
@@ -306,31 +302,31 @@ void ComputeUserVars(DataBlock & data, UserDefVariablesContainer &variables) {
     for(int j = d.beg[JDIR]; j < d.end[JDIR] ; j++) {
       for(int i = d.beg[IDIR]; i < d.end[IDIR] ; i++) {
 
-          FX(k,j,i) = Lstar * std::exp(-tauHost(k,j,i));
-          FX(k,j,i) /= d.x[IDIR](i)*d.x[IDIR](i)*units.GetLength()*units.GetLength();
-          real nH = d.Vc(RHO,k,j,i)*units.GetDensity()/(units.u*mu);
-          xi(k,j,i) = FX(k,j,i)/nH;
+        FX(k,j,i) = Lstar * std::exp(-tauHost(k,j,i));
+        FX(k,j,i) /= d.x[IDIR](i)*d.x[IDIR](i)*units.GetLength()*units.GetLength();
+        real nH = d.Vc(RHO,k,j,i)*units.GetDensity()/(units.u*mu);
+        xi(k,j,i) = FX(k,j,i)/nH;
 
-          real T = d.Vc(PRS,k,j,i)/d.Vc(RHO,k,j,i)*units.GetKelvin()*mu;
+        real T = d.Vc(PRS,k,j,i)/d.Vc(RHO,k,j,i)*units.GetKelvin()*mu;
 
-          real ne1 = 2.545825721359034e-52*std::pow(T,12.27740153);
-          real ne2 = 0.00015577691900385798*std::pow(T,0.86092628);
-          real ne3 = 1.21;
-          ne(k,j,i) = FMIN(FMIN(ne1,ne2),ne3);
-          ne(k,j,i) *= nH;
+        real ne1 = 2.545825721359034e-52*std::pow(T,12.27740153);
+        real ne2 = 0.00015577691900385798*std::pow(T,0.86092628);
+        real ne3 = 1.21;
+        ne(k,j,i) = FMIN(FMIN(ne1,ne2),ne3);
+        ne(k,j,i) *= nH;
 
-          //Blondin formula from Proga, Stone & Kallman 2000
-          //Compton heating/cooling
-          Hcompton(k,j,i) = ne(k,j,i)*8.9e-36*xi(k,j,i)*TX; //Compton heating/cooling
-          Ccompton(k,j,i) = ne(k,j,i)*8.9e-36*xi(k,j,i)*4.*T; //Compton heating/cooling
-          //net rate of X-ray photoionization heating-recombination cooling
-          HX(k,j,i) = nH*1.5e-21*std::pow(xi(k,j,i),0.25)*std::pow(T,-0.5);
-          CX(k,j,i) = nH*1.5e-21*std::pow(xi(k,j,i),0.25)*std::pow(T,-0.5)*T/TX;
-          //Bremsstrahlung cooling
-          bremLbt(k,j,i) = ne(k,j,i)*3.3e-27*std::sqrt(T);
-          //Line cooling
-          real delta = 1.; //parameter controlling line cooling
-          lineLbt(k,j,i) = ne(k,j,i)*(1.7e-18*std::exp(FMIN(-1.3e5/T,-30.))/xi(k,j,i)*std::pow(T,-0.5)+1.e-24)*delta;
+        //Blondin formula from Proga, Stone & Kallman 2000
+        //Compton heating/cooling
+        Hcompton(k,j,i) = ne(k,j,i)*8.9e-36*xi(k,j,i)*TX; //Compton heating/cooling
+        Ccompton(k,j,i) = ne(k,j,i)*8.9e-36*xi(k,j,i)*4.*T; //Compton heating/cooling
+        //net rate of X-ray photoionization heating-recombination cooling
+        HX(k,j,i) = nH*1.5e-21*std::pow(xi(k,j,i),0.25)*std::pow(T,-0.5);
+        CX(k,j,i) = nH*1.5e-21*std::pow(xi(k,j,i),0.25)*std::pow(T,-0.5)*T/TX;
+        //Bremsstrahlung cooling
+        bremLbt(k,j,i) = ne(k,j,i)*3.3e-27*std::sqrt(T);
+        //Line cooling
+        real delta = 1.; //parameter controlling line cooling
+        lineLbt(k,j,i) = ne(k,j,i)*(1.7e-18*std::exp(FMIN(-1.3e5/T,-30.))/xi(k,j,i)*std::pow(T,-0.5)+1.e-24)*delta;
       }
     }
   }
@@ -410,54 +406,54 @@ Setup::Setup(Input &input, Grid &grid, DataBlock &data, Output &output)
 // One can therefore define locally
 // a datahost and sync it, if needed
 void Setup::InitFlow(DataBlock &data) {
-    // Create a host copy
-    DataBlockHost d(data);
+  // Create a host copy
+  DataBlockHost d(data);
 
-    auto units=idfx::units;
+  auto units=idfx::units;
 
-    real Rin = RinGlob;
-    real RIC = RICGlob;
-    real rho0 = rho0Glob;
-    real densityFloor = densityFloorGlob;
-    real rhoindex = rhoindexGlob;
-    real epsilon = epsilonGlob;
-    real T0 = T0Glob;
-    real mu = muGlob;
-    real CG = MGlob*GGlob;
-    real x1beg = x1begGlob;
+  real Rin = RinGlob;
+  real RIC = RICGlob;
+  real rho0 = rho0Glob;
+  real densityFloor = densityFloorGlob;
+  real rhoindex = rhoindexGlob;
+  real epsilon = epsilonGlob;
+  real T0 = T0Glob;
+  real mu = muGlob;
+  real CG = MGlob*GGlob;
+  real x1beg = x1begGlob;
 
-    for(int k = 0; k < d.np_tot[KDIR] ; k++) {
-        for(int j = 0; j < d.np_tot[JDIR] ; j++) {
-            for(int i = 0; i < d.np_tot[IDIR] ; i++) {
+  for(int k = 0; k < d.np_tot[KDIR] ; k++) {
+    for(int j = 0; j < d.np_tot[JDIR] ; j++) {
+      for(int i = 0; i < d.np_tot[IDIR] ; i++) {
 
-              real R = FMAX(d.x[IDIR](i)*std::sin(d.x[JDIR](j)),Rin);
-              real z2 = std::pow(d.x[IDIR](i)*std::cos(d.x[JDIR](j)),2.);
-              real Omega = std::sqrt(CG)*std::pow(R,-1.5);
-              real vk = Omega*R;
+        real R = FMAX(d.x[IDIR](i)*std::sin(d.x[JDIR](j)),Rin);
+        real z2 = std::pow(d.x[IDIR](i)*std::cos(d.x[JDIR](j)),2.);
+        real Omega = std::sqrt(CG)*std::pow(R,-1.5);
+        real vk = Omega*R;
 
-              real T = T0;
-              //real cs = epsilon*vk;
-              real cs = std::sqrt(T/(units.GetKelvin()*mu));;
-              real H = cs/Omega;
+        real T = T0;
+        //real cs = epsilon*vk;
+        real cs = std::sqrt(T/(units.GetKelvin()*mu));;
+        real H = cs/Omega;
 
-              real densfloor = densityFloor*std::pow(x1beg/d.x[IDIR](i),rhoindex);
-              d.Vc(RHO,k,j,i) = (rho0*std::pow(RIC/R,rhoindex)*std::exp(-0.25*M_PI*z2/(H*H))+densfloor)/idfx::units.GetDensity();
-              d.Vc(PRS,k,j,i) = d.Vc(RHO,k,j,i)*cs*cs;
-              d.Vc(VX1,k,j,i) = 0.;
-              d.Vc(VX2,k,j,i) = 0.;
-              d.Vc(VX3,k,j,i) =  Omega*R;
+        real densfloor = densityFloor*std::pow(x1beg/d.x[IDIR](i),rhoindex);
+        d.Vc(RHO,k,j,i) = (rho0*std::pow(RIC/R,rhoindex)*std::exp(-0.25*M_PI*z2/(H*H))+densfloor)/idfx::units.GetDensity();
+        d.Vc(PRS,k,j,i) = d.Vc(RHO,k,j,i)*cs*cs;
+        d.Vc(VX1,k,j,i) = 0.;
+        d.Vc(VX2,k,j,i) = 0.;
+        d.Vc(VX3,k,j,i) =  Omega*R;
 
-              //real T = d.Vc(PRS,k,j,i)/d.Vc(RHO,k,j,i)*units.GetKelvin()*mu;
-              if (haveRadiationGlob) {
-                d.RadVc[0](ER,k,j,i) = idfx::units.ar*std::pow(T,4.)/idfx::units.GetEnergy();
-                d.RadVc[0](FR1,k,j,i) = ZERO_F;
-                d.RadVc[0](FR2,k,j,i) = ZERO_F;
-                d.RadVc[0](FR3,k,j,i) = ZERO_F;
-              }
-            }
+        //real T = d.Vc(PRS,k,j,i)/d.Vc(RHO,k,j,i)*units.GetKelvin()*mu;
+        if (haveRadiationGlob) {
+          d.RadVc[0](ER,k,j,i) = idfx::units.ar*std::pow(T,4.)/idfx::units.GetEnergy();
+          d.RadVc[0](FR1,k,j,i) = ZERO_F;
+          d.RadVc[0](FR2,k,j,i) = ZERO_F;
+          d.RadVc[0](FR3,k,j,i) = ZERO_F;
         }
+      }
     }
+  }
 
-    // Send it all, if needed
-    d.SyncToDevice();
+  // Send it all, if needed
+  d.SyncToDevice();
 }

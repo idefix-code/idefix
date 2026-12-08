@@ -38,7 +38,7 @@ void UserdefBoundary(Fluid<DefaultPhysics> *hydro, int dir, BoundarySide side, r
           Vc(PRS,k,j,i) = Vc(PRS,k,j,ighost);
           Vc(VX1,k,j,i) = Vc(VX1,k,j,ighost);
           Vc(VX2,k,j,i) = Vc(VX2,k,j,ighost);
-        });
+      });
     } else if (side ==right) {
       ighost = data->nghost[IDIR];
       nxi = data->np_int[IDIR];
@@ -53,7 +53,7 @@ void UserdefBoundary(Fluid<DefaultPhysics> *hydro, int dir, BoundarySide side, r
           Vc(PRS,k,j,i) = Vc(PRS,k,j,ighost+nxi-1);
           Vc(VX1,k,j,i) = Vc(VX1,k,j,ighost+nxi-1);
           Vc(VX2,k,j,i) = Vc(VX2,k,j,ighost+nxi-1);
-        });
+      });
     }
   }
 }
@@ -76,7 +76,7 @@ void UserdefBoundaryRad(Fluid<RadiationPhysics> *radiation, int dir, BoundarySid
           Vc(ER,k,j,i) = Vc(ER,k,j,ighost);
           Vc(FR1,k,j,i) = Vc(FR1,k,j,ighost);
           Vc(FR2,k,j,i) = Vc(FR2,k,j,ighost);
-        });
+      });
     } else if (side==right){
       ighost = data->nghost[IDIR];
       nxi = data->np_int[IDIR];
@@ -90,7 +90,7 @@ void UserdefBoundaryRad(Fluid<RadiationPhysics> *radiation, int dir, BoundarySid
           Vc(ER,k,j,i) = Vc(ER,k,j,ighost+nxi-1);
           Vc(FR1,k,j,i) = Vc(FR1,k,j,ighost+nxi-1);
           Vc(FR2,k,j,i) = Vc(FR2,k,j,ighost+nxi-1);
-        });
+      });
     }
   }
 }
@@ -123,44 +123,43 @@ Setup::Setup(Input &input, Grid &grid, DataBlock &data, Output &output)
 // One can therefore define locally
 // a datahost and sync it, if needed
 void Setup::InitFlow(DataBlock &data) {
-    // Create a host copy
-    DataBlockHost d(data);
+  // Create a host copy
+  DataBlockHost d(data);
 
-    real ERL = ERLGlob;
-    real ERR= ERRGlob;
-    real FR1L = FR1LGlob;
-    real FR1R= FR1RGlob;
-    real FR2L = FR2LGlob;
-    real FR2R= FR2RGlob;
-    real csiso = csisoGlob;
-    real rho0 = RhoGlob;
-    real vx1_0 = VX1Glob;
-    real vx2_0 = VX2Glob;
+  real ERL = ERLGlob;
+  real ERR= ERRGlob;
+  real FR1L = FR1LGlob;
+  real FR1R= FR1RGlob;
+  real FR2L = FR2LGlob;
+  real FR2R= FR2RGlob;
+  real csiso = csisoGlob;
+  real rho0 = RhoGlob;
+  real vx1_0 = VX1Glob;
+  real vx2_0 = VX2Glob;
 
-    for(int k = 0; k < d.np_tot[KDIR] ; k++) {
-        for(int j = 0; j < d.np_tot[JDIR] ; j++) {
-            for(int i = 0; i < d.np_tot[IDIR] ; i++) {
+  for(int k = 0; k < d.np_tot[KDIR] ; k++) {
+    for(int j = 0; j < d.np_tot[JDIR] ; j++) {
+      for(int i = 0; i < d.np_tot[IDIR] ; i++) {
+        d.Vc(RHO,k,j,i) = rho0;
+        d.Vc(VX1,k,j,i) = vx1_0;
+        d.Vc(VX2,k,j,i) = vx2_0;
+        d.Vc(PRS,k,j,i) = rho0*csiso*csiso;
 
-              d.Vc(RHO,k,j,i) = rho0;
-              d.Vc(VX1,k,j,i) = vx1_0;
-              d.Vc(VX2,k,j,i) = vx2_0;
-              d.Vc(PRS,k,j,i) = rho0*csiso*csiso;
-
-              if (d.x[IDIR](i) < 0.){
-                  d.RadVc[0](ER,k,j,i) = ERL;
-                  d.RadVc[0](FR1,k,j,i) = FR1L;
-                  d.RadVc[0](FR2,k,j,i) = FR2L;
-              } else {
-                d.RadVc[0](ER,k,j,i) = ERR;
-                d.RadVc[0](FR1,k,j,i) = FR1R;
-                d.RadVc[0](FR2,k,j,i) = FR2R;
-              }
-            }
+        if (d.x[IDIR](i) < 0.){
+          d.RadVc[0](ER,k,j,i) = ERL;
+          d.RadVc[0](FR1,k,j,i) = FR1L;
+          d.RadVc[0](FR2,k,j,i) = FR2L;
+        } else {
+          d.RadVc[0](ER,k,j,i) = ERR;
+          d.RadVc[0](FR1,k,j,i) = FR1R;
+          d.RadVc[0](FR2,k,j,i) = FR2R;
         }
+      }
     }
+  }
 
-    // Send it all, if needed
-    d.SyncToDevice();
+  // Send it all, if needed
+  d.SyncToDevice();
 }
 
 

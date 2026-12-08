@@ -30,45 +30,44 @@ Analysis::Analysis(Grid &grid, DataBlock &data, std::string filename, real epsil
 }
 
 std::vector<real> Analysis::MakeDiskMask(real epsilon) {
-    std::vector<real> mask(d.np_tot[JDIR]);
+  std::vector<real> mask(d.np_tot[JDIR]);
 
-    for(int j = 0; j < d.np_tot[JDIR] ; j++) {
-      real th = d.x[JDIR](j);
-      if( FABS(cos(th)) <= epsilon) {
-        mask[j] = sin(th)*d.dx[JDIR](j);
-      } else {
-        mask[j] = 0.0;
-      }
+  for(int j = 0; j < d.np_tot[JDIR] ; j++) {
+    real th = d.x[JDIR](j);
+    if( FABS(cos(th)) <= epsilon) {
+      mask[j] = sin(th)*d.dx[JDIR](j);
+    } else {
+      mask[j] = 0.0;
     }
-    return(mask);
-
+  }
+  return(mask);
 }
 
 std::vector<real> Analysis::MakeSurfaceMask(real epsilon, int sign) {
-    GridHost gh(grid);
-    gh.SyncFromDevice();
-    std::vector<real> mask(d.np_tot[JDIR], 0.0);
-    int j;
-    for(int index = gh.nghost[JDIR]; index < gh.np_tot[JDIR] - gh.nghost[JDIR] ; index++) {
-      if(sign==1) {
-        // We do it from the north
-        j = index;
-      } else {
-        // We do it from the south
-        j = gh.np_tot[JDIR] - 1 - index;
-      }
-      real th = gh.x[JDIR](j);
-      if( FABS(cos(th)) <= epsilon) {
-        idfx::cout << "Analysis: Surface at th=" << th << std::endl;
-        break;
-      }
+  GridHost gh(grid);
+  gh.SyncFromDevice();
+  std::vector<real> mask(d.np_tot[JDIR], 0.0);
+  int j;
+  for(int index = gh.nghost[JDIR]; index < gh.np_tot[JDIR] - gh.nghost[JDIR] ; index++) {
+    if(sign==1) {
+      // We do it from the north
+      j = index;
+    } else {
+      // We do it from the south
+      j = gh.np_tot[JDIR] - 1 - index;
     }
-    int jloc =  j - d.gbeg[JDIR] + d.beg[JDIR];
-    if( jloc >= d.beg[JDIR] && jloc < d.end[JDIR] ) {
-      mask[jloc] = 1.0;
+    real th = gh.x[JDIR](j);
+    if( FABS(cos(th)) <= epsilon) {
+      idfx::cout << "Analysis: Surface at th=" << th << std::endl;
+      break;
     }
+  }
+  int jloc =  j - d.gbeg[JDIR] + d.beg[JDIR];
+  if( jloc >= d.beg[JDIR] && jloc < d.end[JDIR] ) {
+    mask[jloc] = 1.0;
+  }
 
-    return(mask);
+  return(mask);
 }
 
 std::vector<real> Analysis::MakeMidMask() {
@@ -77,17 +76,17 @@ std::vector<real> Analysis::MakeMidMask() {
   std::vector<real> mask(d.np_tot[JDIR], 0.0);
   int jmid = 0;
   for(int j = gh.nghost[JDIR]; j < gh.np_tot[JDIR] - gh.nghost[JDIR] ; j++) {
-      real th = gh.x[JDIR](j);
-      if(cos(th) < 0.0) {
-        real thm1 = gh.x[JDIR](j-1);
-        if(FABS(cos(th)) > FABS(cos(thm1))) {
-          jmid = j-1;
-        } else {
-          jmid = j;
-        }
-        idfx::cout << "Analysis: midplane at th=" << th << std::endl;
-        break;
+    real th = gh.x[JDIR](j);
+    if(cos(th) < 0.0) {
+      real thm1 = gh.x[JDIR](j-1);
+      if(FABS(cos(th)) > FABS(cos(thm1))) {
+        jmid = j-1;
+      } else {
+        jmid = j;
       }
+      idfx::cout << "Analysis: midplane at th=" << th << std::endl;
+      break;
+    }
   }
   int jloc =  jmid - d.gbeg[JDIR]+ d.beg[JDIR];
   if( jloc >= d.beg[JDIR] && jloc < d.end[JDIR] ) {
@@ -96,13 +95,12 @@ std::vector<real> Analysis::MakeMidMask() {
   return(mask);
 }
 
-
-/* **************************************************************** */
+/* ****************************************************************
+ *
+ * compute the vertical weighted average: int dphi dz rho *infield/int dphi dz rho
+ *
+ **************************************************************** */
 void Analysis::Average(IdefixHostArray4D<real> Vin, std::vector<int> fields, std::vector<real> mask, std::vector<real> &outField)
-    /*
-     * compute the vertical weighted average: int dphi dz rho *infield/int dphi dz rho
-     *
-     **************************************************************** */
 {
   std::vector<real> locField(grid.np_int[IDIR], 0.0);
 
@@ -120,7 +118,7 @@ void Analysis::Average(IdefixHostArray4D<real> Vin, std::vector<int> fields, std
     }
   }
 
-    // Reduce
+  // Reduce
 #ifdef WITH_MPI
   MPI_Allreduce(locField.data(), outField.data(), grid.np_int[IDIR], realMPI ,MPI_SUM, MPI_COMM_WORLD);
 #else
@@ -133,19 +131,17 @@ void Analysis::Average(IdefixHostArray4D<real> Vin, std::vector<int> fields, std
     }
   #endif
 
-
-  return ;
+  return;
 }
 
-/* **************************************************************** */
+/* ****************************************************************
+ *
+ * compute the vertical weighted average: int dphi dz rho *infield/int dphi dz rho
+ *
+ **************************************************************** */
 void Analysis::Average(IdefixHostArray3D<real> Vin, std::vector<real> mask, std::vector<real> &outField)
-    /*
-     * compute the vertical weighted average: int dphi dz rho *infield/int dphi dz rho
-     *
-     **************************************************************** */
 {
   std::vector<real> locField(grid.np_int[IDIR], 0.0);
-
 
   for(int k = d.beg[KDIR]; k < d.end[KDIR] ; k++) {
     for(int j = d.beg[JDIR]; j < d.end[JDIR] ; j++) {
@@ -156,7 +152,7 @@ void Analysis::Average(IdefixHostArray3D<real> Vin, std::vector<real> mask, std:
     }
   }
 
-    // Reduce
+  // Reduce
 #ifdef WITH_MPI
   MPI_Allreduce(locField.data(), outField.data(), grid.np_int[IDIR], realMPI ,MPI_SUM, MPI_COMM_WORLD);
 #else
@@ -169,14 +165,12 @@ void Analysis::Average(IdefixHostArray3D<real> Vin, std::vector<real> mask, std:
     }
   #endif
 
-
-  return ;
+  return;
 }
 
 
 
 void Analysis::SubstractKeplerian(DataBlockHost &d) {
-
   for(int k = 0 ; k < d.np_tot[KDIR] ; k++) {
     for(int j = 0 ; j < d.np_tot[JDIR] ; j++) {
       for(int i = 0 ; i < d.np_tot[IDIR] ; i++) {
@@ -198,19 +192,19 @@ void Analysis::ComputeEMF(DataBlock &data) {
   Kokkos::deep_copy(this->Ex3Ideal,ex3);
 
   idefix_for("resetEMF", 0, data.np_tot[KDIR], 0, data.np_tot[JDIR], 0, data.np_tot[IDIR],
-      KOKKOS_LAMBDA(int k, int j,int i) {
-        ex3(k,j,i) = 0.0;
-      });
+    KOKKOS_LAMBDA(int k, int j,int i) {
+      ex3(k,j,i) = 0.0;
+  });
 
   // We're done with the EMFs
 }
-/* **************************************************************** */
-void Analysis::WriteProfile(real t, std::vector<real> &data, std::ofstream &file) {
-/*
+
+/* ****************************************************************
+ *
  * Write a global profile to a file
  *
- *
  **************************************************************** */
+void Analysis::WriteProfile(real t, std::vector<real> &data, std::ofstream &file) {
   if(idfx::prank==0) {
     file << std::scientific << t;
     for(int i = 0 ; i < grid.np_int[IDIR] ; i++ ) {
@@ -243,8 +237,6 @@ void Analysis::ResetAnalysis() {
     }
     file << std::endl;
     file.close();
-
-
   }
 }
 
@@ -263,7 +255,6 @@ void Analysis::PerformAnalysis(DataBlock &data) {
     file.open(filename, std::ios::app);
     file.precision(10);
   }
-
 
   // Z averages (profils along R)
   Average(d.Vc, std::vector<int> {RHO}, maskDisk, prof);

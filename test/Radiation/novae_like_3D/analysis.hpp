@@ -24,8 +24,6 @@
 #include <vector>
 #include <string>
 
-
-
 class Analysis {
  public:
   // Constructor from Setup arguments

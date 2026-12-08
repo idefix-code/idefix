@@ -25,22 +25,21 @@ void Setup::InitFlow(DataBlock &data) {
     DataBlockHost d(data);
     real csiso = 0.1;
 
-
     for(int k = 0; k < d.np_tot[KDIR] ; k++) {
-        for(int j = 0; j < d.np_tot[JDIR] ; j++) {
-            for(int i = 0; i < d.np_tot[IDIR] ; i++) {
+      for(int j = 0; j < d.np_tot[JDIR] ; j++) {
+        for(int i = 0; i < d.np_tot[IDIR] ; i++) {
 
-              d.Vc(RHO,k,j,i) = 1.e4;
-              d.Vc(VX1,k,j,i) = 0.;
-              d.Vc(VX2,k,j,i) = 0.;
-              d.Vc(PRS,k,j,i) = d.Vc(RHO,k,j,i)*csiso*csiso;
+          d.Vc(RHO,k,j,i) = 1.e4;
+          d.Vc(VX1,k,j,i) = 0.;
+          d.Vc(VX2,k,j,i) = 0.;
+          d.Vc(PRS,k,j,i) = d.Vc(RHO,k,j,i)*csiso*csiso;
 
-              d.RadVc[0](ER,k,j,i) = 1.e4;
-              d.RadVc[0](FR1,k,j,i) = ZERO_F;
-              d.RadVc[0](FR2,k,j,i) = ZERO_F;
+          d.RadVc[0](ER,k,j,i) = 1.e4;
+          d.RadVc[0](FR1,k,j,i) = ZERO_F;
+          d.RadVc[0](FR2,k,j,i) = ZERO_F;
 
-            }
         }
+      }
     }
 
     // Send it all, if needed
@@ -62,7 +61,6 @@ void ComputeUserVars(DataBlock & data, UserDefVariablesContainer &variables) {
   for(int k = 0; k < d.np_tot[KDIR] ; k++) {
     for(int j = 0; j < d.np_tot[JDIR] ; j++) {
       for(int i = 0; i < d.np_tot[IDIR] ; i++) {
-
 
       }
     }
@@ -97,9 +95,7 @@ void InternalBoundaryRad(Fluid<RadiationPhysics> *radiation, const real t) {
             Vc(FR1,k,j,i) = 1.e12*std::cos(M_PI/4.);
             Vc(FR2,k,j,i) = -1.e12*std::sin(M_PI/4.);
       }
-
-    });
-
+  });
 }
 
 
@@ -115,6 +111,5 @@ Setup::Setup(Input &input, Grid &grid, DataBlock &data, Output &output)
       data.radiation[n]->EnrollInternalBoundary(&InternalBoundaryRad);
     }
     //data.hydro->EnrollUserDefBoundary(&UserdefBoundary);
-
   }
 }

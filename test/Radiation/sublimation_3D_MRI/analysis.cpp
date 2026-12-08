@@ -28,7 +28,6 @@ Analysis::Analysis(Grid &grid, DataBlock &data, std::string filename, real epsil
   this->d.Vc = Kokkos::create_mirror(data.hydro->Vc);
   this->Ex3Ideal = IdefixHostArray3D<real>("Ex3Ideal", data.np_tot[KDIR],data.np_tot[JDIR],data.np_tot[IDIR]);
   this->Ex3Nonideal = IdefixHostArray3D<real>("Ex3Nonideal", data.np_tot[KDIR],data.np_tot[JDIR],data.np_tot[IDIR]);
-
 }
 
 std::vector<real> Analysis::MakeDiskMask(real epsilon) {
@@ -99,12 +98,12 @@ std::vector<real> Analysis::MakeMidMask() {
 }
 
 
-/* **************************************************************** */
+/* ****************************************************************
+ *
+ * compute the vertical weighted average: int dphi dz rho *infield/int dphi dz rho
+ *
+ **************************************************************** */
 void Analysis::Average(IdefixHostArray4D<real> Vin, std::vector<int> fields, std::vector<real> mask, std::vector<real> &outField)
-    /*
-     * compute the vertical weighted average: int dphi dz rho *infield/int dphi dz rho
-     *
-     **************************************************************** */
 {
   std::vector<real> locField(grid.np_int[IDIR], 0.0);
 
@@ -122,12 +121,12 @@ void Analysis::Average(IdefixHostArray4D<real> Vin, std::vector<int> fields, std
     }
   }
 
-    // Reduce
-#ifdef WITH_MPI
-  MPI_Allreduce(locField.data(), outField.data(), grid.np_int[IDIR], realMPI ,MPI_SUM, MPI_COMM_WORLD);
-#else
-  outField = locField;
-#endif
+  // Reduce
+  #ifdef WITH_MPI
+    MPI_Allreduce(locField.data(), outField.data(), grid.np_int[IDIR], realMPI ,MPI_SUM, MPI_COMM_WORLD);
+  #else
+    outField = locField;
+  #endif
   #if DIMENSIONS == 3
     // Divided by the number of points in phi
     for(int i = 0 ; i < grid.np_int[IDIR] ; i++) {
@@ -135,19 +134,17 @@ void Analysis::Average(IdefixHostArray4D<real> Vin, std::vector<int> fields, std
     }
   #endif
 
-
   return ;
 }
 
-/* **************************************************************** */
+/* ****************************************************************
+ *
+ * compute the vertical weighted average: int dphi dz rho *infield/int dphi dz rho
+ *
+ **************************************************************** */
 void Analysis::Average(IdefixHostArray3D<real> Vin, std::vector<real> mask, std::vector<real> &outField)
-    /*
-     * compute the vertical weighted average: int dphi dz rho *infield/int dphi dz rho
-     *
-     **************************************************************** */
 {
   std::vector<real> locField(grid.np_int[IDIR], 0.0);
-
 
   for(int k = d.beg[KDIR]; k < d.end[KDIR] ; k++) {
     for(int j = d.beg[JDIR]; j < d.end[JDIR] ; j++) {
@@ -158,12 +155,12 @@ void Analysis::Average(IdefixHostArray3D<real> Vin, std::vector<real> mask, std:
     }
   }
 
-    // Reduce
-#ifdef WITH_MPI
-  MPI_Allreduce(locField.data(), outField.data(), grid.np_int[IDIR], realMPI ,MPI_SUM, MPI_COMM_WORLD);
-#else
-  outField = locField;
-#endif
+  // Reduce
+  #ifdef WITH_MPI
+    MPI_Allreduce(locField.data(), outField.data(), grid.np_int[IDIR], realMPI ,MPI_SUM, MPI_COMM_WORLD);
+  #else
+    outField = locField;
+  #endif
   #if DIMENSIONS == 3
     // Divided by the number of points in phi
     for(int i = 0 ; i < grid.np_int[IDIR] ; i++) {
@@ -171,14 +168,10 @@ void Analysis::Average(IdefixHostArray3D<real> Vin, std::vector<real> mask, std:
     }
   #endif
 
-
   return ;
 }
 
-
-
 void Analysis::SubstractKeplerian(DataBlockHost &d) {
-
   for(int k = 0 ; k < d.np_tot[KDIR] ; k++) {
     for(int j = 0 ; j < d.np_tot[JDIR] ; j++) {
       for(int i = 0 ; i < d.np_tot[IDIR] ; i++) {
@@ -195,27 +188,28 @@ void Analysis::ComputeEMF(DataBlock &data) {
   IdefixArray3D<real> ex3 = emf->ez;
 
   // Compute Ideal EMF
-    data.SetBoundaries();
+  data.SetBoundaries();
   emf->CalcCornerEMF(data.t);
   Kokkos::deep_copy(this->Ex3Ideal,ex3);
 
   idefix_for("resetEMF", 0, data.np_tot[KDIR], 0, data.np_tot[JDIR], 0, data.np_tot[IDIR],
-      KOKKOS_LAMBDA(int k, int j,int i) {
-        ex3(k,j,i) = 0.0;
-      });
+    KOKKOS_LAMBDA(int k, int j,int i) {
+      ex3(k,j,i) = 0.0;
+  });
+
   // Compute Non-ideal EMF
   emf->CalcNonidealEMF(data.t);
   Kokkos::deep_copy(this->Ex3Nonideal,ex3);
 
   // We're done with the EMFs
 }
-/* **************************************************************** */
-void Analysis::WriteProfile(real t, std::vector<real> &data, std::ofstream &file) {
-/*
+
+/* ****************************************************************
+ *
  * Write a global profile to a file
  *
- *
  **************************************************************** */
+void Analysis::WriteProfile(real t, std::vector<real> &data, std::ofstream &file) {
   if(idfx::prank==0) {
     file << std::scientific << t;
     for(int i = 0 ; i < grid.np_int[IDIR] ; i++ ) {
@@ -226,7 +220,6 @@ void Analysis::WriteProfile(real t, std::vector<real> &data, std::ofstream &file
   return ;
 }
 
-
 void Analysis::ResetAnalysis() {
   GridHost gh(grid);
   gh.SyncFromDevice();
@@ -235,7 +228,7 @@ void Analysis::ResetAnalysis() {
     file.open(filename, std::ios::trunc);
     file << "rho\t prs\t rhovr \t rhovrvphi \t rhovth_top\t rhovth_bot\t rhovthvphi_top\t rhovthvphi_bot\t BrBphi \t BthBphi_top \t BthBphi_bot\t Bth_mid \t P_mid\t rhovth\t rhovth_mid";
     #ifdef EVOLVE_VECTOR_POTENTIAL
-    file << "\t A_mid \t A_top \t A_bot";
+      file << "\t A_mid \t A_top \t A_bot";
     #endif
     file << "\t Ex3Id_mid \t Ex3Id_top \t Ex3Id_bot \t Ex3Ni_mid \t Ex3Ni_top \t Ex3Ni_bot";
     file << std::endl;
@@ -248,8 +241,6 @@ void Analysis::ResetAnalysis() {
     }
     file << std::endl;
     file.close();
-
-
   }
 }
 
@@ -268,7 +259,6 @@ void Analysis::PerformAnalysis(DataBlock &data) {
     file.open(filename, std::ios::app);
     file.precision(10);
   }
-
 
   // Z averages (profils along R)
   Average(d.Vc, std::vector<int> {RHO}, maskDisk, prof);

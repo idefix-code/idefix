@@ -15,7 +15,6 @@
 #include "idefix.hpp"
 #include "setup.hpp"
 
-
 real T0Glob;
 real rho0Glob;
 real wGlob;
@@ -45,49 +44,49 @@ Setup::Setup(Input &input, Grid &grid, DataBlock &data, Output &output)
 // One can therefore define locally
 // a datahost and sync it, if needed
 void Setup::InitFlow(DataBlock &data) {
-    // Create a host copy
-    DataBlockHost d(data);
-    real rho0 = rho0Glob;
-    real w = wGlob;
-    real r2,T;
-    real prs_out = prsoutGlob;
-    real prs_in = prsinGlob;
-    real B0 = B0Glob;
+  // Create a host copy
+  DataBlockHost d(data);
+  real rho0 = rho0Glob;
+  real w = wGlob;
+  real r2,T;
+  real prs_out = prsoutGlob;
+  real prs_in = prsinGlob;
+  real B0 = B0Glob;
 
-    real unit_density = idfx::units.GetDensity();
-    real unit_velocity = idfx::units.GetVelocity();
-    real unit_energy = idfx::units.GetEnergy();
+  real unit_density = idfx::units.GetDensity();
+  real unit_velocity = idfx::units.GetVelocity();
+  real unit_energy = idfx::units.GetEnergy();
 
-    for(int k = 0; k < d.np_tot[KDIR] ; k++) {
-        for(int j = 0; j < d.np_tot[JDIR] ; j++) {
-            for(int i = 0; i < d.np_tot[IDIR] ; i++) {
-              if (GEOMETRY==CARTESIAN){
-                r2 = d.x[IDIR](i)*d.x[IDIR](i)+d.x[JDIR](j)*d.x[JDIR](j)+d.x[KDIR](k)*d.x[KDIR](k);
-              } else if (GEOMETRY==SPHERICAL) {
-                r2 = d.x[IDIR](i)*d.x[IDIR](i);
-              }
-              d.Vc(RHO,k,j,i) = rho0;
-              d.Vc(PRS,k,j,i) = prs_out;
-              if (r2 < w*w) d.Vc(PRS,k,j,i) = prs_in;
-              d.Vc(VX1,k,j,i) = ZERO_F;
-              d.Vc(VX2,k,j,i) = ZERO_F;
-              d.Vc(VX3,k,j,i) = ZERO_F;
-              T = prs_in/rho0*idfx::units.GetKelvin();
-              if (haveRadiationGlob) {
-                d.RadVc[0](ER,k,j,i) = idfx::units.ar*std::pow(T,4)/unit_energy;
-                d.RadVc[0](FR1,k,j,i) = ZERO_F;
-                d.RadVc[0](FR2,k,j,i) = ZERO_F;
-                d.RadVc[0](FR3,k,j,i) = ZERO_F;
-              }
-              #if MHD == YES
-              d.Vs(BX1s,k,j,i) = B0;
-              d.Vs(BX2s,k,j,i) = 0.0;
-              d.Vc(BX3,k,j,i) = 0.0;
-              #endif
-            }
+  for(int k = 0; k < d.np_tot[KDIR] ; k++) {
+    for(int j = 0; j < d.np_tot[JDIR] ; j++) {
+      for(int i = 0; i < d.np_tot[IDIR] ; i++) {
+        if (GEOMETRY==CARTESIAN){
+          r2 = d.x[IDIR](i)*d.x[IDIR](i)+d.x[JDIR](j)*d.x[JDIR](j)+d.x[KDIR](k)*d.x[KDIR](k);
+        } else if (GEOMETRY==SPHERICAL) {
+          r2 = d.x[IDIR](i)*d.x[IDIR](i);
         }
+        d.Vc(RHO,k,j,i) = rho0;
+        d.Vc(PRS,k,j,i) = prs_out;
+        if (r2 < w*w) d.Vc(PRS,k,j,i) = prs_in;
+        d.Vc(VX1,k,j,i) = ZERO_F;
+        d.Vc(VX2,k,j,i) = ZERO_F;
+        d.Vc(VX3,k,j,i) = ZERO_F;
+        T = prs_in/rho0*idfx::units.GetKelvin();
+        if (haveRadiationGlob) {
+          d.RadVc[0](ER,k,j,i) = idfx::units.ar*std::pow(T,4)/unit_energy;
+          d.RadVc[0](FR1,k,j,i) = ZERO_F;
+          d.RadVc[0](FR2,k,j,i) = ZERO_F;
+          d.RadVc[0](FR3,k,j,i) = ZERO_F;
+        }
+        #if MHD == YES
+        d.Vs(BX1s,k,j,i) = B0;
+        d.Vs(BX2s,k,j,i) = 0.0;
+        d.Vc(BX3,k,j,i) = 0.0;
+        #endif
+      }
     }
+  }
 
-    // Send it all, if needed
-    d.SyncToDevice();
+  // Send it all, if needed
+  d.SyncToDevice();
 }

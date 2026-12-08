@@ -28,7 +28,6 @@ real densityFloorGlob;
 real rhoindexGlob;
 real x1begGlob;
 
-
 void MyViscosity(DataBlock &data, const real t, IdefixArray3D<real> &eta1, IdefixArray3D<real> &eta2) {
   auto units = idfx::units;
 
@@ -41,17 +40,16 @@ void MyViscosity(DataBlock &data, const real t, IdefixArray3D<real> &eta1, Idefi
   real R0 = R0Glob;
 
   idefix_for("MyViscosity",0,data.np_tot[KDIR],0,data.np_tot[JDIR],0,data.np_tot[IDIR],
-              KOKKOS_LAMBDA (int k, int j, int i) {
-                real R = FMAX(r(i)*sin(th(j)),R0);
-                real cs2 = Vc(PRS,k,j,i)/Vc(RHO,k,j,i);
-                real Omega = std::sqrt(CG)*std::pow(R,-1.5);
-                real alpha = alphaMRI;
-                eta1(k,j,i) = alpha*cs2*Vc(RHO,k,j,i)/Omega;
-                eta2(k,j,i) = 0.;
-              });
+    KOKKOS_LAMBDA (int k, int j, int i) {
+      real R = FMAX(r(i)*sin(th(j)),R0);
+      real cs2 = Vc(PRS,k,j,i)/Vc(RHO,k,j,i);
+      real Omega = std::sqrt(CG)*std::pow(R,-1.5);
+      real alpha = alphaMRI;
+      eta1(k,j,i) = alpha*cs2*Vc(RHO,k,j,i)/Omega;
+      eta2(k,j,i) = 0.;
+  });
 
 }
-
 
 // Compute user variables which will be written in vtk files
 void ComputeUserVars(DataBlock & data, UserDefVariablesContainer &variables) {
@@ -79,9 +77,7 @@ void ComputeUserVars(DataBlock & data, UserDefVariablesContainer &variables) {
   Kokkos::deep_copy(variables["dV"], dV);
   Kokkos::deep_copy(variables["divF"], divF);
   Kokkos::deep_copy(variables["A1"], A1_out);
-
 }
-
 
 void UserdefBoundaryNoStress(Fluid<DefaultPhysics> *hydro, int dir, BoundarySide side, real t) {
   IdefixArray4D<real> Vc = hydro->Vc;
@@ -111,7 +107,7 @@ void UserdefBoundaryNoStress(Fluid<DefaultPhysics> *hydro, int dir, BoundarySide
             Vc(VX1,k,j,i) = Vc(VX1,k,j,ighost);
           }
           Vc(VX2,k,j,i) = Vc(VX2,k,j,ighost);
-        });
+      });
     } else if (side ==right) {
       ighost = data->nghost[IDIR];
       nxi = data->np_int[IDIR];
@@ -132,7 +128,7 @@ void UserdefBoundaryNoStress(Fluid<DefaultPhysics> *hydro, int dir, BoundarySide
             Vc(VX1,k,j,i) = Vc(VX1,k,j,ighost+nxi-1);
           }
           Vc(VX2,k,j,i) = Vc(VX2,k,j,ighost+nxi-1);
-        });
+      });
     }
   }
 }
@@ -165,7 +161,7 @@ void UserdefBoundaryRad(Fluid<RadiationPhysics> *radiation, int dir, BoundarySid
           }
           Vc(FR2,k,j,i) = Vc(FR2,k,j,ighost);
           Vc(FR3,k,j,i) = Vc(FR3,k,j,ighost);
-        });
+      });
     } else if (side==right){
       ighost = data->nghost[IDIR];
       nxi = data->np_int[IDIR];
@@ -184,11 +180,10 @@ void UserdefBoundaryRad(Fluid<RadiationPhysics> *radiation, int dir, BoundarySid
           }
           Vc(FR2,k,j,i) = Vc(FR2,k,j,ighost+nxi-1);
           Vc(FR3,k,j,i) = Vc(FR3,k,j,ighost+nxi-1);
-        });
+      });
     }
   }
 }
-
 
 void InternalBoundary(Hydro *hydro, const real t) {
   auto *data = hydro->data;
@@ -207,16 +202,16 @@ void InternalBoundary(Hydro *hydro, const real t) {
     0, data->np_tot[KDIR],
     0, data->np_tot[JDIR],
     0, data->np_tot[IDIR],
-              KOKKOS_LAMBDA (int k, int j, int i) {
-                real densfloor = densityFloor*std::pow(x1beg/x1(i),rhoindex);
-                if(Vc(RHO,k,j,i)*units.GetDensity() <= densfloor) {
-                  real T= Vc(PRS,k,j,i)/Vc(RHO,k,j,i);
-                  Vc(RHO,k,j,i)=densfloor/units.GetDensity();
-                  Vc(PRS,k,j,i)=T*Vc(RHO,k,j,i);
-                  Vc(VX1,k,j,i)=ZERO_F;
-                  Vc(VX2,k,j,i)=ZERO_F;
-                }
-              });
+    KOKKOS_LAMBDA (int k, int j, int i) {
+      real densfloor = densityFloor*std::pow(x1beg/x1(i),rhoindex);
+      if(Vc(RHO,k,j,i)*units.GetDensity() <= densfloor) {
+        real T= Vc(PRS,k,j,i)/Vc(RHO,k,j,i);
+        Vc(RHO,k,j,i)=densfloor/units.GetDensity();
+        Vc(PRS,k,j,i)=T*Vc(RHO,k,j,i);
+        Vc(VX1,k,j,i)=ZERO_F;
+        Vc(VX2,k,j,i)=ZERO_F;
+      }
+  });
 }
 
 // Default constructor
@@ -247,7 +242,6 @@ Setup::Setup(Input &input, Grid &grid, DataBlock &data, Output &output)
   data.hydro->viscosity->EnrollViscousDiffusivity(&MyViscosity);
   data.hydro->EnrollUserDefBoundary(&UserdefBoundaryNoStress);
   data.radiation[0]->EnrollUserDefBoundary(&UserdefBoundaryRad);
-
 }
 
 // This routine initialize the flow
@@ -255,47 +249,47 @@ Setup::Setup(Input &input, Grid &grid, DataBlock &data, Output &output)
 // One can therefore define locally
 // a datahost and sync it, if needed
 void Setup::InitFlow(DataBlock &data) {
-    // Create a host copy
-    DataBlockHost d(data);
+  // Create a host copy
+  DataBlockHost d(data);
 
-    auto units=idfx::units;
+  auto units=idfx::units;
 
-    real R0 = R0Glob;
-    real rho0 = rho0Glob;
-    real densityFloor = densityFloorGlob;
-    real rhoindex = rhoindexGlob;
-    real T0 = T0Glob;
-    real mu = muGlob;
-    real CG = MGlob*GGlob;
-    real x1beg = x1begGlob;
+  real R0 = R0Glob;
+  real rho0 = rho0Glob;
+  real densityFloor = densityFloorGlob;
+  real rhoindex = rhoindexGlob;
+  real T0 = T0Glob;
+  real mu = muGlob;
+  real CG = MGlob*GGlob;
+  real x1beg = x1begGlob;
 
-    for(int k = 0; k < d.np_tot[KDIR] ; k++) {
-        for(int j = 0; j < d.np_tot[JDIR] ; j++) {
-            for(int i = 0; i < d.np_tot[IDIR] ; i++) {
+  for(int k = 0; k < d.np_tot[KDIR] ; k++) {
+    for(int j = 0; j < d.np_tot[JDIR] ; j++) {
+      for(int i = 0; i < d.np_tot[IDIR] ; i++) {
 
-              real R = FMAX(d.x[IDIR](i)*std::sin(d.x[JDIR](j)),R0);
-              real z2 = std::pow(d.x[IDIR](i)*std::cos(d.x[JDIR](j)),2.);
-              real Omega = std::sqrt(CG)*std::pow(R,-1.5);
-              real cs = std::sqrt(T0/units.GetKelvin()/mu);
-              real H = cs/Omega;
+        real R = FMAX(d.x[IDIR](i)*std::sin(d.x[JDIR](j)),R0);
+        real z2 = std::pow(d.x[IDIR](i)*std::cos(d.x[JDIR](j)),2.);
+        real Omega = std::sqrt(CG)*std::pow(R,-1.5);
+        real cs = std::sqrt(T0/units.GetKelvin()/mu);
+        real H = cs/Omega;
 
-              real densfloor = densityFloor*std::pow(x1beg/d.x[IDIR](i),rhoindex);
-              d.Vc(RHO,k,j,i) = (rho0*std::pow(R0/R,rhoindex)*std::exp(-0.25*M_PI*z2/(H*H))+densfloor)/idfx::units.GetDensity();
-              d.Vc(PRS,k,j,i) = d.Vc(RHO,k,j,i)*T0/units.GetKelvin()/mu;
-              d.Vc(VX1,k,j,i) = 0.;
-              d.Vc(VX2,k,j,i) = 0.;
-              d.Vc(VX3,k,j,i) =  Omega*R;
+        real densfloor = densityFloor*std::pow(x1beg/d.x[IDIR](i),rhoindex);
+        d.Vc(RHO,k,j,i) = (rho0*std::pow(R0/R,rhoindex)*std::exp(-0.25*M_PI*z2/(H*H))+densfloor)/idfx::units.GetDensity();
+        d.Vc(PRS,k,j,i) = d.Vc(RHO,k,j,i)*T0/units.GetKelvin()/mu;
+        d.Vc(VX1,k,j,i) = 0.;
+        d.Vc(VX2,k,j,i) = 0.;
+        d.Vc(VX3,k,j,i) =  Omega*R;
 
-              real T = d.Vc(PRS,k,j,i)/d.Vc(RHO,k,j,i)*units.GetKelvin()*mu;
-              d.RadVc[0](ER,k,j,i) = idfx::units.ar*std::pow(T,4.)/idfx::units.GetEnergy();
-              d.RadVc[0](FR1,k,j,i) = ZERO_F;
-              d.RadVc[0](FR2,k,j,i) = ZERO_F;
-              d.RadVc[0](FR3,k,j,i) = ZERO_F;
+        real T = d.Vc(PRS,k,j,i)/d.Vc(RHO,k,j,i)*units.GetKelvin()*mu;
+        d.RadVc[0](ER,k,j,i) = idfx::units.ar*std::pow(T,4.)/idfx::units.GetEnergy();
+        d.RadVc[0](FR1,k,j,i) = ZERO_F;
+        d.RadVc[0](FR2,k,j,i) = ZERO_F;
+        d.RadVc[0](FR3,k,j,i) = ZERO_F;
 
-            }
-        }
+      }
     }
+  }
 
-    // Send it all, if needed
-    d.SyncToDevice();
+  // Send it all, if needed
+  d.SyncToDevice();
 }

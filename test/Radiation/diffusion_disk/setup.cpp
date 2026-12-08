@@ -46,13 +46,12 @@ void MySourceTerm(Hydro *hydro, const real t, const real dtin) {
     0, data->np_tot[KDIR],
     0, data->np_tot[JDIR],
     0, data->np_tot[IDIR],
-              KOKKOS_LAMBDA (int k, int j, int i) {
+    KOKKOS_LAMBDA (int k, int j, int i) {
 
-                real SE = 2.25*alpha*Omega_K*csiso*csiso*Vc(RHO,k,j,i)*units.GetDensity()/(units.GetEnergy()/units.GetTime());
+      real SE = 2.25*alpha*Omega_K*csiso*csiso*Vc(RHO,k,j,i)*units.GetDensity()/(units.GetEnergy()/units.GetTime());
 
-                Uc(ENG,k,j,i) += dt*SE;
-
-});
+      Uc(ENG,k,j,i) += dt*SE;
+  });
 }
 
 
@@ -78,7 +77,7 @@ void UserdefBoundaryRad(Fluid<RadiationPhysics> *radiation, int dir, BoundarySid
         KOKKOS_LAMBDA (int k, int j, int i) {
           Vc(ER,k,j,i) = units.ar*std::pow(T0,4.)/units.GetEnergy();
           Vc(FR1,k,j,i) = Vc(FR1,k,j,ighost);
-        });
+      });
     } else if (side==right){
       ighost = data->nghost[IDIR];
       nxi = data->np_int[IDIR];
@@ -91,7 +90,7 @@ void UserdefBoundaryRad(Fluid<RadiationPhysics> *radiation, int dir, BoundarySid
         KOKKOS_LAMBDA (int k, int j, int i) {
           Vc(ER,k,j,i) = units.ar*std::pow(T0,4.)/units.GetEnergy();
           Vc(FR1,k,j,i) = Vc(FR1,k,j,ighost+nxi-1);
-        });
+      });
     }
   }
 }
@@ -116,7 +115,7 @@ void UserdefBoundary(Fluid<DefaultPhysics> *hydro, int dir, BoundarySide side, r
           Vc(RHO,k,j,i) = Vc(RHO,k,j,ighost);
           Vc(PRS,k,j,i) = Vc(PRS,k,j,ighost);
           Vc(VX1,k,j,i) = Vc(VX1,k,j,ighost);
-        });
+      });
     } else if (side ==right) {
       ighost = data->nghost[IDIR];
       nxi = data->np_int[IDIR];
@@ -130,7 +129,7 @@ void UserdefBoundary(Fluid<DefaultPhysics> *hydro, int dir, BoundarySide side, r
           Vc(RHO,k,j,i) = Vc(RHO,k,j,ighost+nxi-1);
           Vc(PRS,k,j,i) = Vc(PRS,k,j,ighost+nxi-1);
           Vc(VX1,k,j,i) = Vc(VX1,k,j,ighost+nxi-1);
-        });
+      });
     }
   }
 }
@@ -148,10 +147,10 @@ void FluxBoundary(Fluid<DefaultPhysics> *hydro, int dir, BoundarySide side, cons
                   0, data->np_tot[KDIR],
                   0, data->np_tot[JDIR],
                   0, data->np_tot[IDIR],
-         KOKKOS_LAMBDA (int k, int j, int i) {
-           FluxIDIR(RHO, k, j, i) = 0.0;
-           FluxIDIR(MX1, k, j, i) = 0.0;
-           FluxIDIR(ENG, k, j, i) = 0.0;
+        KOKKOS_LAMBDA (int k, int j, int i) {
+          FluxIDIR(RHO, k, j, i) = 0.0;
+          FluxIDIR(MX1, k, j, i) = 0.0;
+          FluxIDIR(ENG, k, j, i) = 0.0;
       });
     }
     idfx::popRegion();
@@ -168,10 +167,10 @@ void FluxBoundaryOld(DataBlock & data, int dir, BoundarySide side, const real t)
                   0, data.np_tot[KDIR],
                   0, data.np_tot[JDIR],
                   0, data.np_tot[IDIR],
-         KOKKOS_LAMBDA (int k, int j, int i) {
-           FluxIDIR(RHO, k, j, i) = 0.0;
-           FluxIDIR(MX1, k, j, i) = 0.0;
-           FluxIDIR(ENG, k, j, i) = 0.0;
+        KOKKOS_LAMBDA (int k, int j, int i) {
+          FluxIDIR(RHO, k, j, i) = 0.0;
+          FluxIDIR(MX1, k, j, i) = 0.0;
+          FluxIDIR(ENG, k, j, i) = 0.0;
       });
     }
     idfx::popRegion();
@@ -189,8 +188,8 @@ Setup::Setup(Input &input, Grid &grid, DataBlock &data, Output &output)
   rho0Glob = input.Get<real>("Setup","rho0",0);
   rhominGlob = input.Get<real>("Setup","rhomin",0);
   T0Glob = input.Get<real>("Setup","T0",0);
-  gammaGlob=input.Get<real>("Hydro","gamma",0);
-  muGlob=input.Get<real>("Hydro","mu",0);
+  gammaGlob = input.Get<real>("Hydro","gamma",0);
+  muGlob = input.Get<real>("Hydro","mu",0);
 
   data.hydro->EnrollUserDefBoundary(&UserdefBoundary);
   data.hydro->EnrollUserSourceTerm(&MySourceTerm);
@@ -224,18 +223,18 @@ void Setup::InitFlow(DataBlock &data) {
     real H2 = std::pow(epsilon*R,2.);
 
     for(int k = 0; k < d.np_tot[KDIR] ; k++) {
-        for(int j = 0; j < d.np_tot[JDIR] ; j++) {
-            for(int i = 0; i < d.np_tot[IDIR] ; i++) {
+      for(int j = 0; j < d.np_tot[JDIR] ; j++) {
+        for(int i = 0; i < d.np_tot[IDIR] ; i++) {
 
-              real x2 = std::pow(d.x[IDIR](i)*idfx::units.GetLength(),2.);
+          real x2 = std::pow(d.x[IDIR](i)*idfx::units.GetLength(),2.);
 
-              d.Vc(RHO,k,j,i) = (rho0*std::exp(-0.5*x2/H2)+rhomin)/idfx::units.GetDensity();
-              d.Vc(PRS,k,j,i) = d.Vc(RHO,k,j,i)*idfx::units.GetDensity()*idfx::units.k_B*T0/(mu*idfx::units.u)/idfx::units.GetEnergy();
-              d.Vc(VX1,k,j,i) = 0.;
-              d.RadVc[0](ER,k,j,i) = idfx::units.ar*std::pow(T0,4.)/idfx::units.GetEnergy();
-              d.RadVc[0](FR1,k,j,i) = ZERO_F;
-            }
+          d.Vc(RHO,k,j,i) = (rho0*std::exp(-0.5*x2/H2)+rhomin)/idfx::units.GetDensity();
+          d.Vc(PRS,k,j,i) = d.Vc(RHO,k,j,i)*idfx::units.GetDensity()*idfx::units.k_B*T0/(mu*idfx::units.u)/idfx::units.GetEnergy();
+          d.Vc(VX1,k,j,i) = 0.;
+          d.RadVc[0](ER,k,j,i) = idfx::units.ar*std::pow(T0,4.)/idfx::units.GetEnergy();
+          d.RadVc[0](FR1,k,j,i) = ZERO_F;
         }
+      }
     }
 
     // Send it all, if needed

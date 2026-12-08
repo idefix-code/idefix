@@ -50,8 +50,6 @@ real tauwidthGlob;
 Column *columnGlob;
 LookupTable<1> *kappatableGlob;
 
-
-
 void MyKappairr(DataBlock &data, IdefixArray3D<real> &kappairr) {
   IdefixArray4D<real> Vc=data.hydro->Vc;
   auto units = idfx::units;
@@ -62,14 +60,20 @@ void MyKappairr(DataBlock &data, IdefixArray3D<real> &kappairr) {
   IdefixArray3D<real> tau;
   IdefixArray3D<real> kappa=(&data)->radiation[0]->radsource->kappairrArr;
   IdefixArray3D<real> kapparho("rho",data.np_tot[KDIR],data.np_tot[JDIR],data.np_tot[IDIR]);
-  idefix_for("init kapparho in MyKappairr",0,data.np_tot[KDIR],0,data.np_tot[JDIR],0,data.np_tot[IDIR],
+  idefix_for("init kapparho in MyKappairr",
+    0,data.np_tot[KDIR],
+    0,data.np_tot[JDIR],
+    0,data.np_tot[IDIR],
     KOKKOS_LAMBDA(int k, int j, int i) {
       kapparho(k,j,i) = Vc(RHO,k,j,i)*kappairr(k,j,i)*units.GetDensity()*units.GetLength();
-    });
+  });
 
   columnGlob->ComputeColumn(kapparho);
   tau = columnGlob->GetColumn();
-  idefix_for("add tau0 in MyKappairr",0,data.np_tot[KDIR],0,data.np_tot[JDIR],0,data.np_tot[IDIR],
+  idefix_for("add tau0 in MyKappairr",
+    0,data.np_tot[KDIR],
+    0,data.np_tot[JDIR],
+    0,data.np_tot[IDIR],
     KOKKOS_LAMBDA(int k, int j, int i) {
       tau(k,j,i) += Vc(RHO,k,j,0)*units.GetDensity()*kappa_gas*(r(0)*units.GetLength()-rs);
   });
@@ -86,24 +90,26 @@ void MyKappairr(DataBlock &data, IdefixArray3D<real> &kappairr) {
   real mu = muGlob;
   real tauwidth = tauwidthGlob;
 
-  idefix_for("MyKappairr",0,data.np_tot[KDIR],0,data.np_tot[JDIR],0,data.np_tot[IDIR],
-              KOKKOS_LAMBDA (int k, int j, int i) {
+  idefix_for("MyKappairr",
+    0,data.np_tot[KDIR],
+    0,data.np_tot[JDIR],
+    0,data.np_tot[IDIR],
+    KOKKOS_LAMBDA (int k, int j, int i) {
 
-                real Tsublim = Tsub*std::pow(Vc(RHO,k,j,i)*units.GetDensity()/rhos,rhos_index);
-                real T = Vc(PRS,k,j,i)/Vc(RHO,k,j,i)*units.GetKelvin()*mu;
-                real f_delta = 0.2/(Vc(RHO,k,j,i)*units.GetDensity()*kappa_star*dr(i)*units.GetLength())-kappa_gas/kappa_star;
-                real f_gtod;
-                if ((T < Tsublim) && (tau(k,j,i) > 3.)){
-                  f_gtod = f0;
-                } else {
-                  f_gtod = f_delta*0.25*(1.-std::tanh(std::pow((T-Tsublim)/Twidth,3.)));
-                  f_gtod *= 1.-std::tanh((2./3.-tau(k,j,i))/tauwidth);
-                }
-        f_gtod = FMAX(1.e-10,f_gtod);
-                f_gtod = FMIN(f_gtod,f0);
-                kappairr(k,j,i) = kappa_star*f_gtod+kappa_gas;
-                //kappairr(k,j,i) = 0.;
-              });
+      real Tsublim = Tsub*std::pow(Vc(RHO,k,j,i)*units.GetDensity()/rhos,rhos_index);
+      real T = Vc(PRS,k,j,i)/Vc(RHO,k,j,i)*units.GetKelvin()*mu;
+      real f_delta = 0.2/(Vc(RHO,k,j,i)*units.GetDensity()*kappa_star*dr(i)*units.GetLength())-kappa_gas/kappa_star;
+      real f_gtod;
+      if ((T < Tsublim) && (tau(k,j,i) > 3.)){
+        f_gtod = f0;
+      } else {
+        f_gtod = f_delta*0.25*(1.-std::tanh(std::pow((T-Tsublim)/Twidth,3.)));
+        f_gtod *= 1.-std::tanh((2./3.-tau(k,j,i))/tauwidth);
+      }
+      f_gtod = FMAX(1.e-10,f_gtod);
+      f_gtod = FMIN(f_gtod,f0);
+      kappairr(k,j,i) = kappa_star*f_gtod+kappa_gas;
+  });
 }
 
 void MyKappa(DataBlock &data, IdefixArray3D<real> &kappap, IdefixArray3D<real> &kappar) {
@@ -116,14 +122,20 @@ void MyKappa(DataBlock &data, IdefixArray3D<real> &kappap, IdefixArray3D<real> &
   IdefixArray3D<real> tau;
   IdefixArray3D<real> kappa=(&data)->radiation[0]->radsource->kappapArr;
   IdefixArray3D<real> kapparho("rho",data.np_tot[KDIR],data.np_tot[JDIR],data.np_tot[IDIR]);
-  idefix_for("init kapparho in MyKappa",0,data.np_tot[KDIR],0,data.np_tot[JDIR],0,data.np_tot[IDIR],
+  idefix_for("init kapparho in MyKappa",
+    0,data.np_tot[KDIR],
+    0,data.np_tot[JDIR],
+    0,data.np_tot[IDIR],
     KOKKOS_LAMBDA(int k, int j, int i) {
       kapparho(k,j,i) = Vc(RHO,k,j,i)*kappa(k,j,i)*units.GetDensity()*units.GetLength();
-    });
+  });
 
   columnGlob->ComputeColumn(kapparho);
   tau = columnGlob->GetColumn();
-  idefix_for("add tau0 in MyKappa",0,data.np_tot[KDIR],0,data.np_tot[JDIR],0,data.np_tot[IDIR],
+  idefix_for("add tau0 in MyKappa",
+    0,data.np_tot[KDIR],
+    0,data.np_tot[JDIR],
+    0,data.np_tot[IDIR],
     KOKKOS_LAMBDA(int k, int j, int i) {
       tau(k,j,i) += Vc(RHO,k,j,0)*units.GetDensity()*kappa_gas*(r(0)*units.GetLength()-rs);
   });
@@ -140,27 +152,27 @@ void MyKappa(DataBlock &data, IdefixArray3D<real> &kappap, IdefixArray3D<real> &
   real mu = muGlob;
   real tauwidth = tauwidthGlob;
 
-  idefix_for("MyKappa",0,data.np_tot[KDIR],0,data.np_tot[JDIR],0,data.np_tot[IDIR],
-              KOKKOS_LAMBDA (int k, int j, int i) {
+  idefix_for("MyKappa",
+    0,data.np_tot[KDIR],
+    0,data.np_tot[JDIR],
+    0,data.np_tot[IDIR],
+    KOKKOS_LAMBDA (int k, int j, int i) {
 
-                real Tsublim = Tsub*std::pow(Vc(RHO,k,j,i)*units.GetDensity()/rhos,rhos_index);
-                real T = Vc(PRS,k,j,i)/Vc(RHO,k,j,i)*units.GetKelvin()*mu;
-                real f_delta = 0.2/(Vc(RHO,k,j,i)*units.GetDensity()*kappa_star*dr(i)*units.GetLength())-kappa_gas/kappa_star;
-                real f_gtod;
-                if ((T < Tsublim) && (tau(k,j,i) > 3.)){
-                  f_gtod = f0;
-                } else {
-                  f_gtod = f_delta*0.25*(1.-std::tanh(std::pow((T-Tsublim)/Twidth,3.)));
-          f_gtod *= 1.-std::tanh((2./3.-tau(k,j,i))/tauwidth);
-                }
-        f_gtod = FMAX(1.e-10,f_gtod);
-                f_gtod = FMIN(f_gtod,f0);
-                //f_gtod = f0;
-                kappap(k,j,i) = kappa_rim*f_gtod+kappa_gas;
-                //kappap(k,j,i) = 0.;
-                kappar(k,j,i) = kappa_rim*f_gtod+kappa_gas;
-                //kappar(k,j,i) = 0.;
-              });
+      real Tsublim = Tsub*std::pow(Vc(RHO,k,j,i)*units.GetDensity()/rhos,rhos_index);
+      real T = Vc(PRS,k,j,i)/Vc(RHO,k,j,i)*units.GetKelvin()*mu;
+      real f_delta = 0.2/(Vc(RHO,k,j,i)*units.GetDensity()*kappa_star*dr(i)*units.GetLength())-kappa_gas/kappa_star;
+      real f_gtod;
+      if ((T < Tsublim) && (tau(k,j,i) > 3.)){
+        f_gtod = f0;
+      } else {
+        f_gtod = f_delta*0.25*(1.-std::tanh(std::pow((T-Tsublim)/Twidth,3.)));
+        f_gtod *= 1.-std::tanh((2./3.-tau(k,j,i))/tauwidth);
+      }
+      f_gtod = FMAX(1.e-10,f_gtod);
+      f_gtod = FMIN(f_gtod,f0);
+      kappap(k,j,i) = kappa_rim*f_gtod+kappa_gas;
+      kappar(k,j,i) = kappa_rim*f_gtod+kappa_gas;
+  });
 }
 
 
@@ -179,17 +191,19 @@ void MyViscosity(DataBlock &data, const real t, IdefixArray3D<real> &eta1, Idefi
   real mu = muGlob;
   real alphawidth = alphawidthGlob;
 
-  idefix_for("MyViscosity",0,data.np_tot[KDIR],0,data.np_tot[JDIR],0,data.np_tot[IDIR],
-              KOKKOS_LAMBDA (int k, int j, int i) {
-                real R = FMAX(r(i)*sin(th(j)),R0);
-                real cs2 = Vc(PRS,k,j,i)/Vc(RHO,k,j,i);
-                real T = cs2*units.GetKelvin()*mu;
-                real Omega = std::sqrt(CG)*std::pow(R,-1.5);
-                real alpha = (alphaMRI-alphaDZ)*0.5*(1.-std::tanh((T_MRI-T)/alphawidth))+alphaDZ;
-                eta1(k,j,i) = alpha*cs2*Vc(RHO,k,j,i)/Omega;
-                eta2(k,j,i) = 0.;
-              });
-
+  idefix_for("MyViscosity",
+    0,data.np_tot[KDIR],
+    0,data.np_tot[JDIR],
+    0,data.np_tot[IDIR],
+    KOKKOS_LAMBDA (int k, int j, int i) {
+      real R = FMAX(r(i)*sin(th(j)),R0);
+      real cs2 = Vc(PRS,k,j,i)/Vc(RHO,k,j,i);
+      real T = cs2*units.GetKelvin()*mu;
+      real Omega = std::sqrt(CG)*std::pow(R,-1.5);
+      real alpha = (alphaMRI-alphaDZ)*0.5*(1.-std::tanh((T_MRI-T)/alphawidth))+alphaDZ;
+      eta1(k,j,i) = alpha*cs2*Vc(RHO,k,j,i)/Omega;
+      eta2(k,j,i) = 0.;
+  });
 }
 
 void UserdefBoundaryNoStress(Fluid<DefaultPhysics> *hydro, int dir, BoundarySide side, real t) {
@@ -220,7 +234,7 @@ void UserdefBoundaryNoStress(Fluid<DefaultPhysics> *hydro, int dir, BoundarySide
             Vc(VX1,k,j,i) = Vc(VX1,k,j,ighost);
           }
           Vc(VX2,k,j,i) = Vc(VX2,k,j,ighost);
-        });
+      });
     }
   }
 }
@@ -253,11 +267,10 @@ void UserdefBoundaryRad(Fluid<RadiationPhysics> *radiation, int dir, BoundarySid
           }
           Vc(FR2,k,j,i) = Vc(FR2,k,j,ighost);
           Vc(FR3,k,j,i) = Vc(FR3,k,j,ighost);
-        });
+      });
     }
   }
 }
-
 
 // Compute user variables which will be written in vtk files
 void ComputeUserVars(DataBlock & data, UserDefVariablesContainer &variables) {
@@ -291,12 +304,11 @@ void ComputeUserVars(DataBlock & data, UserDefVariablesContainer &variables) {
   real kirr = kappa_irr*idfx::units.GetDensity()*idfx::units.GetLength();
   real flux_pre = std::pow(rs/idfx::units.GetLength(),2.)*idfx::units.sigma_sb*std::pow(Ts,4.)/idfx::units.GetLength();
 
-
   IdefixArray3D<real> kapparho("rho",d.np_tot[KDIR],d.np_tot[JDIR],d.np_tot[IDIR]);
   idefix_for("compute tau in UserVar",0,data.np_tot[KDIR],0,data.np_tot[JDIR],0,data.np_tot[IDIR],
     KOKKOS_LAMBDA(int k, int j, int i) {
       kapparho(k,j,i) = Vc(RHO,k,j,i)*kappa(k,j,i)*units.GetDensity()*units.GetLength();
-    });
+  });
 
   columnGlob->ComputeColumn(kapparho);
   tau = columnGlob->GetColumn();
@@ -307,14 +319,13 @@ void ComputeUserVars(DataBlock & data, UserDefVariablesContainer &variables) {
       real tau_in = kappagas*(x1l(0)*units.GetLength()-rs);
       tau_in *= Vc(RHO,k,j,0)*units.GetDensity();
       tau(k,j,i) += tau_in;
-    });
+  });
 
 
   Kokkos::deep_copy(variables["tau"], tau);
   Kokkos::deep_copy(variables["dV"], dV);
 
   if(kappatypeGlob=="constant") {
-
     for(int k = d.beg[KDIR]; k < d.end[KDIR] ; k++) {
       for(int j = d.beg[JDIR]; j < d.end[JDIR] ; j++) {
         for(int i = d.beg[IDIR]; i < d.end[IDIR] ; i++) {
@@ -326,7 +337,6 @@ void ComputeUserVars(DataBlock & data, UserDefVariablesContainer &variables) {
           divF(k,j,i) = (Fip*A1(k,j,i+1)-Fim*A1(k,j,i));
           divF(k,j,i) *= flux_pre;
           divF(k,j,i) /= dV(k,j,i);
-
         }
       }
     }
@@ -341,8 +351,8 @@ void ComputeUserVars(DataBlock & data, UserDefVariablesContainer &variables) {
           real Fim = pow(10.,kappatableGlob->GetHost(&logtaum))*A1(k,j,i)/std::pow(x1l(i),2.);
           real logtaup = std::log10(FMAX(variables["tau"](k,j,i)*idfx::units.GetDensity()*idfx::units.GetLength(),1.e-15));
           real Fip = pow(10.,kappatableGlob->GetHost(&logtaup))*A1(k,j,i+1)/std::pow(x1l(i+1),2.);
-          divF(k,j,i)  = flux_pre*(Fip-Fim)/dV(k,j,i);
 
+          divF(k,j,i)  = flux_pre*(Fip-Fim)/dV(k,j,i);
         }
       }
     }
@@ -366,7 +376,6 @@ void ComputeUserVars(DataBlock & data, UserDefVariablesContainer &variables) {
 
   Kokkos::deep_copy(variables["divF"], divF);
   Kokkos::deep_copy(variables["A1"], A1_out);
-
 }
 
 void InternalBoundary(Hydro *hydro, const real t) {
@@ -383,15 +392,15 @@ void InternalBoundary(Hydro *hydro, const real t) {
     0, data->np_tot[KDIR],
     0, data->np_tot[JDIR],
     0, data->np_tot[IDIR],
-              KOKKOS_LAMBDA (int k, int j, int i) {
-                if(Vc(RHO,k,j,i)*units.GetDensity() <= densityFloor) {
-                  real T= Vc(PRS,k,j,i)/Vc(RHO,k,j,i);
-                  Vc(RHO,k,j,i)=densityFloor/units.GetDensity();
-                  Vc(PRS,k,j,i)=T*Vc(RHO,k,j,i);
-                  Vc(VX1,k,j,i)=ZERO_F;
-                  Vc(VX2,k,j,i)=ZERO_F;
-                }
-              });
+    KOKKOS_LAMBDA (int k, int j, int i) {
+      if(Vc(RHO,k,j,i)*units.GetDensity() <= densityFloor) {
+        real T= Vc(PRS,k,j,i)/Vc(RHO,k,j,i);
+        Vc(RHO,k,j,i)=densityFloor/units.GetDensity();
+        Vc(PRS,k,j,i)=T*Vc(RHO,k,j,i);
+        Vc(VX1,k,j,i)=ZERO_F;
+        Vc(VX2,k,j,i)=ZERO_F;
+      }
+  });
 }
 
 // Default constructor
@@ -452,12 +461,10 @@ Setup::Setup(Input &input, Grid &grid, DataBlock &data, Output &output)
   output.EnrollUserDefVariables(&ComputeUserVars);
   data.hydro->EnrollUserDefBoundary(&UserdefBoundaryNoStress);
   data.radiation[0]->EnrollUserDefBoundary(&UserdefBoundaryRad);
-  //data.hydro->EnrollUserSourceTerm(&MySourceTerm);
 
   IdefixArray4D<real> FluxIDIR = data.hydro->FluxRiemann[IDIR];
 
   data.dump->RegisterVariable(FluxIDIR,"rhovr",RHO);
-
 }
 
 Setup::~Setup() {
@@ -484,20 +491,17 @@ void Setup::InitFlow(DataBlock &data) {
   real Rs = rsGlob;
 
   for(int k = 0; k < d.np_tot[KDIR] ; k++) {
-      for(int j = 0; j < d.np_tot[JDIR] ; j++) {
-          for(int i = 0; i < d.np_tot[IDIR] ; i++) {
-
+    for(int j = 0; j < d.np_tot[JDIR] ; j++) {
+      for(int i = 0; i < d.np_tot[IDIR] ; i++) {
         real T = d.Vc(PRS,k,j,i)/d.Vc(RHO,k,j,i)*units.GetKelvin()*mu;
-            d.RadVc[0](ER,k,j,i) = units.ar*std::pow(T,4)/units.GetEnergy();
-            //d.RadVc[0](FR1,k,j,i) = d.RadVc[0](ER,k,j,i);
-            d.RadVc[0](FR1,k,j,i) = 0.;
-            d.RadVc[0](FR2,k,j,i) = 0.;
-            d.RadVc[0](FR3,k,j,i) = 0.;
-          }
+        d.RadVc[0](ER,k,j,i) = units.ar*std::pow(T,4)/units.GetEnergy();
+        d.RadVc[0](FR1,k,j,i) = 0.;
+        d.RadVc[0](FR2,k,j,i) = 0.;
+        d.RadVc[0](FR3,k,j,i) = 0.;
       }
+    }
   }
 
   // Send it all, if needed
   d.SyncToDevice();
-
 }

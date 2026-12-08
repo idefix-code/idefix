@@ -15,7 +15,6 @@
 #include "../idefix.hpp"
 #include "dataBlock.hpp"
 #include "fluid.hpp"
-//
 
 // Evolve one step forward in time of hydro
 void DataBlock::EvolveStage() {

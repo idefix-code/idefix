@@ -64,16 +64,16 @@ generators on different architectures.
 **/
 /*********************************************/
 real randm(void) {
-    const int a    =    16807;
-    const int m =    2147483647;
-    static int in0 = 13763 + 2417*idfx::prank;
-    int q;
+  const int a    =    16807;
+  const int m =    2147483647;
+  static int in0 = 13763 + 2417*idfx::prank;
+  int q;
 
-    /* find random number  */
-    q= (int) fmod((double) a * in0, m);
-    in0=q;
+  /* find random number  */
+  q= (int) fmod((double) a * in0, m);
+  in0=q;
 
-    return((real) ((double) q/(double)m));
+  return((real) ((double) q/(double)m));
 }
 
 KOKKOS_INLINE_FUNCTION real computeDensityFloor(real R, real z, real d_floor_0, real Rin, real c0){
@@ -98,7 +98,7 @@ void MyKappa(DataBlock &data, IdefixArray3D<real> &kappap, IdefixArray3D<real> &
   idefix_for("init rho",0,data.np_tot[KDIR],0,data.np_tot[JDIR],0,data.np_tot[IDIR],
     KOKKOS_LAMBDA(int k, int j, int i) {
       kapparho(k,j,i) = Vc(RHO,k,j,i)*kappa(k,j,i)*units.GetDensity()*units.GetLength();
-    });
+  });
 
   columnrGlob->ComputeColumn(kapparho);
   tau = columnrGlob->GetColumn();
@@ -115,23 +115,23 @@ void MyKappa(DataBlock &data, IdefixArray3D<real> &kappap, IdefixArray3D<real> &
   real mu = muGlob;
 
   idefix_for("MyKappa",0,data.np_tot[KDIR],0,data.np_tot[JDIR],0,data.np_tot[IDIR],
-              KOKKOS_LAMBDA (int k, int j, int i) {
+    KOKKOS_LAMBDA (int k, int j, int i) {
 
-                real Tsublim = Tsub*std::pow(Vc(RHO,k,j,i)*units.GetDensity()/rhos,rhos_index);
-                real T = Vc(PRS,k,j,i)/Vc(RHO,k,j,i)*units.GetKelvin()*mu;
-                real f_delta = 0.2/(Vc(RHO,k,j,i)*units.GetDensity()*kappa_star*dr(i)*units.GetLength())-kappa_gas/kappa_star;
-                real f_gtod;
-                if ((T < Tsublim) || (tau(k,j,i) > 3.)){
-                  f_gtod = f0;
-                } else {
-                  f_gtod = f_delta*0.25*(1.-std::tanh(std::pow((T-Tsublim)/Twidth,3.)));
-                }
-                f_gtod *= 1.-std::tanh(2./3.-tau(k,j,i));
-                //f_gtod = 1.e-3;
-                kappap(k,j,i) = kappa_star*FMAX(1.e-10,f_gtod)+kappa_gas;
-                //kappar(k,j,i) = kappa_star*f_gtod+kappa_gas;
-                kappar(k,j,i) = 0.;
-              });
+      real Tsublim = Tsub*std::pow(Vc(RHO,k,j,i)*units.GetDensity()/rhos,rhos_index);
+      real T = Vc(PRS,k,j,i)/Vc(RHO,k,j,i)*units.GetKelvin()*mu;
+      real f_delta = 0.2/(Vc(RHO,k,j,i)*units.GetDensity()*kappa_star*dr(i)*units.GetLength())-kappa_gas/kappa_star;
+      real f_gtod;
+      if ((T < Tsublim) || (tau(k,j,i) > 3.)){
+        f_gtod = f0;
+      } else {
+        f_gtod = f_delta*0.25*(1.-std::tanh(std::pow((T-Tsublim)/Twidth,3.)));
+      }
+      f_gtod *= 1.-std::tanh(2./3.-tau(k,j,i));
+      //f_gtod = 1.e-3;
+      kappap(k,j,i) = kappa_star*FMAX(1.e-10,f_gtod)+kappa_gas;
+      //kappar(k,j,i) = kappa_star*f_gtod+kappa_gas;
+      kappar(k,j,i) = 0.;
+  });
 }
 
 void Ambipolar(DataBlock& data, real t, IdefixArray3D<real> &xAin) {
@@ -159,57 +159,51 @@ void Ambipolar(DataBlock& data, real t, IdefixArray3D<real> &xAin) {
   Sigmathup = columnthupGlob->GetColumn();
   Sigmathdown = columnthdownGlob->GetColumn();
 
-
   idefix_for("Ambipolar",0,data.np_tot[KDIR],0,data.np_tot[JDIR],0,data.np_tot[IDIR],
-              KOKKOS_LAMBDA (int k, int j, int i) {
-                    real r=x1(i);
-                    real th=x2(j);
-                    real z=r*cos(th);
-                    real R=FMAX(FABS(r*sin(th)),R0);
-                    real Omega = std::sqrt(GM/std::pow(R,3.));
+    KOKKOS_LAMBDA (int k, int j, int i) {
+      real r=x1(i);
+      real th=x2(j);
+      real z=r*cos(th);
+      real R=FMAX(FABS(r*sin(th)),R0);
+      real Omega = std::sqrt(GM/std::pow(R,3.));
 
-                    real T = Vc(PRS,k,j,i)/Vc(RHO,k,j,i)*units.GetKelvin()*mu;
+      real T = Vc(PRS,k,j,i)/Vc(RHO,k,j,i)*units.GetKelvin()*mu;
 
-                    real n_n = Vc(RHO,k,j,i)*units.GetDensity()/units.m_n;
+      real n_n = Vc(RHO,k,j,i)*units.GetDensity()/units.m_n;
 
-                    // Cosmic-ray ionisation ###
-                    real xi_cr = 1.e-16*(std::exp(-Sigmathup(k,j,i)*units.GetDensity()*units.GetLength()/96.)+std::exp(-Sigmathdown(k,j,i)*units.GetDensity()*units.GetLength()/96.));
+      // Cosmic-ray ionisation ###
+      real xi_cr = 1.e-16*(std::exp(-Sigmathup(k,j,i)*units.GetDensity()*units.GetLength()/96.)+std::exp(-Sigmathdown(k,j,i)*units.GetDensity()*units.GetLength()/96.));
 
-                    // X-ray ionisation
-                    real xi_X = std::pow(R,-2.2)*(4.0e-11*std::exp(-std::pow(Sigmar(k,j,i)*units.GetDensity()*units.GetLength()/units.m_p/3e21,0.5))+2e-14*std::exp(-pow(Sigmar(k,j,i)*units.GetDensity()*units.GetLength()/units.m_p/1.e24,0.7)));
+      // X-ray ionisation
+      real xi_X = std::pow(R,-2.2)*(4.0e-11*std::exp(-std::pow(Sigmar(k,j,i)*units.GetDensity()*units.GetLength()/units.m_p/3e21,0.5))+2e-14*std::exp(-pow(Sigmar(k,j,i)*units.GetDensity()*units.GetLength()/units.m_p/1.e24,0.7)));
 
-                    // Thermal ionisation (eq. 1 of Fromang, Terquem & Blabus 2002) ###
-                    real xe_th = FMIN(1.,6.47e-13*std::sqrt(K_a/1.e-7)*std::pow((T/1.e3),0.75)*std::sqrt(2.4e15/n_n)*std::exp(-25188/T)/1.15e-11);
+      // Thermal ionisation (eq. 1 of Fromang, Terquem & Blabus 2002) ###
+      real xe_th = FMIN(1.,6.47e-13*std::sqrt(K_a/1.e-7)*std::pow((T/1.e3),0.75)*std::sqrt(2.4e15/n_n)*std::exp(-25188/T)/1.15e-11);
 
-                    // Ionisation due to UV flux
-                    real xe_UV = 2.e-5*std::exp(-(Sigmar(k,j,i)*units.GetDensity()*units.GetLength()/0.03));
+      // Ionisation due to UV flux
+      real xe_UV = 2.e-5*std::exp(-(Sigmar(k,j,i)*units.GetDensity()*units.GetLength()/0.03));
 
-                    real xi = xi_rad+xi_cr+xi_X;
+      real xi = xi_rad+xi_cr+xi_X;
 
-                    real alpha_dr = 3.e-6/std::sqrt(T);
+      real alpha_dr = 3.e-6/std::sqrt(T);
 
-                    real xe_nth = std::sqrt(xi/(n_n*alpha_dr));
+      real xe_nth = std::sqrt(xi/(n_n*alpha_dr));
 
-                    real xe = FMIN(1.,xe_th+xe_nth+xe_UV);
+      real xe = FMIN(1.,xe_th+xe_nth+xe_UV);
 
-                    real gammai = 1.3e-9/(units.m_n+units.m_p);
+      real gammai = 1.3e-9/(units.m_n+units.m_p);
 
-                    real B2 = (Vc(BX1,k,j,i)*Vc(BX1,k,j,i)+Vc(BX2,k,j,i)*Vc(BX2,k,j,i)+Vc(BX3,k,j,i)*Vc(BX3,k,j,i))*units.GetVelocity()*units.GetVelocity()*units.GetDensity();
+      real B2 = (Vc(BX1,k,j,i)*Vc(BX1,k,j,i)+Vc(BX2,k,j,i)*Vc(BX2,k,j,i)+Vc(BX3,k,j,i)*Vc(BX3,k,j,i))*units.GetVelocity()*units.GetVelocity()*units.GetDensity();
 
-                    // Eq .14c of Lesur, Kunz & Fromang 2014
-                    real eta = B2/(gammai*pow(Vc(RHO,k,j,i)*units.GetDensity(),2.)*xe);
+      // Eq .14c of Lesur, Kunz & Fromang 2014
+      real eta = B2/(gammai*pow(Vc(RHO,k,j,i)*units.GetDensity(),2.)*xe);
 
-                    // Use a diffusivity cap that leads to a constant CFL in radius
-                        real etamax_loc = etamax*x1(i)*x1(i)*units.GetVelocity()*units.GetLength();
+      // Use a diffusivity cap that leads to a constant CFL in radius
+      real etamax_loc = etamax*x1(i)*x1(i)*units.GetVelocity()*units.GetLength();
 
-                    if(eta>etamax_loc) xA(k,j,i) = etamax_loc/B2*(units.GetDensity()/units.GetTime());
-                    else xA(k,j,i) = eta/B2*(units.GetDensity()/units.GetTime());
-                    //if (i==2 && j==2 && k==3) std::printf("xA=%e, eta=%e, rho=%e, T=%e, xi_cr=%e, xi_X=%e, xe_th=%e, xe_UV=%e, alpha_dr=%e, Sigmar=%e\n",xA(k,j,i),eta,Vc(RHO,k,j,i)*units.GetDensity(),T,xi_cr,xi_X,xe_th,xe_UV,alpha_dr,Sigmar(k,j,i));
-
-              });
-
-
-
+      if(eta>etamax_loc) xA(k,j,i) = etamax_loc/B2*(units.GetDensity()/units.GetTime());
+      else xA(k,j,i) = eta/B2*(units.GetDensity()/units.GetTime());
+  });
 }
 
 void Resistivity(DataBlock& data, real t, IdefixArray3D<real> &etain) {
@@ -238,59 +232,49 @@ void Resistivity(DataBlock& data, real t, IdefixArray3D<real> &etain) {
   Sigmathdown = columnthdownGlob->GetColumn();
 
   idefix_for("Resistivity",0,data.np_tot[KDIR],0,data.np_tot[JDIR],0,data.np_tot[IDIR],
-              KOKKOS_LAMBDA (int k, int j, int i) {
-                    real r=x1(i);
-                    real th=x2(j);
-                    real z=r*cos(th);
-                    real R=r*sin(th);
+    KOKKOS_LAMBDA (int k, int j, int i) {
+      real r=x1(i);
+      real th=x2(j);
+      real z=r*cos(th);
+      real R=r*sin(th);
 
-                    real Omega = std::sqrt(GM/std::pow(R,3.));
-                    real cs = std::sqrt(Vc(PRS,k,j,i)/Vc(RHO,k,j,i));
+      real Omega = std::sqrt(GM/std::pow(R,3.));
+      real cs = std::sqrt(Vc(PRS,k,j,i)/Vc(RHO,k,j,i));
 
-                    real T = Vc(PRS,k,j,i)/Vc(RHO,k,j,i)*units.GetKelvin()*mu;
+      real T = Vc(PRS,k,j,i)/Vc(RHO,k,j,i)*units.GetKelvin()*mu;
 
-                    real n_n = Vc(RHO,k,j,i)*units.GetDensity()/units.m_n;
+      real n_n = Vc(RHO,k,j,i)*units.GetDensity()/units.m_n;
 
-                    // Cosmic-ray ionisation ###
-                    real xi_cr = 1.e-16*(std::exp(-Sigmathup(k,j,i)*units.GetDensity()*units.GetLength()/96.)+std::exp(-Sigmathdown(k,j,i)*units.GetDensity()*units.GetLength()/96.));
+      // Cosmic-ray ionisation ###
+      real xi_cr = 1.e-16*(std::exp(-Sigmathup(k,j,i)*units.GetDensity()*units.GetLength()/96.)+std::exp(-Sigmathdown(k,j,i)*units.GetDensity()*units.GetLength()/96.));
 
-                    // X-ray ionisation
-                    real xi_X = std::pow(R/R0,-2.2)*(4.0e-11*std::exp(-std::pow(Sigmar(k,j,i)*units.GetDensity()*units.GetLength()/units.m_p/3e21,0.5))+2e-14*std::exp(-std::pow(Sigmar(k,j,i)*units.GetDensity()*units.GetLength()/units.m_p/1.e24,0.7)));
+      // X-ray ionisation
+      real xi_X = std::pow(R/R0,-2.2)*(4.0e-11*std::exp(-std::pow(Sigmar(k,j,i)*units.GetDensity()*units.GetLength()/units.m_p/3e21,0.5))+2e-14*std::exp(-std::pow(Sigmar(k,j,i)*units.GetDensity()*units.GetLength()/units.m_p/1.e24,0.7)));
 
-                    // Thermal ionisation (eq. 1 of Fromang, Terquem & Blabus 2002) ###
-                    real xe_th = FMIN(1.,6.47e-13*std::sqrt(K_a/1.e-7)*std::pow((T/1.e3),0.75)*std::sqrt(2.4e15/n_n)*std::exp(-25188./T)/1.15e-11);
-                    //real xe_th = FMIN(1.e-3,6.47e-13*std::sqrt(K_a/1.e-7)*std::pow((T/1.e3),0.75)*std::sqrt(2.4e15/n_n)*std::exp(-25188./T)/1.15e-11*std::exp(-z*z/(2.*h*h)));
-                    //real xe_th = 1.e-5;
+      // Thermal ionisation (eq. 1 of Fromang, Terquem & Blabus 2002) ###
+      real xe_th = FMIN(1.,6.47e-13*std::sqrt(K_a/1.e-7)*std::pow((T/1.e3),0.75)*std::sqrt(2.4e15/n_n)*std::exp(-25188./T)/1.15e-11);
 
-                    // Ionisation due to UV flux
-                    real xe_UV = 2.e-5*std::exp(-(Sigmar(k,j,i)*units.GetDensity()*units.GetLength()/0.03));
+      // Ionisation due to UV flux
+      real xe_UV = 2.e-5*std::exp(-(Sigmar(k,j,i)*units.GetDensity()*units.GetLength()/0.03));
 
-                    real xi = xi_rad+xi_cr+xi_X;
+      real xi = xi_rad+xi_cr+xi_X;
 
-                    real alpha_dr = 3.e-6/std::sqrt(T);
+      real alpha_dr = 3.e-6/std::sqrt(T);
 
-                    real xe_nth = std::sqrt(xi/(n_n*alpha_dr));
+      real xe_nth = std::sqrt(xi/(n_n*alpha_dr));
 
-                    real xe = FMIN(1.,xe_th+xe_nth+xe_UV);
-                    //real xe = 1.e-5;
+      real xe = FMIN(1.,xe_th+xe_nth+xe_UV);
+      //real xe = 1.e-5;
 
-                    real sigmave = 8.28e-9*std::sqrt(T/100.);
+      real sigmave = 8.28e-9*std::sqrt(T/100.);
 
-                    // Eq .14a of Lesur, Kunz & Fromang 2014
-                    //eta(k,j,i) = units.c*units.c*units.m_e*sigmave/(4.*M_PI*units.e*units.e*xe);
-                    eta(k,j,i) = units.c*units.c*units.m_e*sigmave/(4.*M_PI*units.e*units.e*xe)*(units.GetTime()/(units.GetLength()*units.GetLength()));
+      // Eq .14a of Lesur, Kunz & Fromang 2014
+      eta(k,j,i) = units.c*units.c*units.m_e*sigmave/(4.*M_PI*units.e*units.e*xe)*(units.GetTime()/(units.GetLength()*units.GetLength()));
 
-                    // Use a diffusivity cap that leads to a constant CFL in radius
-                        real etamax_loc = etamax*x1(i)*x1(i)*units.GetVelocity()*units.GetLength();
-                    if(eta(k,j,i)>etamax_loc) eta(k,j,i) = etamax_loc;
-                    //eta(k,j,i) = 5.e-5;
-
-                    //real B2 = (Vc(BX1,k,j,i)*Vc(BX1,k,j,i)+Vc(BX2,k,j,i)*Vc(BX2,k,j,i)+Vc(BX3,k,j,i)*Vc(BX3,k,j,i))*units.GetVelocity()*units.GetVelocity()*units.GetDensity();
-
-                    //if (i==2 && j==2 && k==3) std::printf("eta=%e, Rm=%e, rho=%e, T=%e, xi_cr=%e, xi_X=%e, xe_th=%e, xe_nth=%e, xe_UV=%e, alpha_dr=%e, B2=%e\n",eta(k,j,i),cs*cs/(eta(k,j,i)*Omega),Vc(RHO,k,j,i)*units.GetDensity(),T,xi_cr,xi_X,xe_th,xe_nth,xe_UV,alpha_dr,B2);
-                    //if (i==10 && k==0) std::printf("eta=%e, rho=%e, T=%e, xi_cr=%e, xi_X=%e, xe_th=%e, xe_UV=%e, alpha_dr=%e\n",eta(k,j,i),Vc(RHO,k,j,i)*units.GetDensity(),T,xi_cr,xi_X,xe_th,xe_UV,alpha_dr);
-
-              });
+      // Use a diffusivity cap that leads to a constant CFL in radius
+      real etamax_loc = etamax*x1(i)*x1(i)*units.GetVelocity()*units.GetLength();
+      if(eta(k,j,i)>etamax_loc) eta(k,j,i) = etamax_loc;
+  });
 
 }
 
@@ -319,31 +303,28 @@ void MySourceTerm(Fluid<DefaultPhysics> *hydro, const real t, const real dtin) {
   real GM = GGlob*MGlob;
 
   idefix_for("MySourceTerm",0,data->np_tot[KDIR],0,data->np_tot[JDIR],0,data->np_tot[IDIR],
-              KOKKOS_LAMBDA (int k, int j, int i) {
-                real r=x1(i);
-                real th=x2(j);
-                real z=r*cos(th);
-                real R=r*sin(th);
-                real Ri = FMAX(R0,R);
-                real Vk=std::sqrt(GM/Ri);
+    KOKKOS_LAMBDA (int k, int j, int i) {
+      real r=x1(i);
+      real th=x2(j);
+      real z=r*cos(th);
+      real R=r*sin(th);
+      real Ri = FMAX(R0,R);
+      real Vk=std::sqrt(GM/Ri);
 
-                real Zh = FABS(z/R)/epsilon;
-                real Tdisk = std::pow(epsilon*Vk,2.);  // Factor of GM to take into account vk not 1 at R=1
-                real Tcorona = std::pow(epsilonTop*Vk,2.);  // Factor of GM to take into account vk not 1 at R=1
-                //if(x1(i) < 1.5) cscorona = csdisk;
-                real f = tanh((Zh-Hideal)/trSmoothing);
-                real Teff=0.5*(Tdisk+Tcorona)+0.5*(Tcorona-Tdisk)*f;
+      real Zh = FABS(z/R)/epsilon;
+      real Tdisk = std::pow(epsilon*Vk,2.);  // Factor of GM to take into account vk not 1 at R=1
+      real Tcorona = std::pow(epsilonTop*Vk,2.);  // Factor of GM to take into account vk not 1 at R=1
+      //if(x1(i) < 1.5) cscorona = csdisk;
+      real f = tanh((Zh-Hideal)/trSmoothing);
+      real Teff=0.5*(Tdisk+Tcorona)+0.5*(Tcorona-Tdisk)*f;
 
-                real tau= 0.5*(tauGlob+tauWind)+0.5*(tauWind-tauGlob)*f;
-                tau *= pow(Ri/R0,1.5);
-                // Cooling /heatig function
-                real Ptarget = Teff*Vc(RHO,k,j,i);
+      real tau= 0.5*(tauGlob+tauWind)+0.5*(tauWind-tauGlob)*f;
+      tau *= pow(Ri/R0,1.5);
+      // Cooling /heatig function
+      real Ptarget = Teff*Vc(RHO,k,j,i);
 
-                Uc(ENG,k,j,i) += -dt*(Vc(PRS,k,j,i)-Ptarget)/(tau*gamma_m1);
-
-});
-
-
+      Uc(ENG,k,j,i) += -dt*(Vc(PRS,k,j,i)-Ptarget)/(tau*gamma_m1);
+  });
 }
 
 
@@ -396,111 +377,97 @@ void InternalBoundary(DataBlock& data, const real t) {
         Vc(VX2,k,j,i) *= oldrho/densityFloor;
         Vc(VX3,k,j,i) *= oldrho/densityFloor;
       }
-
-      /*
-        real R = x1(i)*sin(x2(j));
-        if(R<1.0) {
-            Vc(VX1,k,j,i) = ZERO_F;
-            Vc(VX2,k,j,i) = ZERO_F;
-            Vc(VX3,k,j,i) = R;
-        }*/
-    });
+  });
 
 }
 // User-defined boundaries
 void UserdefBoundary(Fluid<DefaultPhysics> *hydro, int dir, BoundarySide side, real t) {
+  if((dir==IDIR) && (side == left)) {
+    IdefixArray4D<real> Vc = hydro->Vc;
+    IdefixArray4D<real> Vs = hydro->Vs;
+    auto *data = hydro->data;
+    IdefixArray1D<real> x1 = data->x[IDIR];
+    IdefixArray1D<real> x2 = data->x[JDIR];
 
-    if( (dir==IDIR) && (side == left)) {
-        IdefixArray4D<real> Vc = hydro->Vc;
-        IdefixArray4D<real> Vs = hydro->Vs;
-        auto *data = hydro->data;
-        IdefixArray1D<real> x1 = data->x[IDIR];
-        IdefixArray1D<real> x2 = data->x[JDIR];
+    int ighost = data->nghost[IDIR];
+    real Rin = R0Glob;
+    real Omega = std::sqrt(GGlob*MGlob)*std::pow(Rin,-1.5);
+    real csdisk = std::sqrt(GGlob*MGlob)*epsilonGlob/sqrt(Rin);
+    real cscorona = std::sqrt(GGlob*MGlob)*epsilonTopGlob/sqrt(Rin);
 
-        int ighost = data->nghost[IDIR];
-        real Rin = R0Glob;
-        real Omega = std::sqrt(GGlob*MGlob)*std::pow(Rin,-1.5);
-        real csdisk = std::sqrt(GGlob*MGlob)*epsilonGlob/sqrt(Rin);
-        real cscorona = std::sqrt(GGlob*MGlob)*epsilonTopGlob/sqrt(Rin);
+    hydro->boundary->BoundaryFor("UserDefX1",dir,side,
+      KOKKOS_LAMBDA (int k, int j, int i) {
+        real R=x1(i)*sin(x2(j));
+        real z=x1(i)*cos(x2(j));
 
-        hydro->boundary->BoundaryFor("UserDefX1",dir,side,
-            KOKKOS_LAMBDA (int k, int j, int i) {
-                real R=x1(i)*sin(x2(j));
-                real z=x1(i)*cos(x2(j));
+        Vc(RHO,k,j,i) = Vc(RHO,k,j,ighost);
 
-                Vc(RHO,k,j,i) = Vc(RHO,k,j,ighost);
+        //Vc(PRS,k,j,i) = Vc(RHO,k,j,i)*csdisk*csdisk;
+        Vc(PRS,k,j,i) = Vc(PRS,k,j,ighost);
 
-                //Vc(PRS,k,j,i) = Vc(RHO,k,j,i)*csdisk*csdisk;
-                Vc(PRS,k,j,i) = Vc(PRS,k,j,ighost);
+        if(Vc(VX1,k,j,ighost)>=ZERO_F) Vc(VX1,k,j,i) = -Vc(VX1,k,j,2*ighost-i-1);
+                else Vc(VX1,k,j,i) = Vc(VX1,k,j,ighost);
+        Vc(VX2,k,j,i) = Vc(VX2,k,j,ighost);
 
-                if(Vc(VX1,k,j,ighost)>=ZERO_F) Vc(VX1,k,j,i) = -Vc(VX1,k,j,2*ighost-i-1);
-                       else Vc(VX1,k,j,i) = Vc(VX1,k,j,ighost);
-                Vc(VX2,k,j,i) = Vc(VX2,k,j,ighost);
-
-                Vc(VX3,k,j,i) = Omega*R;
-                #if DIMENSIONS < 3
-                Vc(BX3,k,j,i) = - Vc(BX3,k,j,2*ighost-i-1);
-                #endif
-
-            });
-      hydro->boundary->BoundaryForX2s("UserDefX2s",dir,side,
-        KOKKOS_LAMBDA (int k, int j, int i) {
-            Vs(BX2s,k,j,i) = Vs(BX2s,k,j,ighost);
-          });
-      #if DIMENSIONS == 3
+        Vc(VX3,k,j,i) = Omega*R;
+        #if DIMENSIONS < 3
+        Vc(BX3,k,j,i) = - Vc(BX3,k,j,2*ighost-i-1);
+        #endif
+    });
+    hydro->boundary->BoundaryForX2s("UserDefX2s",dir,side,
+    KOKKOS_LAMBDA (int k, int j, int i) {
+      Vs(BX2s,k,j,i) = Vs(BX2s,k,j,ighost);
+    });
+    #if DIMENSIONS == 3
       hydro->boundary->BoundaryForX3s("UserDefX3s",dir,side,
         KOKKOS_LAMBDA (int k, int j, int i) {
             Vs(BX3s,k,j,i) = -Vs(BX3s,k,j,2*ighost-i-1);
-          });
-      #endif
-    }
+      });
+    #endif
+  }
 
-    if( (dir==IDIR) && (side == right)) {
-        IdefixArray4D<real> Vc = hydro->Vc;
-        IdefixArray4D<real> Vs = hydro->Vs;
-        auto *data = hydro->data;
-        IdefixArray1D<real> x1 = data->x[IDIR];
-        IdefixArray1D<real> x2 = data->x[JDIR];
+  if( (dir==IDIR) && (side == right)) {
+    IdefixArray4D<real> Vc = hydro->Vc;
+    IdefixArray4D<real> Vs = hydro->Vs;
+    auto *data = hydro->data;
+    IdefixArray1D<real> x1 = data->x[IDIR];
+    IdefixArray1D<real> x2 = data->x[JDIR];
 
-        int ighost = data->end[IDIR]-1;
-        real Rin = R0Glob;
-        real Omega = std::sqrt(GGlob*MGlob)*std::pow(Rin,-1.5);
-        real csdisk = std::sqrt(GGlob*MGlob)*epsilonGlob/sqrt(Rin);
-        real cscorona = std::sqrt(GGlob*MGlob)*epsilonTopGlob/sqrt(Rin);
+    int ighost = data->end[IDIR]-1;
+    real Rin = R0Glob;
+    real Omega = std::sqrt(GGlob*MGlob)*std::pow(Rin,-1.5);
+    real csdisk = std::sqrt(GGlob*MGlob)*epsilonGlob/sqrt(Rin);
+    real cscorona = std::sqrt(GGlob*MGlob)*epsilonTopGlob/sqrt(Rin);
 
-        hydro->boundary->BoundaryFor("UserDefX1",dir,side,
-            KOKKOS_LAMBDA (int k, int j, int i) {
-                real R=x1(i)*sin(x2(j));
-                real z=x1(i)*cos(x2(j));
+    hydro->boundary->BoundaryFor("UserDefX1",dir,side,
+      KOKKOS_LAMBDA (int k, int j, int i) {
+        real R=x1(i)*sin(x2(j));
+        real z=x1(i)*cos(x2(j));
 
-                Vc(RHO,k,j,i) = Vc(RHO,k,j,ighost);
-                Vc(PRS,k,j,i) = Vc(PRS,k,j,ighost);
+        Vc(RHO,k,j,i) = Vc(RHO,k,j,ighost);
+        Vc(PRS,k,j,i) = Vc(PRS,k,j,ighost);
 
-                if(Vc(VX1,k,j,ighost)<=ZERO_F) Vc(VX1,k,j,i) = 0.0;
-                       else Vc(VX1,k,j,i) = Vc(VX1,k,j,ighost);
-                Vc(VX2,k,j,i) = Vc(VX2,k,j,ighost);
-                //real Rmin = FMAX(0.3,R);
+        if(Vc(VX1,k,j,ighost)<=ZERO_F) Vc(VX1,k,j,i) = 0.0;
+                else Vc(VX1,k,j,i) = Vc(VX1,k,j,ighost);
+        Vc(VX2,k,j,i) = Vc(VX2,k,j,ighost);
 
-                //Vc(VX3,k,j,i) = 1.0/sqrt(Rmin) * sqrt( Rmin / sqrt(Rmin*Rmin + z*z));
-                Vc(VX3,k,j,i) = Vc(VX3,k,j,ighost);
-                #if DIMENSIONS < 3
-                Vc(BX3,k,j,i) = - Vc(BX3,k,j,2*ighost-i+1);
-                #endif
-                //Vc(BX3,k,j,i) = Vc(BX3,k,j,ighost);
+        Vc(VX3,k,j,i) = Vc(VX3,k,j,ighost);
+        #if DIMENSIONS < 3
+        Vc(BX3,k,j,i) = - Vc(BX3,k,j,2*ighost-i+1);
+        #endif
+    });
+    hydro->boundary->BoundaryForX2s("UserDefX2s",dir,side,
+      KOKKOS_LAMBDA (int k, int j, int i) {
+          Vs(BX2s,k,j,i) = Vs(BX2s,k,j,ighost);
+        });
+    #if DIMENSIONS == 3
+    hydro->boundary->BoundaryForX3s("UserDefX3s",dir,side,
+      KOKKOS_LAMBDA (int k, int j, int i) {
+          Vs(BX3s,k,j,i) = 0.0;
+        });
+    #endif
 
-            });
-      hydro->boundary->BoundaryForX2s("UserDefX2s",dir,side,
-        KOKKOS_LAMBDA (int k, int j, int i) {
-            Vs(BX2s,k,j,i) = Vs(BX2s,k,j,ighost);
-          });
-      #if DIMENSIONS == 3
-      hydro->boundary->BoundaryForX3s("UserDefX3s",dir,side,
-        KOKKOS_LAMBDA (int k, int j, int i) {
-            Vs(BX3s,k,j,i) = 0.0;
-          });
-      #endif
-
-    }
+  }
 }
 
 void UserdefBoundaryRad(Fluid<RadiationPhysics> *radiation, int dir, BoundarySide side, real t) {
@@ -556,56 +523,53 @@ void UserdefBoundaryRad(Fluid<RadiationPhysics> *radiation, int dir, BoundarySid
 }
 
 void EmfBoundary(DataBlock& data, const real t) {
-    IdefixArray3D<real> Ex1 = data.hydro->emf->ex;
-    IdefixArray3D<real> Ex2 = data.hydro->emf->ey;
-    IdefixArray3D<real> Ex3 = data.hydro->emf->ez;
-    if(data.lbound[IDIR] == userdef) {
+  IdefixArray3D<real> Ex1 = data.hydro->emf->ex;
+  IdefixArray3D<real> Ex2 = data.hydro->emf->ey;
+  IdefixArray3D<real> Ex3 = data.hydro->emf->ez;
+  if(data.lbound[IDIR] == userdef) {
 
-        int ighost = data.nghost[IDIR];
+    int ighost = data.nghost[IDIR];
 
-        // Do not permit poloidal field to enter the seed
-        idefix_for("EMFBoundary",0,data.np_tot[KDIR],0,data.np_tot[JDIR],0,ighost+1,
-                    KOKKOS_LAMBDA (int k, int j, int i) {
-            Ex3(k,j,i) = ZERO_F;
-            #if DIMENSIONS == 3
-              Ex2(k,j,i) = ZERO_F;
-            #endif
-        });
-    }
+    // Do not permit poloidal field to enter the seed
+    idefix_for("EMFBoundary",0,data.np_tot[KDIR],0,data.np_tot[JDIR],0,ighost+1,
+      KOKKOS_LAMBDA (int k, int j, int i) {
+        Ex3(k,j,i) = ZERO_F;
+        #if DIMENSIONS == 3
+          Ex2(k,j,i) = ZERO_F;
+        #endif
+    });
+  }
 }
 
 void FluxBoundary(DataBlock & data, int dir, BoundarySide side, const real t) {
-    IdefixArray4D<real> Flux = data.hydro->FluxRiemann[dir];
-    if( dir==IDIR && side == left) {
-        int iref = data.beg[IDIR];
+  IdefixArray4D<real> Flux = data.hydro->FluxRiemann[dir];
+  if( dir==IDIR && side == left) {
+    int iref = data.beg[IDIR];
 
-        idefix_for("FluxBoundLeft",
-                    data.beg[KDIR], data.end[KDIR],
-                    data.beg[JDIR], data.end[JDIR],
-          KOKKOS_LAMBDA (int k, int j) {
-            if(Flux(RHO, k, j, iref) > 0.0) {
-              Flux(RHO, k, j, iref) = 0.0; // Cancel incoming mass flux.
-            }
-          });
-    }
-
+    idefix_for("FluxBoundLeft",
+                data.beg[KDIR], data.end[KDIR],
+                data.beg[JDIR], data.end[JDIR],
+      KOKKOS_LAMBDA (int k, int j) {
+        if(Flux(RHO, k, j, iref) > 0.0) {
+          Flux(RHO, k, j, iref) = 0.0; // Cancel incoming mass flux.
+        }
+    });
+  }
 }
 
 void CoarsenFunction(DataBlock &data) {
   IdefixArray2D<int> coarseningLevel = data.coarseningLevel[KDIR];
   IdefixArray1D<real> th = data.x[JDIR];
   idefix_for("set_coarsening", 0, data.np_tot[JDIR], 0, data.np_tot[IDIR],
-      KOKKOS_LAMBDA(int j,int i) {
-        int c = 1.0/fabs(sin(th(j)));
-        if(c>5) c = 5;
-        coarseningLevel(j,i) = c;
-
-      });
+    KOKKOS_LAMBDA(int j,int i) {
+      int c = 1.0/fabs(sin(th(j)));
+      if(c>5) c = 5;
+      coarseningLevel(j,i) = c;
+  });
 }
 
 
 void ComputeUserVars(DataBlock & data, UserDefVariablesContainer &variables) {
-
   // custom scratch array
   IdefixArray3D<real> scrh("Scratch", data.np_tot[KDIR], data.np_tot[JDIR], data.np_tot[IDIR]);
   IdefixArray3D<real> scrh2("Scratch", data.np_tot[KDIR], data.np_tot[JDIR], data.np_tot[IDIR]);
@@ -723,7 +687,8 @@ void ComputeRho(DataBlock &data) {
       if(rhoH(j,i) < densityFloor) {
         rhoH(j,i) = densityFloor;
       }
-    }}
+    }
+  }
   Kokkos::deep_copy(*rhoInit,rhoH);
 }
 
@@ -747,6 +712,7 @@ Setup::Setup(Input &input, Grid &grid, DataBlock &data, Output &output) {
   if(data.hydro->resistivityStatus.status != HydroModuleStatus::Disabled) {
     data.hydro->EnrollOhmicDiffusivity(&Resistivity);
   }
+
   data.hydro->EnrollInternalBoundary(&InternalBoundary);
   //data.hydro->EnrollEmfBoundary(&EmfBoundary);
   //data.hydro->EnrollFluxBoundary(&FluxBoundary);
@@ -760,7 +726,8 @@ Setup::Setup(Input &input, Grid &grid, DataBlock &data, Output &output) {
   betaGlob = input.Get<real>("Setup","beta",0);
   HidealGlob = input.Get<real>("Setup","Hideal",0);
   diffCap = input.Get<real>("Setup","diffusivityCap",0);
-  if(haveHall) LHMidGlob = input.GetOrSet<real>("Setup","LH",0,0.0);
+  if(haveHall)
+    LHMidGlob = input.GetOrSet<real>("Setup","LH",0,0.0);
   rho0Glob = input.Get<real>("Setup","rho0",0);
 
   densityFloorGlob = input.Get<real>("Setup","density_floor",0);
@@ -796,111 +763,104 @@ Setup::Setup(Input &input, Grid &grid, DataBlock &data, Output &output) {
   data.radiation[0]->EnrollUserDefBoundary(&UserdefBoundaryRad);
 
   ComputeRho(data);
-
 }
-
-
 
 Setup::~Setup() {
   delete rhoInit;
   delete analysis;
 }
+
 // This routine initialize the flow
 // Note that data is on the device.
 // One can therefore define locally
 // a datahost and sync it, if needed
 void Setup::InitFlow(DataBlock &data) {
-    // Create a host copy
-    DataBlockHost d(data);
-    auto units = idfx::units;
+  // Create a host copy
+  DataBlockHost d(data);
+  auto units = idfx::units;
 
-    // Make vector potential
-    IdefixHostArray4D<real> A = IdefixHostArray4D<real>("Setup_VectorPotential", 3, data.np_tot[KDIR], data.np_tot[JDIR], data.np_tot[IDIR]);
+  // Make vector potential
+  IdefixHostArray4D<real> A = IdefixHostArray4D<real>("Setup_VectorPotential", 3, data.np_tot[KDIR], data.np_tot[JDIR], data.np_tot[IDIR]);
 
-    // Get the equilibrium density profile
-    IdefixHostArray2D<real> rhoH("RhoHost",d.np_tot[JDIR],d.np_tot[IDIR]);
-    Kokkos::deep_copy(rhoH,*rhoInit);
+  // Get the equilibrium density profile
+  IdefixHostArray2D<real> rhoH("RhoHost",d.np_tot[JDIR],d.np_tot[IDIR]);
+  Kokkos::deep_copy(rhoH,*rhoInit);
 
-    real Rin=R0Glob;
-    real alpha = alphaGlob; // MINUS Density power law
-    real gammaB =0.5*(-alpha-1-alphaBetaGlob); // MAgnetic field power law
+  real Rin=R0Glob;
+  real alpha = alphaGlob; // MINUS Density power law
+  real gammaB =0.5*(-alpha-1-alphaBetaGlob); // MAgnetic field power law
 
-    real GM = GGlob*MGlob;
+  real GM = GGlob*MGlob;
 
-    real B0 = epsilonGlob*sqrt(2.0/betaGlob)*std::sqrt(rho0Glob/units.GetDensity())*std::sqrt(GM/Rin);
+  real B0 = epsilonGlob*sqrt(2.0/betaGlob)*std::sqrt(rho0Glob/units.GetDensity())*std::sqrt(GM/Rin);
 
-    int nSpecies = data.dust.size();
+  int nSpecies = data.dust.size();
 
-    for(int k = 0; k < d.np_tot[KDIR] ; k++) {
-        for(int j = 0; j < d.np_tot[JDIR] ; j++) {
-            for(int i = 0; i < d.np_tot[IDIR] ; i++) {
-                real r=d.x[IDIR](i);
-                real th=d.x[JDIR](j);
-                real z=r*cos(th);
-                real R=r*sin(th);
-                real Ri = FMAX(R,Rin);
-                real Zh = FABS(z/R)/epsilonGlob;
+  for(int k = 0; k < d.np_tot[KDIR] ; k++) {
+    for(int j = 0; j < d.np_tot[JDIR] ; j++) {
+      for(int i = 0; i < d.np_tot[IDIR] ; i++) {
+        real r=d.x[IDIR](i);
+        real th=d.x[JDIR](j);
+        real z=r*cos(th);
+        real R=r*sin(th);
+        real Ri = FMAX(R,Rin);
+        real Zh = FABS(z/R)/epsilonGlob;
 
+        real Vk=std::sqrt(GM/Rin);
+        real Tdisk = std::pow(epsilonGlob*Vk,2.);  // Factor of GM to take into account vk not 1 at R=1
+        real Tcorona = std::pow(epsilonTopGlob*Vk,2.);
+        real Teff=0.5*(Tdisk+Tcorona)+0.5*(Tcorona-Tdisk)*tanh((Zh-HidealGlob)/trSmoothingGlob);
 
-                real Vk=std::sqrt(GM/Rin);
-                real Tdisk = std::pow(epsilonGlob*Vk,2.);  // Factor of GM to take into account vk not 1 at R=1
-                real Tcorona = std::pow(epsilonTopGlob*Vk,2.);
-                //if(x1(i) < 1.5) cscorona = csdisk;
-                real Teff=0.5*(Tdisk+Tcorona)+0.5*(Tcorona-Tdisk)*tanh((Zh-HidealGlob)/trSmoothingGlob);
+        d.Vc(RHO,k,j,i) = rhoH(j,i);
 
-                d.Vc(RHO,k,j,i) = rhoH(j,i);
+        d.Vc(PRS,k,j,i) = Teff*Rin/Ri * d.Vc(RHO,k,j,i);
+        real T = d.Vc(PRS,k,j,i)/d.Vc(RHO,k,j,i)*units.GetKelvin();
 
-                d.Vc(PRS,k,j,i) = Teff*Rin/Ri * d.Vc(RHO,k,j,i);
-                real T = d.Vc(PRS,k,j,i)/d.Vc(RHO,k,j,i)*units.GetKelvin();
+        // BS17 eq. 15
+        d.Vc(VX3,k,j,i) = std::sqrt(GM)*sqrt((1-(alpha+1)*Teff)/Ri);
 
-                // BS17 eq. 15
-                d.Vc(VX3,k,j,i) = std::sqrt(GM)*sqrt((1-(alpha+1)*Teff)/Ri);
+        // Enforce solid body rotation above the "seed"
+        if(R<Rin) d.Vc(VX3,k,j,i) = std::sqrt(GM)*sqrt((1-(alpha+1)*Teff))*R/Rin;
 
-                // Enforce solid body rotation above the "seed"
-                if(R<Rin) d.Vc(VX3,k,j,i) = std::sqrt(GM)*sqrt((1-(alpha+1)*Teff))*R/Rin;
+        d.Vc(VX1,k,j,i) = d.Vc(VX3,k,j,i)*1e-1*(0.5-randm());
+        d.Vc(VX2,k,j,i) = ZERO_F;
 
-                d.Vc(VX1,k,j,i) = d.Vc(VX3,k,j,i)*1e-1*(0.5-randm());
-                d.Vc(VX2,k,j,i) = ZERO_F;
+        // Vector potential on the corner
+        real s=sin(d.xl[JDIR](j));
+        R=d.xl[IDIR](i) * s;
 
-                // Vector potential on the corner
-                real s=sin(d.xl[JDIR](j));
-                R=d.xl[IDIR](i) * s;
+        A(IDIR,k,j,i) = ZERO_F;
+        A(JDIR,k,j,i) = ZERO_F;
 
-                A(IDIR,k,j,i) = ZERO_F;
-                A(JDIR,k,j,i) = ZERO_F;
-
-                #ifdef EVOLVE_VECTOR_POTENTIAL
-                  if(R>Rin) {
-                    d.Ve(AX3e,k,j,i) = B0*(
-                                      1/(gammaB+2)*(pow(R,gammaB+1) - pow(Rin,gammaB+2)/R)
-                                      + Rin*Rin/(2.0*R));
-            //d.Ve(AX3e,k,j,i) = B0*(pow(Rin,m+2.0)/R * (-1.0/(m+2.0)) + pow(R,m+1.0)/(m+2.0));
-                  }
-                  else {
-                    d.Ve(AX3e,k,j,i) = B0*R/2.0;
-            //d.Ve(AX3e,k,j,i) = 0.0;
-                  }
-                #else
-                  if(R>Rin) {
-                    A(KDIR,k,j,i) = B0*(
-                                      Rin/(gammaB+2)*(pow(R/Rin,gammaB+1) - Rin/R)
-                                      + Rin*Rin/(2.0*R));
-                  }
-                  else {
-                    A(KDIR,k,j,i) = B0*R/2.0;
-                  }
-                #endif
-
-            }
-        }
+        #ifdef EVOLVE_VECTOR_POTENTIAL
+          if(R>Rin) {
+            d.Ve(AX3e,k,j,i) = B0*(
+                              1/(gammaB+2)*(pow(R,gammaB+1) - pow(Rin,gammaB+2)/R)
+                              + Rin*Rin/(2.0*R));
+          }
+          else {
+            d.Ve(AX3e,k,j,i) = B0*R/2.0;
+          }
+        #else
+          if(R>Rin) {
+            A(KDIR,k,j,i) = B0*(
+                              Rin/(gammaB+2)*(pow(R/Rin,gammaB+1) - Rin/R)
+                              + Rin*Rin/(2.0*R));
+          }
+          else {
+            A(KDIR,k,j,i) = B0*R/2.0;
+          }
+        #endif
+      }
     }
+  }
 
-    // Make the field from the vector potential
-    #ifndef EVOLVE_VECTOR_POTENTIAL
-      d.MakeVsFromAmag(A);
-    #endif
+  // Make the field from the vector potential
+  #ifndef EVOLVE_VECTOR_POTENTIAL
+    d.MakeVsFromAmag(A);
+  #endif
 
 
-    // Send it all, if needed
-    d.SyncToDevice();
+  // Send it all, if needed
+  d.SyncToDevice();
 }

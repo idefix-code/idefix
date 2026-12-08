@@ -57,20 +57,19 @@ generators on different architectures.
 **/
 /*********************************************/
 real randm(void) {
-    const int a    =    16807;
-    const int m =    2147483647;
-    static int in0 = 13763 + 2417*idfx::prank;
-    int q;
+  const int a    =    16807;
+  const int m =    2147483647;
+  static int in0 = 13763 + 2417*idfx::prank;
+  int q;
 
-    /* find random number  */
-    q= (int) fmod((double) a * in0, m);
-    in0=q;
+  /* find random number  */
+  q= (int) fmod((double) a * in0, m);
+  in0=q;
 
-    return((real) ((double) q/(double)m));
+  return((real) ((double) q/(double)m));
 }
 
 KOKKOS_INLINE_FUNCTION real computeDensityFloor(real R, real z, real d_floor_0, real Rin, real c0){
-
   real  D_return ;
   if (R>Rin){
     D_return = d_floor_0 / (R*sqrt(R)) * 1.0/(z*z+1.2*(c0*R)*(c0*R));
@@ -113,7 +112,6 @@ void InternalBoundary(Fluid<DefaultPhysics> *hydro, const real t) {
       real b2=EXPAND(Vc(BX1,k,j,i)*Vc(BX1,k,j,i) , +Vc(BX2,k,j,i)*Vc(BX2,k,j,i), +Vc(BX3,k,j,i)*Vc(BX3,k,j,i) ) ;
       real va2=b2/Vc(RHO,k,j,i);
       real myMax=vAmax;
-      //if(x1(i)<1.1) myMax=myMax/50.0;
       if(va2>myMax*myMax) {
         real oldrho = Vc(RHO,k,j,i);
         real T = Vc(PRS,k,j,i)/Vc(RHO,k,j,i);
@@ -143,47 +141,42 @@ void InternalBoundary(Fluid<DefaultPhysics> *hydro, const real t) {
         Uc(ENG,k,j,i) -= Eint_old;
         Uc(ENG,k,j,i) += Vc(PRS,k,j,i)/(gamma-1.0);
       }
-
-    });
-
-
-
+  });
 }
 // User-defined boundaries
 void UserdefBoundary(Fluid<DefaultPhysics> *hydro, int dir, BoundarySide side, real t) {
+    if((dir==IDIR) && (side == left)) {
+      IdefixArray4D<real> Vc = hydro->Vc;
+      IdefixArray4D<real> Vs = hydro->Vs;
+      auto *data = hydro->data;
+      IdefixArray1D<real> x1 = data->x[IDIR];
+      IdefixArray1D<real> x2 = data->x[JDIR];
 
-    if( (dir==IDIR) && (side == left)) {
-        IdefixArray4D<real> Vc = hydro->Vc;
-        IdefixArray4D<real> Vs = hydro->Vs;
-        auto *data = hydro->data;
-        IdefixArray1D<real> x1 = data->x[IDIR];
-        IdefixArray1D<real> x2 = data->x[JDIR];
+      int ighost = data->nghost[IDIR];
+      real Omega=1.0;
+      real Rin = 1.0;
+      real csdisk = epsilonGlob/sqrt(Rin);
+      real cscorona = epsilonTopGlob/sqrt(Rin);
 
-        int ighost = data->nghost[IDIR];
-        real Omega=1.0;
-        real Rin = 1.0;
-        real csdisk = epsilonGlob/sqrt(Rin);
-        real cscorona = epsilonTopGlob/sqrt(Rin);
+      hydro->boundary->BoundaryFor("UserDefX1",dir,side,
+        KOKKOS_LAMBDA (int k, int j, int i) {
+            real R=x1(i)*sin(x2(j));
+            real z=x1(i)*cos(x2(j));
 
-        hydro->boundary->BoundaryFor("UserDefX1",dir,side,
-            KOKKOS_LAMBDA (int k, int j, int i) {
-                real R=x1(i)*sin(x2(j));
-                real z=x1(i)*cos(x2(j));
+            Vc(RHO,k,j,i) = Vc(RHO,k,j,ighost);
 
-                Vc(RHO,k,j,i) = Vc(RHO,k,j,ighost);
+            Vc(PRS,k,j,i) = Vc(PRS,k,j,ighost);
 
-                Vc(PRS,k,j,i) = Vc(PRS,k,j,ighost);
+            if(Vc(VX1,k,j,ighost)>=ZERO_F) Vc(VX1,k,j,i) = 0.0;
+                    else Vc(VX1,k,j,i) = Vc(VX1,k,j,ighost);
+            Vc(VX2,k,j,i) = Vc(VX2,k,j,ighost);
 
-                if(Vc(VX1,k,j,ighost)>=ZERO_F) Vc(VX1,k,j,i) = 0.0;
-                       else Vc(VX1,k,j,i) = Vc(VX1,k,j,ighost);
-                Vc(VX2,k,j,i) = Vc(VX2,k,j,ighost);
+            Vc(VX3,k,j,i) = Omega*R;
+            #if DIMENSIONS < 3
+            Vc(BX3,k,j,i) = - Vc(BX3,k,j,2*ighost-i-1);
+            #endif
 
-                Vc(VX3,k,j,i) = Omega*R;
-                #if DIMENSIONS < 3
-                Vc(BX3,k,j,i) = - Vc(BX3,k,j,2*ighost-i-1);
-                #endif
-
-            });
+      });
       hydro->boundary->BoundaryForX2s("UserDefX2s",dir,side,
         KOKKOS_LAMBDA (int k, int j, int i) {
             Vs(BX2s,k,j,i) = Vs(BX2s,k,j,ighost);
@@ -197,34 +190,33 @@ void UserdefBoundary(Fluid<DefaultPhysics> *hydro, int dir, BoundarySide side, r
     }
 
     if( (dir==IDIR) && (side == right)) {
-        IdefixArray4D<real> Vc = hydro->Vc;
-        IdefixArray4D<real> Vs = hydro->Vs;
-        auto *data = hydro->data;
-        IdefixArray1D<real> x1 = data->x[IDIR];
-        IdefixArray1D<real> x2 = data->x[JDIR];
+      IdefixArray4D<real> Vc = hydro->Vc;
+      IdefixArray4D<real> Vs = hydro->Vs;
+      auto *data = hydro->data;
+      IdefixArray1D<real> x1 = data->x[IDIR];
+      IdefixArray1D<real> x2 = data->x[JDIR];
 
-        int ighost = data->end[IDIR]-1;
-        real Rin = 1.0;
-        real csdisk = epsilonGlob/sqrt(Rin);
-        real cscorona = epsilonTopGlob/sqrt(Rin);
+      int ighost = data->end[IDIR]-1;
+      real Rin = 1.0;
+      real csdisk = epsilonGlob/sqrt(Rin);
+      real cscorona = epsilonTopGlob/sqrt(Rin);
 
-        hydro->boundary->BoundaryFor("UserDefX1",dir,side,
-            KOKKOS_LAMBDA (int k, int j, int i) {
-                real R=x1(i)*sin(x2(j));
-                real z=x1(i)*cos(x2(j));
+      hydro->boundary->BoundaryFor("UserDefX1",dir,side,
+        KOKKOS_LAMBDA (int k, int j, int i) {
+            real R=x1(i)*sin(x2(j));
+            real z=x1(i)*cos(x2(j));
 
-                Vc(RHO,k,j,i) = Vc(RHO,k,j,ighost);
-                Vc(PRS,k,j,i) = Vc(PRS,k,j,ighost);
+            Vc(RHO,k,j,i) = Vc(RHO,k,j,ighost);
+            Vc(PRS,k,j,i) = Vc(PRS,k,j,ighost);
 
-                if(Vc(VX1,k,j,ighost)<=ZERO_F) Vc(VX1,k,j,i) = 0.0;
-                       else Vc(VX1,k,j,i) = Vc(VX1,k,j,ighost);
-                Vc(VX2,k,j,i) = Vc(VX2,k,j,ighost);
-                Vc(VX3,k,j,i) = Vc(VX3,k,j,ighost);
-                #if DIMENSIONS < 3
-                Vc(BX3,k,j,i) = - Vc(BX3,k,j,2*ighost-i+1);
-                #endif
-
-            });
+            if(Vc(VX1,k,j,ighost)<=ZERO_F) Vc(VX1,k,j,i) = 0.0;
+                    else Vc(VX1,k,j,i) = Vc(VX1,k,j,ighost);
+            Vc(VX2,k,j,i) = Vc(VX2,k,j,ighost);
+            Vc(VX3,k,j,i) = Vc(VX3,k,j,ighost);
+            #if DIMENSIONS < 3
+            Vc(BX3,k,j,i) = - Vc(BX3,k,j,2*ighost-i+1);
+            #endif
+      });
       hydro->boundary->BoundaryForX2s("UserDefX2s",dir,side,
         KOKKOS_LAMBDA (int k, int j, int i) {
             Vs(BX2s,k,j,i) = Vs(BX2s,k,j,ighost);
@@ -235,10 +227,7 @@ void UserdefBoundary(Fluid<DefaultPhysics> *hydro, int dir, BoundarySide side, r
             Vs(BX3s,k,j,i) = 0.0;
           });
       #endif
-
     }
-
-
 }
 
 
@@ -249,28 +238,26 @@ void EmfBoundary(Fluid<DefaultPhysics> *hydro, const real t) {
     auto *data = hydro->data;
 
     idefix_for("EMFBoundary",0,data->np_tot[KDIR],0,data->np_tot[JDIR],0,data->np_tot[IDIR],
-        KOKKOS_LAMBDA (int k, int j, int i) {
-            Ex1(k,j,i) = ZERO_F;
-            Ex2(k,j,i) = ZERO_F;
-            Ex3(k,j,i) = ZERO_F;
-        });
+      KOKKOS_LAMBDA (int k, int j, int i) {
+          Ex1(k,j,i) = ZERO_F;
+          Ex2(k,j,i) = ZERO_F;
+          Ex3(k,j,i) = ZERO_F;
+    });
 }
 
 void FluxBoundary(DataBlock & data, int dir, BoundarySide side, const real t) {
-    IdefixArray4D<real> Flux = data.hydro->FluxRiemann[dir];
-
-
-    idefix_for("FluxInternal",
-                0, data.np_tot[KDIR],
-                0, data.np_tot[JDIR],
-                0, data.np_tot[IDIR],
-       KOKKOS_LAMBDA (int k, int j, int i) {
-         Flux(RHO, k, j, i) = 0.0;
-         Flux(MX1, k, j, i) = 0.0;
-         Flux(MX2, k, j, i) = 0.0;
-         Flux(MX3, k, j, i) = 0.0;
-         Flux(ENG, k, j, i) = 0.0;
-     });
+  IdefixArray4D<real> Flux = data.hydro->FluxRiemann[dir];
+  idefix_for("FluxInternal",
+              0, data.np_tot[KDIR],
+              0, data.np_tot[JDIR],
+              0, data.np_tot[IDIR],
+    KOKKOS_LAMBDA (int k, int j, int i) {
+      Flux(RHO, k, j, i) = 0.0;
+      Flux(MX1, k, j, i) = 0.0;
+      Flux(MX2, k, j, i) = 0.0;
+      Flux(MX3, k, j, i) = 0.0;
+      Flux(ENG, k, j, i) = 0.0;
+  });
 }
 
 void FluxBoundaryRad(DataBlock & data, int dir, BoundarySide side, const real t) {
@@ -304,11 +291,11 @@ void FluxBoundaryRad(DataBlock & data, int dir, BoundarySide side, const real t)
           if (Flux(ER,k,j,i) <= ZERO_F) Flux(ER,k,j,i) = ZERO_F;
           if (Flux(FR1,k,j,i) <= ZERO_F) Flux(FR1,k,j,i) = ZERO_F;
           if (Flux(FR2,k,j,i) <= ZERO_F) Flux(FR2,k,j,i) = ZERO_F;
-        });
+      });
     }
-   }
+  }
 
-   if(dir==JDIR) {
+  if(dir==JDIR) {
     int jghost,nxj,jend,jbeg;
     if(side == left) {
       jghost = data.nghost[JDIR];
@@ -322,7 +309,7 @@ void FluxBoundaryRad(DataBlock & data, int dir, BoundarySide side, const real t)
           if (Flux(ER,k,j,i) >= ZERO_F) Flux(ER,k,j,i) = ZERO_F;
           if (Flux(FR1,k,j,i) >= ZERO_F) Flux(FR1,k,j,i) = ZERO_F;
           if (Flux(FR2,k,j,i) >= ZERO_F) Flux(FR2,k,j,i) = ZERO_F;
-        });
+      });
     } else if (side==right){
       jghost = data.nghost[JDIR];
       nxj = data.np_int[JDIR];
@@ -336,21 +323,21 @@ void FluxBoundaryRad(DataBlock & data, int dir, BoundarySide side, const real t)
           if (Flux(ER,k,j,i) <= ZERO_F) Flux(ER,k,j,i) = ZERO_F;
           if (Flux(FR1,k,j,i) <= ZERO_F) Flux(FR1,k,j,i) = ZERO_F;
           if (Flux(FR2,k,j,i) <= ZERO_F) Flux(FR2,k,j,i) = ZERO_F;
-        });
+      });
     }
-   }
+  }
 }
 
 void CoarsenFunction(DataBlock &data) {
   IdefixArray2D<int> coarseningLevel = data.coarseningLevel[KDIR];
   IdefixArray1D<real> th = data.x[JDIR];
   idefix_for("set_coarsening", 0, data.np_tot[JDIR], 0, data.np_tot[IDIR],
-      KOKKOS_LAMBDA(int j,int i) {
-        int c = 1.0/fabs(sin(th(j)));
-        if(c>5) c = 5;
-        coarseningLevel(j,i) = c;
+    KOKKOS_LAMBDA(int j,int i) {
+      int c = 1.0/fabs(sin(th(j)));
+      if(c>5) c = 5;
+      coarseningLevel(j,i) = c;
 
-      });
+  });
 }
 
 
@@ -363,17 +350,16 @@ void InternalBoundaryRad(Fluid<RadiationPhysics> *radiation, const real t) {
 
   idefix_for("InternalBoundaryRad",0,data->np_tot[KDIR],0,data->np_tot[JDIR],0,data->np_tot[IDIR],
     KOKKOS_LAMBDA (int k, int j, int i) {
-        if (Vc(ER,k,j,i) > units.ar*std::pow(Tceiling,4)/units.GetEnergy()){
-          Vc(ER,k,j,i) = units.ar*std::pow(Tceiling,4)/units.GetEnergy();
-          real Fnorm = EXPAND(Vc(FR1,k,j,i)*Vc(FR1,k,j,i),+Vc(FR2,k,j,i)*Vc(FR2,k,j,i),+Vc(FR3,k,j,i)*Vc(FR3,k,j,i));
-          if (Fnorm > Vc(ER,k,j,i)){
-            EXPAND(Vc(FR1,k,j,i) *= Vc(ER,k,j,i)/Fnorm;,
-                   Vc(FR2,k,j,i) *= Vc(ER,k,j,i)/Fnorm;,
-                   Vc(FR3,k,j,i) *= Vc(ER,k,j,i)/Fnorm;)
-          }
+      if (Vc(ER,k,j,i) > units.ar*std::pow(Tceiling,4)/units.GetEnergy()){
+        Vc(ER,k,j,i) = units.ar*std::pow(Tceiling,4)/units.GetEnergy();
+        real Fnorm = EXPAND(Vc(FR1,k,j,i)*Vc(FR1,k,j,i),+Vc(FR2,k,j,i)*Vc(FR2,k,j,i),+Vc(FR3,k,j,i)*Vc(FR3,k,j,i));
+        if (Fnorm > Vc(ER,k,j,i)){
+          EXPAND(Vc(FR1,k,j,i) *= Vc(ER,k,j,i)/Fnorm;,
+                  Vc(FR2,k,j,i) *= Vc(ER,k,j,i)/Fnorm;,
+                  Vc(FR3,k,j,i) *= Vc(ER,k,j,i)/Fnorm;)
         }
-        //std::printf("Er=%e in InternalBoundary\n",Vc(ER,k,j,i));
-    });
+      }
+  });
 }
 
 void UserdefBoundaryRad(Fluid<RadiationPhysics> *radiation, int dir, BoundarySide side, real t) {
@@ -404,7 +390,7 @@ void UserdefBoundaryRad(Fluid<RadiationPhysics> *radiation, int dir, BoundarySid
           }
           Vc(FR2,k,j,i) = Vc(FR2,k,j,ighost);
           Vc(FR3,k,j,i) = Vc(FR3,k,j,ighost);
-        });
+      });
     } else if (side==right){
       ighost = data->nghost[IDIR];
       nxi = data->np_int[IDIR];
@@ -423,7 +409,7 @@ void UserdefBoundaryRad(Fluid<RadiationPhysics> *radiation, int dir, BoundarySid
           }
           Vc(FR2,k,j,i) = Vc(FR2,k,j,ighost+nxi-1);
           Vc(FR3,k,j,i) = Vc(FR3,k,j,ighost+nxi-1);
-        });
+      });
     }
   }
 
@@ -446,7 +432,7 @@ void UserdefBoundaryRad(Fluid<RadiationPhysics> *radiation, int dir, BoundarySid
           }
           Vc(FR1,k,j,i) = Vc(FR1,k,jghost,i);
           Vc(FR3,k,j,i) = Vc(FR3,k,jghost,i);
-        });
+      });
     } else if (side==right){
       jghost = data->nghost[JDIR];
       nxj = data->np_int[JDIR];
@@ -466,10 +452,9 @@ void UserdefBoundaryRad(Fluid<RadiationPhysics> *radiation, int dir, BoundarySid
           }
           Vc(FR1,k,j,i) = Vc(FR1,k,jghost+nxj-1,i);
           Vc(FR3,k,j,i) = Vc(FR3,k,jghost+nxj-1,i);
-        });
+      });
     }
   }
-
 }
 
 void ComputeUserVars(DataBlock & data, UserDefVariablesContainer &variables) {
@@ -487,13 +472,13 @@ void ComputeUserVars(DataBlock & data, UserDefVariablesContainer &variables) {
   IdefixArray4D<real> RadFluxRiemannJDIR = data.radiation[0]->FluxRiemann[JDIR];
 
   idefix_for("UserVar",0,data.np_tot[KDIR],0,data.np_tot[JDIR],0,data.np_tot[IDIR],
-   KOKKOS_LAMBDA (int k, int j, int i) {
+    KOKKOS_LAMBDA (int k, int j, int i) {
       scrh1(k,j,i) = FluxRiemannIDIR(RHO,k,j,i);
       scrh2(k,j,i) = FluxRiemannJDIR(RHO,k,j,i);
       scrh3(k,j,i) = FluxRiemannIDIR(VX1,k,j,i);
       scrh4(k,j,i) = FluxRiemannJDIR(VX1,k,j,i);
       scrh5(k,j,i) = FluxRiemannIDIR(VX2,k,j,i);
-   });
+  });
   Kokkos::deep_copy(variables["Fluxrhor"], scrh1);
   Kokkos::deep_copy(variables["Fluxrhot"], scrh2);
   Kokkos::deep_copy(variables["Fluxmrr"], scrh3);
@@ -501,13 +486,13 @@ void ComputeUserVars(DataBlock & data, UserDefVariablesContainer &variables) {
   Kokkos::deep_copy(variables["Fluxmtr"], scrh5);
 
   idefix_for("UserVar",0,data.np_tot[KDIR],0,data.np_tot[JDIR],0,data.np_tot[IDIR],
-   KOKKOS_LAMBDA (int k, int j, int i) {
+    KOKKOS_LAMBDA (int k, int j, int i) {
      scrh1(k,j,i) = FluxRiemannJDIR(VX2,k,j,i);
      scrh2(k,j,i) = FluxRiemannIDIR(ENG,k,j,i);
      scrh3(k,j,i) = FluxRiemannJDIR(ENG,k,j,i);
      scrh4(k,j,i) = RadFluxRiemannIDIR(ER,k,j,i);
      scrh5(k,j,i) = RadFluxRiemannJDIR(ER,k,j,i);
-   });
+  });
   Kokkos::deep_copy(variables["Fluxmtt"], scrh1);
   Kokkos::deep_copy(variables["FluxEngr"], scrh2);
   Kokkos::deep_copy(variables["FluxEngt"], scrh3);
@@ -515,12 +500,12 @@ void ComputeUserVars(DataBlock & data, UserDefVariablesContainer &variables) {
   Kokkos::deep_copy(variables["FluxRadErt"], scrh5);
 
   idefix_for("UserVar",0,data.np_tot[KDIR],0,data.np_tot[JDIR],0,data.np_tot[IDIR],
-   KOKKOS_LAMBDA (int k, int j, int i) {
+    KOKKOS_LAMBDA (int k, int j, int i) {
      scrh1(k,j,i) = RadFluxRiemannIDIR(FR1,k,j,i);
      scrh2(k,j,i) = RadFluxRiemannJDIR(FR1,k,j,i);
      scrh3(k,j,i) = RadFluxRiemannIDIR(FR2,k,j,i);
      scrh4(k,j,i) = RadFluxRiemannJDIR(FR2,k,j,i);
-   });
+  });
   Kokkos::deep_copy(variables["FluxRadFrr"], scrh1);
   Kokkos::deep_copy(variables["FluxRadFrt"], scrh2);
   Kokkos::deep_copy(variables["FluxRadFtr"], scrh3);
@@ -593,9 +578,7 @@ void analysisFunction(DataBlock& data) {
   analysis->PerformAnalysis(data);
 }
 
-
 // Default constructor
-
 
 // Initialisation routine. Can be used to allocate
 // Arrays or variables which are used later on
@@ -666,7 +649,6 @@ void Setup::InitFlow(DataBlock &data) {
   for(int k = d.beg[KDIR]; k < d.end[KDIR] ; k++) {
     for(int j = d.beg[JDIR]; j < d.end[JDIR] ; j++) {
       for(int i = d.beg[IDIR]; i < d.end[IDIR] ; i++) {
-
         // Note that the restart dump array only contains the full (global) active domain
         // (i.e. it excludes the boundaries, but it is not decomposed accross MPI procs)
         int iglob=i-2*d.beg[IDIR]+d.gbeg[IDIR];
@@ -683,7 +665,9 @@ void Setup::InitFlow(DataBlock &data) {
         d.Vc(VX1,k,j,i) = image.arrays["Vc-VX1"](kglob,jglob,iglob);
         d.Vc(VX2,k,j,i) = image.arrays["Vc-VX2"](kglob,jglob,iglob);
         d.Vc(VX3,k,j,i) = image.arrays["Vc-VX3"](kglob,jglob,iglob);
-}}}
+      }
+    }
+  }
 
   // For magnetic variable, we should fill the entire active domain, hence an additional
   // point in the field direction
@@ -696,14 +680,12 @@ void Setup::InitFlow(DataBlock &data) {
           d.Vs(BX1s,k,j,i) = image.arrays["Vs-BX1s"](kglob,jglob,iglob);
           d.Vs(BX2s,k,j,i) = image.arrays["Vs-BX2s"](kglob,jglob,iglob);
           d.Vs(BX3s,k,j,i) = image.arrays["Vs-BX3s"](kglob,jglob,iglob);
-  }}}
-
-
+      }
+    }
+  }
   // Send our datablock to the device
   d.SyncToDevice();
 }
-
-
 
 
 Setup::~Setup() {

@@ -42,8 +42,7 @@ void InternalBoundaryRad(Fluid<RadiationPhysics> *radiation, const real t) {
             Vc(FR1,k,j,i) = ERbeam*std::cos(Angle);
             Vc(FR2,k,j,i) = ERbeam*std::sin(Angle);
       }
-    });
-
+  });
 }
 
 Setup::Setup(Input &input, Grid &grid, DataBlock &data, Output &output)
@@ -63,7 +62,6 @@ Setup::Setup(Input &input, Grid &grid, DataBlock &data, Output &output)
     for(int n = 0 ; n < nFrequencies ; n++) {
       data.radiation[n]->EnrollInternalBoundary(&InternalBoundaryRad);
     }
-
   }
 }
 
@@ -72,31 +70,28 @@ Setup::Setup(Input &input, Grid &grid, DataBlock &data, Output &output)
 // One can therefore define locally
 // a datahost and sync it, if needed
 void Setup::InitFlow(DataBlock &data) {
-    // Create a host copy
-    DataBlockHost d(data);
-    real csiso = csisoGlob;
-    real rho0 = RhoGlob;
+  // Create a host copy
+  DataBlockHost d(data);
+  real csiso = csisoGlob;
+  real rho0 = RhoGlob;
 
+  for(int k = 0; k < d.np_tot[KDIR] ; k++) {
+    for(int j = 0; j < d.np_tot[JDIR] ; j++) {
+      for(int i = 0; i < d.np_tot[IDIR] ; i++) {
+        d.Vc(RHO,k,j,i) = rho0;
+        d.Vc(VX1,k,j,i) = ZERO_F;
+        d.Vc(VX2,k,j,i) = ZERO_F;
+        d.Vc(PRS,k,j,i) = d.Vc(RHO,k,j,i)*csiso*csiso;
 
-    for(int k = 0; k < d.np_tot[KDIR] ; k++) {
-        for(int j = 0; j < d.np_tot[JDIR] ; j++) {
-            for(int i = 0; i < d.np_tot[IDIR] ; i++) {
-
-              d.Vc(RHO,k,j,i) = rho0;
-              d.Vc(VX1,k,j,i) = ZERO_F;
-              d.Vc(VX2,k,j,i) = ZERO_F;
-              d.Vc(PRS,k,j,i) = d.Vc(RHO,k,j,i)*csiso*csiso;
-
-              d.RadVc[0](ER,k,j,i) = ER0Glob;
-              d.RadVc[0](FR1,k,j,i) = ZERO_F;
-              d.RadVc[0](FR2,k,j,i) = ZERO_F;
-
-            }
-        }
+        d.RadVc[0](ER,k,j,i) = ER0Glob;
+        d.RadVc[0](FR1,k,j,i) = ZERO_F;
+        d.RadVc[0](FR2,k,j,i) = ZERO_F;
+      }
     }
+  }
 
-    // Send it all, if needed
-    d.SyncToDevice();
+  // Send it all, if needed
+  d.SyncToDevice();
 }
 
 
@@ -114,8 +109,6 @@ void ComputeUserVars(DataBlock & data, UserDefVariablesContainer &variables) {
   for(int k = 0; k < d.np_tot[KDIR] ; k++) {
     for(int j = 0; j < d.np_tot[JDIR] ; j++) {
       for(int i = 0; i < d.np_tot[IDIR] ; i++) {
-
-
       }
     }
   }

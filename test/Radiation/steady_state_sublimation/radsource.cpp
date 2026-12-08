@@ -57,7 +57,6 @@ void RadSource::SourceFullImplicit(const real dt) {
   IdefixArray3D<real> Qvisc = this->Qvisc;
   Qviscous(Qvisc);
 
-
   // Local copy of opacity parameters
   const Opacity kappa_type = this->kappa_type;
   const int kappa_ndim = this->kappa_ndim;
@@ -86,7 +85,6 @@ void RadSource::SourceFullImplicit(const real dt) {
   } else if (xi_type == Opacity::userfunc) {
     xiArr = this->xiArr;
   }
-
 
   idefix_for("RadSourceFullImplicit",0,data->np_tot[KDIR],0,data->np_tot[JDIR],0,data->np_tot[IDIR],
     KOKKOS_LAMBDA (int k, int j, int i) {
@@ -685,7 +683,6 @@ void RadSource::SourceFixedPointGas(const real dt) {
 }
 
 void RadSource::ShowConfig() {
-
   // Ensure that radiation cannot be run with isothermal eos
   #ifndef ISOTHERMAL
 
@@ -741,11 +738,9 @@ void RadSource::ShowConfig() {
                    "no relativistic corrections in the dynamic diffusion limit)." << std::endl;
       break;
   }
-
  #else
     IDEFIX_ERROR("Isothermal EOS is not compatible with radiative transfer.");
  #endif
-
 }
 
 void RadSource::AddRadSource(const real dt) {
@@ -808,42 +803,38 @@ void RadSource::IrrFlux(IdefixArray3D<real> divFin) {
   }
 
   idefix_for("RadSourceIrrFlux",
-  data->beg[KDIR], data->end[KDIR],
-  data->beg[JDIR], data->end[JDIR],
-  data->beg[IDIR], data->end[IDIR],
-  KOKKOS_LAMBDA (int k, int j, int i) {
+    data->beg[KDIR], data->end[KDIR],
+    data->beg[JDIR], data->end[JDIR],
+    data->beg[IDIR], data->end[IDIR],
+    KOKKOS_LAMBDA (int k, int j, int i) {
+      real Fip,Fim;
 
-              real Fip,Fim;
+      // Constant kappa
+      if(irr_type==IradiationFlux::constant) {
+        real kirr = kappa_irr*units.GetDensity()*units.GetLength();
+        Fim = std::exp(-kirr*tau(k,j,i-1))*A1(k,j,i)/std::pow(x1l(i),2.);
+        Fip = std::exp(-kirr*tau(k,j,i))*A1(k,j,i+1)/std::pow(x1l(i+1),2.);
 
-              // Constant kappa
-              if(irr_type==IradiationFlux::constant) {
-                real kirr = kappa_irr*units.GetDensity()*units.GetLength();
-                Fim = std::exp(-kirr*tau(k,j,i-1))*A1(k,j,i)/std::pow(x1l(i),2.);
-                Fip = std::exp(-kirr*tau(k,j,i))*A1(k,j,i+1)/std::pow(x1l(i+1),2.);
+      // Usertable kappa
+      } else if (irr_type==IradiationFlux::usertable) {
+        real logtaum = std::log10(FMAX(tau(k,j,i-1)*units.GetDensity()*units.GetLength(),1.e-15));
+        Fim = pow(10.,irr1D.Get(&logtaum))*A1(k,j,i)/std::pow(x1l(i),2.);
+        real logtaup = std::log10(FMAX(tau(k,j,i)*units.GetDensity()*units.GetLength(),1.e-15));
+        Fip = pow(10.,irr1D.Get(&logtaup))*A1(k,j,i+1)/std::pow(x1l(i+1),2.);
 
-              // Usertable kappa
-              } else if (irr_type==IradiationFlux::usertable) {
-                real logtaum = std::log10(FMAX(tau(k,j,i-1)*units.GetDensity()*units.GetLength(),1.e-15));
-                Fim = pow(10.,irr1D.Get(&logtaum))*A1(k,j,i)/std::pow(x1l(i),2.);
-                real logtaup = std::log10(FMAX(tau(k,j,i)*units.GetDensity()*units.GetLength(),1.e-15));
-                Fip = pow(10.,irr1D.Get(&logtaup))*A1(k,j,i+1)/std::pow(x1l(i+1),2.);
+      // Userfunc kappa
+      } else if (irr_type==IradiationFlux::userfunc){
+        Fim = std::exp(-tau(k,j,i-1))*A1(k,j,i)/std::pow(x1l(i),2.);
+        Fip = std::exp(-tau(k,j,i))*A1(k,j,i+1)/std::pow(x1l(i+1),2.);
+      }
 
-              // Userfunc kappa
-              } else if (irr_type==IradiationFlux::userfunc){
-                Fim = std::exp(-tau(k,j,i-1))*A1(k,j,i)/std::pow(x1l(i),2.);
-                Fip = std::exp(-tau(k,j,i))*A1(k,j,i+1)/std::pow(x1l(i+1),2.);
-              }
-
-              divFlux(k,j,i) = flux_pre*(Fip-Fim)/dV(k,j,i);
-    });
-
+      divFlux(k,j,i) = flux_pre*(Fip-Fim)/dV(k,j,i);
+  });
 
   idfx::popRegion();
-
 }
 
-
-  void RadSource::Qviscous(IdefixArray3D<real> Qviscin) {
+void RadSource::Qviscous(IdefixArray3D<real> Qviscin) {
   idfx::pushRegion("RadSource::Qvisc");
 
   auto VcGas = this->VcGas;
@@ -860,25 +851,19 @@ void RadSource::IrrFlux(IdefixArray3D<real> divFin) {
   IdefixArray3D<real> Qvisc = this->Qvisc;
 
   idefix_for("RadSourceQvisc",
-  data->beg[KDIR], data->end[KDIR],
-  data->beg[JDIR], data->end[JDIR],
-  data->beg[IDIR], data->end[IDIR],
-  KOKKOS_LAMBDA (int k, int j, int i) {
+    data->beg[KDIR], data->end[KDIR],
+    data->beg[JDIR], data->end[JDIR],
+    data->beg[IDIR], data->end[IDIR],
+    KOKKOS_LAMBDA (int k, int j, int i) {
+      real Omegam,Omegap,rdOmegadr,mu;
 
-              real Omegam,Omegap,rdOmegadr,mu;
+      Omegam = VcGas(VX3,k,j,i)/x1(i);
+      Omegap = VcGas(VX3,k,j,i+1)/x1(i+1);
+      rdOmegadr = x1(i)*(Omegap-Omegam)/(x1(i+1)-x1(i));
+      mu = eta1(k,j,i);
 
-              Omegam = VcGas(VX3,k,j,i)/x1(i);
-              Omegap = VcGas(VX3,k,j,i+1)/x1(i+1);
-              rdOmegadr = x1(i)*(Omegap-Omegam)/(x1(i+1)-x1(i));
-              mu = eta1(k,j,i);
-
-              Qvisc(k,j,i) = mu*rdOmegadr*rdOmegadr;
-              //std::printf("Qvisc=%e\n",Qvisc(k,j,i));
-
-    });
-
+      Qvisc(k,j,i) = mu*rdOmegadr*rdOmegadr;
+  });
 
   idfx::popRegion();
-
-
 }

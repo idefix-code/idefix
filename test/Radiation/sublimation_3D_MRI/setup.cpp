@@ -267,57 +267,7 @@ void Resistivity(DataBlock& data, real t, IdefixArray3D<real> &etain) {
       real etamax_loc = etamax*x1(i)*x1(i)*units.GetVelocity()*units.GetLength();
       if(eta(k,j,i)>etamax_loc) eta(k,j,i) = etamax_loc;
   });
-
 }
-
-void MySourceTerm(Fluid<DefaultPhysics> *hydro, const real t, const real dtin) {
-  IdefixArray4D<real> Vc = hydro->Vc;
-  IdefixArray4D<real> Uc = hydro->Uc;
-  auto data = hydro->data;
-  auto x1 = data->x[IDIR];
-  auto x2 = data->x[JDIR];
-  IdefixArray2D<real> rhoEq = *rhoInit;
-
-  real epsilonTop = epsilonTopGlob;
-  real epsilon = epsilonGlob;
-
-  real Omega = std::sqrt(GGlob*MGlob)*std::pow(R0Glob,-1.5);
-
-  real tauGlob=1.0/Omega;
-  real tauWind=1e-2/Omega;
-  real gamma_m1=gammaGlob-1.0;
-  real dt=dtin;
-  real Hideal=HidealGlob;
-  real R0=R0Glob;
-  real trSmoothing = trSmoothingGlob;
-  real GM = GGlob*MGlob;
-
-  idefix_for("MySourceTerm",0,data->np_tot[KDIR],0,data->np_tot[JDIR],0,data->np_tot[IDIR],
-    KOKKOS_LAMBDA (int k, int j, int i) {
-      real r=x1(i);
-      real th=x2(j);
-      real z=r*cos(th);
-      real R=r*sin(th);
-      real Ri = FMAX(R0,R);
-      real Vk=std::sqrt(GM/Ri);
-
-      real Zh = FABS(z/R)/epsilon;
-      real Tdisk = std::pow(epsilon*Vk,2.);  // Factor of GM to take into account vk not 1 at R=1
-      real Tcorona = std::pow(epsilonTop*Vk,2.);  // Factor of GM to take into account vk not 1 at R=1
-      //if(x1(i) < 1.5) cscorona = csdisk;
-      real f = tanh((Zh-Hideal)/trSmoothing);
-      real Teff=0.5*(Tdisk+Tcorona)+0.5*(Tcorona-Tdisk)*f;
-
-      real tau= 0.5*(tauGlob+tauWind)+0.5*(tauWind-tauGlob)*f;
-      tau *= pow(Ri/R0,1.5);
-      // Cooling /heatig function
-      real Ptarget = Teff*Vc(RHO,k,j,i);
-
-      Uc(ENG,k,j,i) += -dt*(Vc(PRS,k,j,i)-Ptarget)/(tau*gamma_m1);
-  });
-}
-
-
 
 void InternalBoundary(DataBlock& data, const real t) {
   IdefixArray4D<real> Vc = data.hydro->Vc;
@@ -500,41 +450,6 @@ void UserdefBoundaryRad(Fluid<RadiationPhysics> *radiation, int dir, BoundarySid
   }
 }
 
-void EmfBoundary(DataBlock& data, const real t) {
-  IdefixArray3D<real> Ex1 = data.hydro->emf->ex;
-  IdefixArray3D<real> Ex2 = data.hydro->emf->ey;
-  IdefixArray3D<real> Ex3 = data.hydro->emf->ez;
-  if(data.lbound[IDIR] == userdef) {
-
-    int ighost = data.nghost[IDIR];
-
-    // Do not permit poloidal field to enter the seed
-    idefix_for("EMFBoundary",0,data.np_tot[KDIR],0,data.np_tot[JDIR],0,ighost+1,
-      KOKKOS_LAMBDA (int k, int j, int i) {
-        Ex3(k,j,i) = ZERO_F;
-        #if DIMENSIONS == 3
-          Ex2(k,j,i) = ZERO_F;
-        #endif
-    });
-  }
-}
-
-void FluxBoundary(DataBlock & data, int dir, BoundarySide side, const real t) {
-  IdefixArray4D<real> Flux = data.hydro->FluxRiemann[dir];
-  if( dir==IDIR && side == left) {
-    int iref = data.beg[IDIR];
-
-    idefix_for("FluxBoundLeft",
-                data.beg[KDIR], data.end[KDIR],
-                data.beg[JDIR], data.end[JDIR],
-      KOKKOS_LAMBDA (int k, int j) {
-        if(Flux(RHO, k, j, iref) > 0.0) {
-          Flux(RHO, k, j, iref) = 0.0; // Cancel incoming mass flux.
-        }
-    });
-  }
-}
-
 void CoarsenFunction(DataBlock &data) {
   IdefixArray2D<int> coarseningLevel = data.coarseningLevel[KDIR];
   IdefixArray1D<real> th = data.x[JDIR];
@@ -692,9 +607,6 @@ Setup::Setup(Input &input, Grid &grid, DataBlock &data, Output &output) {
   }
 
   data.hydro->EnrollInternalBoundary(&InternalBoundary);
-  //data.hydro->EnrollEmfBoundary(&EmfBoundary);
-  //data.hydro->EnrollFluxBoundary(&FluxBoundary);
-  //data.hydro->EnrollUserSourceTerm(&MySourceTerm);
 
   gammaGlob=data.hydro->eos->GetGamma();
   alphaGlob = input.GetOrSet<real>("Setup","alpha",0,1.5);  // density power law

@@ -92,6 +92,7 @@ void UserdefBoundaryRad(Fluid<RadiationPhysics> *radiation, int dir, BoundarySid
   }
 }
 
+
 void UserdefBoundary(Fluid<DefaultPhysics> *hydro, int dir, BoundarySide side, real t) {
   IdefixArray4D<real> Vc = hydro->Vc;
   auto *data = hydro->data;
@@ -133,45 +134,24 @@ void UserdefBoundary(Fluid<DefaultPhysics> *hydro, int dir, BoundarySide side, r
 
 
 void FluxBoundary(Fluid<DefaultPhysics> *hydro, int dir, BoundarySide side, const real t) {
-    idfx::pushRegion("FluxInternal");
+  idfx::pushRegion("FluxInternal");
 
-    auto *data = hydro->data;
+  auto *data = hydro->data;
 
-    IdefixArray4D<real> FluxIDIR = data->hydro->FluxRiemann[IDIR];
+  IdefixArray4D<real> FluxIDIR = data->hydro->FluxRiemann[IDIR];
 
-    if( dir== IDIR ) {
-      idefix_for("FluxInternal",
-                  0, data->np_tot[KDIR],
-                  0, data->np_tot[JDIR],
-                  0, data->np_tot[IDIR],
-        KOKKOS_LAMBDA (int k, int j, int i) {
-          FluxIDIR(RHO, k, j, i) = 0.0;
-          FluxIDIR(MX1, k, j, i) = 0.0;
-          FluxIDIR(ENG, k, j, i) = 0.0;
-      });
-    }
-    idfx::popRegion();
-
-}
-
-void FluxBoundaryOld(DataBlock & data, int dir, BoundarySide side, const real t) {
-    idfx::pushRegion("FluxInternal");
-
-    IdefixArray4D<real> FluxIDIR = data.hydro->FluxRiemann[IDIR];
-
-    if( dir== IDIR ) {
-      idefix_for("FluxInternal",
-                  0, data.np_tot[KDIR],
-                  0, data.np_tot[JDIR],
-                  0, data.np_tot[IDIR],
-        KOKKOS_LAMBDA (int k, int j, int i) {
-          FluxIDIR(RHO, k, j, i) = 0.0;
-          FluxIDIR(MX1, k, j, i) = 0.0;
-          FluxIDIR(ENG, k, j, i) = 0.0;
-      });
-    }
-    idfx::popRegion();
-
+  if( dir== IDIR ) {
+    idefix_for("FluxInternal",
+                0, data->np_tot[KDIR],
+                0, data->np_tot[JDIR],
+                0, data->np_tot[IDIR],
+      KOKKOS_LAMBDA (int k, int j, int i) {
+        FluxIDIR(RHO, k, j, i) = 0.0;
+        FluxIDIR(MX1, k, j, i) = 0.0;
+        FluxIDIR(ENG, k, j, i) = 0.0;
+    });
+  }
+  idfx::popRegion();
 }
 
 // Default constructor
@@ -201,58 +181,37 @@ Setup::Setup(Input &input, Grid &grid, DataBlock &data, Output &output)
   }
 }
 
+
 // This routine initialize the flow
 // Note that data is on the device.
 // One can therefore define locally
 // a datahost and sync it, if needed
 void Setup::InitFlow(DataBlock &data) {
-    // Create a host copy
-    DataBlockHost d(data);
-
-    real epsilon = epsilonGlob;
-    real R = RGlob*idfx::units.au;
-    real rho0 = rho0Glob;
-    real rhomin = rhominGlob;
-    real T0 = T0Glob;
-    real mu = muGlob;
-    real H2 = std::pow(epsilon*R,2.);
-
-    for(int k = 0; k < d.np_tot[KDIR] ; k++) {
-      for(int j = 0; j < d.np_tot[JDIR] ; j++) {
-        for(int i = 0; i < d.np_tot[IDIR] ; i++) {
-
-          real x2 = std::pow(d.x[IDIR](i)*idfx::units.GetLength(),2.);
-
-          d.Vc(RHO,k,j,i) = (rho0*std::exp(-0.5*x2/H2)+rhomin)/idfx::units.GetDensity();
-          d.Vc(PRS,k,j,i) = d.Vc(RHO,k,j,i)*idfx::units.GetDensity()*idfx::units.k_B*T0/(mu*idfx::units.u)/idfx::units.GetEnergy();
-          d.Vc(VX1,k,j,i) = 0.;
-          d.RadVc[0](ER,k,j,i) = idfx::units.ar*std::pow(T0,4.)/idfx::units.GetEnergy();
-          d.RadVc[0](FR1,k,j,i) = ZERO_F;
-        }
-      }
-    }
-
-    // Send it all, if needed
-    d.SyncToDevice();
-}
-
-
-// Compute user variables which will be written in vtk files
-void ComputeUserVars(DataBlock & data, UserDefVariablesContainer &variables) {
-  // Mirror data on Host
+  // Create a host copy
   DataBlockHost d(data);
 
-  // Sync it
-  d.SyncFromDevice();
-
-  // Make references to the user-defined arrays (variables is a container of IdefixHostArray3D)
-  // Note that the labels should match the variable names in the input file
+  real epsilon = epsilonGlob;
+  real R = RGlob*idfx::units.au;
+  real rho0 = rho0Glob;
+  real rhomin = rhominGlob;
+  real T0 = T0Glob;
+  real mu = muGlob;
+  real H2 = std::pow(epsilon*R,2.);
 
   for(int k = 0; k < d.np_tot[KDIR] ; k++) {
     for(int j = 0; j < d.np_tot[JDIR] ; j++) {
       for(int i = 0; i < d.np_tot[IDIR] ; i++) {
+        real x2 = std::pow(d.x[IDIR](i)*idfx::units.GetLength(),2.);
 
+        d.Vc(RHO,k,j,i) = (rho0*std::exp(-0.5*x2/H2)+rhomin)/idfx::units.GetDensity();
+        d.Vc(PRS,k,j,i) = d.Vc(RHO,k,j,i)*idfx::units.GetDensity()*idfx::units.k_B*T0/(mu*idfx::units.u)/idfx::units.GetEnergy();
+        d.Vc(VX1,k,j,i) = 0.;
+        d.RadVc[0](ER,k,j,i) = idfx::units.ar*std::pow(T0,4.)/idfx::units.GetEnergy();
+        d.RadVc[0](FR1,k,j,i) = ZERO_F;
       }
     }
   }
+
+  // Send it all, if needed
+  d.SyncToDevice();
 }

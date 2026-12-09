@@ -201,58 +201,6 @@ void UserdefBoundary(Fluid<DefaultPhysics> *hydro, int dir, BoundarySide side, r
   }
 }
 
-
-void FluxBoundary(Fluid<DefaultPhysics> *hydro, int dir, BoundarySide side, const real t) {
-    idfx::pushRegion("FluxInternal");
-
-    auto *data = hydro->data;
-
-    IdefixArray4D<real> Flux = data->hydro->FluxRiemann[dir];
-    IdefixArray4D<real> Vc = hydro->Vc;
-
-    if( dir== IDIR ) {
-      int ibeg,iend;
-      if ( side == left ) {
-        ibeg =0;
-        iend = data->beg[IDIR];
-        idefix_for("FluxIDIR",
-                   0, data->np_tot[KDIR],
-                   0, data->np_tot[JDIR],
-                   ibeg, iend,
-          KOKKOS_LAMBDA (int k, int j, int i) {
-            if(Vc(VX1,k,j,i) >= ZERO_F) {
-              Flux(RHO, k, j, i) = ZERO_F;
-              Flux(MX1, k, j, i) = ZERO_F;
-              Flux(MX2, k, j, i) = ZERO_F;
-              Flux(MX3, k, j, i) = ZERO_F;
-              Flux(ENG, k, j, i) = ZERO_F;
-            }
-        });
-      }
-    } else if ( dir == JDIR ) {
-      int jbeg,jend;
-      if ( side == left ) {
-        jbeg = 0;
-        jend = data->end[JDIR];
-        idefix_for("FluxJDIR",
-                    0, data->np_tot[KDIR],
-                    jbeg, jend,
-                    0, data->np_tot[IDIR],
-           KOKKOS_LAMBDA (int k, int j, int i) {
-            if(Vc(VX2,k,j,i) >= ZERO_F) {
-              Flux(RHO, k, j, i) = ZERO_F;
-              Flux(MX1, k, j, i) = ZERO_F;
-              Flux(MX2, k, j, i) = ZERO_F;
-              Flux(MX3, k, j, i) = ZERO_F;
-              Flux(ENG, k, j, i) = ZERO_F;
-            }
-        });
-      }
-    }
-
-    idfx::popRegion();
-}
-
 // Compute user variables which will be written in vtk files
 void ComputeUserVars(DataBlock & data, UserDefVariablesContainer &variables) {
   // Mirror data on Host
@@ -371,7 +319,6 @@ Setup::Setup(Input &input, Grid &grid, DataBlock &data, Output &output)
   column = new Column(IDIR,1,&data);
 
   data.hydro->EnrollInternalBoundary(&InternalBoundary);
-  //data.hydro->EnrollFluxBoundary(&FluxBoundary);
   data.hydro->EnrollUserSourceTerm(&MySourceTerm);
   data.hydro->EnrollUserDefBoundary(&UserdefBoundary);
   output.EnrollUserDefVariables(&ComputeUserVars);

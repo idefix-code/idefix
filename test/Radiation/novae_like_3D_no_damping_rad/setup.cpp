@@ -49,26 +49,6 @@ std::vector<real> taus;
 
 ConstrainedTransport<DefaultPhysics> *emf;
 
-/*********************************************/
-/**
-Customized random number generator
-Allow one to have consistant random numbers
-generators on different architectures.
-**/
-/*********************************************/
-real randm(void) {
-  const int a    =    16807;
-  const int m =    2147483647;
-  static int in0 = 13763 + 2417*idfx::prank;
-  int q;
-
-  /* find random number  */
-  q= (int) fmod((double) a * in0, m);
-  in0=q;
-
-  return((real) ((double) q/(double)m));
-}
-
 KOKKOS_INLINE_FUNCTION real computeDensityFloor(real R, real z, real d_floor_0, real Rin, real c0){
   real  D_return ;
   if (R>Rin){
@@ -345,6 +325,7 @@ void InternalBoundaryRad(Fluid<RadiationPhysics> *radiation, const real t) {
   });
 }
 
+
 void UserdefBoundaryRad(Fluid<RadiationPhysics> *radiation, int dir, BoundarySide side, real t) {
   IdefixArray4D<real> Vc = radiation->Vc;
   auto *data = radiation->data;
@@ -559,6 +540,7 @@ void ComputeUserVars(DataBlock & data, UserDefVariablesContainer &variables) {
 void analysisFunction(DataBlock& data) {
   analysis->PerformAnalysis(data);
 }
+
 
 // Default constructor
 

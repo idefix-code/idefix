@@ -14,6 +14,7 @@
 
 // includes
 #include <string>
+#include <format>
 #if __has_include(<filesystem>)
   #include <filesystem> // NOLINT [build/c++17]
   namespace fs = std::filesystem;
@@ -112,6 +113,12 @@ class IdefixEnvironment : public ::testing::Environment {
   }
 };
 
+// Override safeExit to throw an exception instead of exiting.
+// So the unit test suite can continue.
+void idfx::safeExit(int retCode) {
+  throw std::runtime_error(std::format("idfx::safeExit: exit with retCode={} !", retCode));
+}
+
 // setup advanded main for tests using MPI / Kokkos
 int main(int argc, char* argv[]) {
   bool initKokkosBeforeMPI = false;
@@ -126,13 +133,15 @@ int main(int argc, char* argv[]) {
   //ini gtest
   ::testing::InitGoogleTest(&argc, argv);
 
-  //init MPI & Kokkos with right order
+  //init MPI & Kokkos with right order (same order as in main.cpp: by default MPI
+  //is initialised before Kokkos, except on GPUs with Omnipath network where
+  //Kokkos needs to be initialised *before* the MPI layer)
   if (initKokkosBeforeMPI) {
-    ::testing::AddGlobalTestEnvironment(new MPIEnvironment(&argc, &argv));
     ::testing::AddGlobalTestEnvironment(new KokkosEnvironment(argc, argv));
+    ::testing::AddGlobalTestEnvironment(new MPIEnvironment(&argc, &argv));
   } else {
-    ::testing::AddGlobalTestEnvironment(new KokkosEnvironment(argc, argv));
     ::testing::AddGlobalTestEnvironment(new MPIEnvironment(&argc, &argv));
+    ::testing::AddGlobalTestEnvironment(new KokkosEnvironment(argc, argv));
   }
 
   //init idefix

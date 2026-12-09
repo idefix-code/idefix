@@ -15,7 +15,24 @@
 
 # check that the provided examples (which do not have a reference case) compile and run for a few loops
 
-rep_example_list="HD/KHI HD/RWI-cavity HD/VSI MHD/RotorCartesian MHD/RotorPolar MHD/advectionOBlique MHD/AmbipolarShearingBox MHD/AmbipolarWind MHD/FieldLoop MHD/HallDisk MHD/disk MHD/diskSpherical Dust/StreamingInstability Dust/FargoPlanet"
+rep_example_list=""
+# HD
+rep_example_list="${rep_example_list} HD/KHI"
+rep_example_list="${rep_example_list} HD/RWI-cavity"
+rep_example_list="${rep_example_list} HD/VSI"
+# MHD
+rep_example_list="${rep_example_list} MHD/RotorCartesian"
+rep_example_list="${rep_example_list} MHD/RotorPolar"
+rep_example_list="${rep_example_list} MHD/advectionOBlique"
+rep_example_list="${rep_example_list} MHD/AmbipolarShearingBox"
+rep_example_list="${rep_example_list} MHD/AmbipolarWind"
+rep_example_list="${rep_example_list} MHD/FieldLoop"
+rep_example_list="${rep_example_list} MHD/HallDisk"
+rep_example_list="${rep_example_list} MHD/disk"
+rep_example_list="${rep_example_list} MHD/diskSpherical"
+# Dust
+rep_example_list="${rep_example_list} Dust/StreamingInstability"
+rep_example_list="${rep_example_list} Dust/FargoPlanet"
 
 # refer to the parent dir of this file, wherever this is called from
 # a python equivalent is e.g.

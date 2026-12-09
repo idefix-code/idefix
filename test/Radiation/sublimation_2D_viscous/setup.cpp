@@ -78,7 +78,6 @@ void MyKappairr(DataBlock &data, IdefixArray3D<real> &kappairr) {
       tau(k,j,i) += Vc(RHO,k,j,0)*units.GetDensity()*kappa_gas*(r(0)*units.GetLength()-rs);
   });
 
-
   IdefixArray1D<real> dr = data.dx[IDIR];
 
   real Tsub = TsubGlob;
@@ -174,7 +173,6 @@ void MyKappa(DataBlock &data, IdefixArray3D<real> &kappap, IdefixArray3D<real> &
       kappar(k,j,i) = kappa_rim*f_gtod+kappa_gas;
   });
 }
-
 
 void MyViscosity(DataBlock &data, const real t, IdefixArray3D<real> &eta1, IdefixArray3D<real> &eta2) {
   auto units = idfx::units;
@@ -316,7 +314,6 @@ void ComputeUserVars(DataBlock & data, UserDefVariablesContainer &variables) {
       tau_in *= Vc(RHO,k,j,0)*units.GetDensity();
       tau(k,j,i) += tau_in;
   });
-
 
   Kokkos::deep_copy(variables["tau"], tau);
   Kokkos::deep_copy(variables["dV"], dV);

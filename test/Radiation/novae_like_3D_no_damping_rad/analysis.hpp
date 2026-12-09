@@ -40,7 +40,6 @@ class Analysis {
   std::vector<real> MakeSurfaceMask(real epsilon, int sign);
   std::vector<real> MakeMidMask();
 
-
   DataBlockHost d;
   IdefixHostArray3D<real> Ex3Ideal, Ex3Nonideal;
 

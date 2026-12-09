@@ -112,7 +112,6 @@ void Setup::InitFlow(DataBlock &data) {
   d.SyncToDevice();
 }
 
-
 // Compute user variables which will be written in vtk files
 void ComputeUserVars(DataBlock & data, UserDefVariablesContainer &variables) {
   // Mirror data on Host

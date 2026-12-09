@@ -15,10 +15,8 @@
 #include "idefix.hpp"
 #include "setup.hpp"
 
-
 real csisoGlob;
 real ERLGlob, ERRGlob,FR1LGlob,FR1RGlob,FR2LGlob,FR2RGlob,RhoGlob,VX1Glob,VX2Glob;
-
 
 void UserdefBoundary(Fluid<DefaultPhysics> *hydro, int dir, BoundarySide side, real t) {
   IdefixArray4D<real> Vc = hydro->Vc;
@@ -59,7 +57,6 @@ void UserdefBoundary(Fluid<DefaultPhysics> *hydro, int dir, BoundarySide side, r
   }
 }
 
-
 void UserdefBoundaryRad(Fluid<RadiationPhysics> *radiation, int dir, BoundarySide side, real t) {
   IdefixArray4D<real> Vc = radiation->Vc;
   auto *data = radiation->data;
@@ -97,7 +94,6 @@ void UserdefBoundaryRad(Fluid<RadiationPhysics> *radiation, int dir, BoundarySid
   }
 }
 
-
 Setup::Setup(Input &input, Grid &grid, DataBlock &data, Output &output)
 {
   csisoGlob = input.Get<real>("Hydro","csiso",1);
@@ -120,7 +116,6 @@ Setup::Setup(Input &input, Grid &grid, DataBlock &data, Output &output)
     }
   }
 }
-
 
 // This routine initialize the flow
 // Note that data is on the device.

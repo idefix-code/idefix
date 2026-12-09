@@ -24,8 +24,6 @@
 #include <vector>
 #include <string>
 
-
-
 class Analysis {
  public:
   // Constructor from Setup arguments
@@ -41,7 +39,6 @@ class Analysis {
   std::vector<real> MakeDiskMask(real epsilon);
   std::vector<real> MakeSurfaceMask(real epsilon, int sign);
   std::vector<real> MakeMidMask();
-
 
   DataBlockHost d;
   IdefixHostArray3D<real> Ex3Ideal, Ex3Nonideal;

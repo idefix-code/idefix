@@ -125,7 +125,6 @@ void MySourceTerm(Fluid<DefaultPhysics> *hydro, const real tin, const real dtin)
   });
 }
 
-
 void InternalBoundary(Hydro *hydro, const real t) {
   auto *data = hydro->data;
   auto units = idfx::units;
@@ -155,7 +154,6 @@ void InternalBoundary(Hydro *hydro, const real t) {
       }
   });
 }
-
 
 void UserdefBoundary(Fluid<DefaultPhysics> *hydro, int dir, BoundarySide side, real t) {
   IdefixArray4D<real> Vc = hydro->Vc;

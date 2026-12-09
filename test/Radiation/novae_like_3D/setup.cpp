@@ -73,7 +73,6 @@ KOKKOS_INLINE_FUNCTION real computeDensityFloor(real R, real z, real d_floor_0, 
   return D_return;
 }
 
-
 void MySourceTerm(Fluid<DefaultPhysics> *hydro, const real t, const real dtin) {
   IdefixArray4D<real> Vc = hydro->Vc;
   IdefixArray4D<real> Uc = hydro->Uc;
@@ -141,7 +140,6 @@ void MySourceTerm(Fluid<DefaultPhysics> *hydro, const real t, const real dtin) {
 
       real prs = gamma_m1*(Uc(ENG,k,j,i) - ek - em);
       real T = prs/rho;
-
 
       rho -= lambda*(Vc(RHO,k,j,i)-rhoTarget)*dt;
       vx1 -= lambda*Vc(VX1,k,j,i)*dt;
@@ -384,7 +382,6 @@ void analysisFunction(DataBlock& data) {
   analysis->PerformAnalysis(data);
 }
 
-
 void ComputeRho(DataBlock &data) {
   real Rin=1.0;
   real alpha = alphaGlob; // Density power law
@@ -513,7 +510,6 @@ void Setup::InitFlow(DataBlock &data) {
         real R=r*sin(th);
         real Ri = FMAX(R,Rin);
         real Zh = FABS(z/R)/epsilonGlob;
-
 
         real Tdisk = epsilonGlob*epsilonGlob;
         real Tcorona = epsilonTopGlob*epsilonTopGlob;

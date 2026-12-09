@@ -63,7 +63,6 @@ KOKKOS_INLINE_FUNCTION real computeDensityFloor(real R, real z, real d_floor_0, 
   return D_return;
 }
 
-
 void InternalBoundary(Fluid<DefaultPhysics> *hydro, const real t) {
   IdefixArray4D<real> Vc = hydro->Vc;
   IdefixArray4D<real> Uc = hydro->Uc;
@@ -199,7 +198,6 @@ void UserdefBoundary(Fluid<DefaultPhysics> *hydro, int dir, BoundarySide side, r
     }
 }
 
-
 void EmfBoundary(Fluid<DefaultPhysics> *hydro, const real t) {
     IdefixArray3D<real> Ex1 = hydro->emf->ex;
     IdefixArray3D<real> Ex2 = hydro->emf->ey;
@@ -303,7 +301,6 @@ void CoarsenFunction(DataBlock &data) {
   });
 }
 
-
 void InternalBoundaryRad(Fluid<RadiationPhysics> *radiation, const real t) {
   IdefixArray4D<real> Vc = radiation->Vc;
   auto *data = radiation->data;
@@ -325,12 +322,10 @@ void InternalBoundaryRad(Fluid<RadiationPhysics> *radiation, const real t) {
   });
 }
 
-
 void UserdefBoundaryRad(Fluid<RadiationPhysics> *radiation, int dir, BoundarySide side, real t) {
   IdefixArray4D<real> Vc = radiation->Vc;
   auto *data = radiation->data;
   IdefixArray4D<real> FluxRad = radiation->FluxRiemann[dir];
-
 
   IdefixArray1D<real> x1 = data->x[IDIR];
   IdefixArray1D<real> x2 = data->x[JDIR];
@@ -541,7 +536,6 @@ void analysisFunction(DataBlock& data) {
   analysis->PerformAnalysis(data);
 }
 
-
 // Default constructor
 
 // Initialisation routine. Can be used to allocate
@@ -597,7 +591,6 @@ Setup::Setup(Input &input, Grid &grid, DataBlock &data, Output &output) {
    }
 }
 
-
 // Flow initialisation, read directly from the DumpImage
 void Setup::InitFlow(DataBlock &data) {
 
@@ -646,7 +639,6 @@ void Setup::InitFlow(DataBlock &data) {
   // Send our datablock to the device
   d.SyncToDevice();
 }
-
 
 Setup::~Setup() {
   delete analysis;

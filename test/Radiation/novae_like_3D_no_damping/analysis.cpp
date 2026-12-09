@@ -95,7 +95,6 @@ std::vector<real> Analysis::MakeMidMask() {
   return(mask);
 }
 
-
 /* **************************************************************** */
 void Analysis::Average(IdefixHostArray4D<real> Vin, std::vector<int> fields, std::vector<real> mask, std::vector<real> &outField)
     /*
@@ -130,7 +129,6 @@ void Analysis::Average(IdefixHostArray4D<real> Vin, std::vector<int> fields, std
       outField[i] /= grid.np_int[KDIR];
     }
   #endif
-
 
   return ;
 }
@@ -213,7 +211,6 @@ void Analysis::WriteProfile(real t, std::vector<real> &data, std::ofstream &file
   return ;
 }
 
-
 void Analysis::ResetAnalysis() {
   GridHost gh(grid);
   gh.SyncFromDevice();
@@ -253,7 +250,6 @@ void Analysis::PerformAnalysis(DataBlock &data) {
     file.open(filename, std::ios::app);
     file.precision(10);
   }
-
 
   // Z averages (profils along R)
   Average(d.Vc, std::vector<int> {RHO}, maskDisk, prof);

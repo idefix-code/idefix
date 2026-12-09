@@ -51,7 +51,6 @@ void MySourceTerm(Hydro *hydro, const real t, const real dtin) {
   });
 }
 
-
 void UserdefBoundaryRad(Fluid<RadiationPhysics> *radiation, int dir, BoundarySide side, real t) {
   IdefixArray4D<real> Vc = radiation->Vc;
   auto *data = radiation->data;
@@ -92,7 +91,6 @@ void UserdefBoundaryRad(Fluid<RadiationPhysics> *radiation, int dir, BoundarySid
   }
 }
 
-
 void UserdefBoundary(Fluid<DefaultPhysics> *hydro, int dir, BoundarySide side, real t) {
   IdefixArray4D<real> Vc = hydro->Vc;
   auto *data = hydro->data;
@@ -131,7 +129,6 @@ void UserdefBoundary(Fluid<DefaultPhysics> *hydro, int dir, BoundarySide side, r
     }
   }
 }
-
 
 void FluxBoundary(Fluid<DefaultPhysics> *hydro, int dir, BoundarySide side, const real t) {
   idfx::pushRegion("FluxInternal");
@@ -180,7 +177,6 @@ Setup::Setup(Input &input, Grid &grid, DataBlock &data, Output &output)
     }
   }
 }
-
 
 // This routine initialize the flow
 // Note that data is on the device.

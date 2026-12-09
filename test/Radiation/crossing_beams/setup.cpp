@@ -15,7 +15,6 @@
 #include "idefix.hpp"
 #include "setup.hpp"
 
-
 // This routine initialize the flow
 // Note that data is on the device.
 // One can therefore define locally
@@ -46,7 +45,6 @@ void Setup::InitFlow(DataBlock &data) {
     d.SyncToDevice();
 }
 
-
 void InternalBoundaryRad(Fluid<RadiationPhysics> *radiation, const real t) {
   IdefixArray4D<real> Vc = radiation->Vc;
   auto *data = radiation->data;
@@ -72,7 +70,6 @@ void InternalBoundaryRad(Fluid<RadiationPhysics> *radiation, const real t) {
       }
   });
 }
-
 
 Setup::Setup(Input &input, Grid &grid, DataBlock &data, Output &output)
 {

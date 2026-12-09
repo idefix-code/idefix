@@ -49,7 +49,6 @@ Column *columnGlob;
 Column *columnGlob2;
 LookupTable<1> *kappatableGlob;
 
-
 void MyKappa(DataBlock &data, IdefixArray3D<real> &kappap, IdefixArray3D<real> &kappar) {
   IdefixArray4D<real> Vc=data.hydro->Vc;
   auto units = idfx::units;
@@ -98,7 +97,6 @@ void MyKappa(DataBlock &data, IdefixArray3D<real> &kappap, IdefixArray3D<real> &
       kappar(k,j,i) = kappa_star*f_gtod+kappa_gas;
   });
 }
-
 
 void MyViscosity(DataBlock &data, const real t, IdefixArray3D<real> &eta1, IdefixArray3D<real> &eta2) {
   auto units = idfx::units;
@@ -236,7 +234,6 @@ void UserdefBoundaryRad(Fluid<RadiationPhysics> *radiation, int dir, BoundarySid
 void FluxBoundary(DataBlock & data, int dir, BoundarySide side, const real t) {
     IdefixArray4D<real> Flux = data.hydro->FluxRiemann[dir];
 
-
   idefix_for("FluxInternal",
               0, data.np_tot[KDIR],
               0, data.np_tot[JDIR],
@@ -277,7 +274,6 @@ void ComputeUserVars(DataBlock & data, UserDefVariablesContainer &variables) {
 
   real kirr = kappa_irr*idfx::units.GetDensity()*idfx::units.GetLength();
   real flux_pre = std::pow(rs/idfx::units.GetLength(),2.)*idfx::units.sigma_sb*std::pow(Ts,4.)/idfx::units.GetLength();
-
 
   IdefixArray3D<real> kapparho("rho",d.np_tot[KDIR],d.np_tot[JDIR],d.np_tot[IDIR]);
   idefix_for("init rho",0,data.np_tot[KDIR],0,data.np_tot[JDIR],0,data.np_tot[IDIR],

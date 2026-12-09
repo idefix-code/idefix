@@ -75,7 +75,6 @@ void UserdefBoundary(Fluid<DefaultPhysics> *hydro, int dir, BoundarySide side, r
   }
 }
 
-
 // This routine initialize the flow
 // Note that data is on the device.
 // One can therefore define locally
@@ -109,7 +108,6 @@ void Setup::InitFlow(DataBlock &data) {
   // Send it all, if needed
   d.SyncToDevice();
 }
-
 
 // Compute user variables which will be written in vtk files
 void ComputeUserVars(DataBlock & data, UserDefVariablesContainer &variables) {

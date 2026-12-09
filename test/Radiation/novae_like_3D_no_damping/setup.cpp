@@ -238,7 +238,6 @@ void UserdefBoundary(Fluid<DefaultPhysics> *hydro, int dir, BoundarySide side, r
   }
 }
 
-
 void CoarsenFunction(DataBlock &data) {
   IdefixArray2D<int> coarseningLevel = data.coarseningLevel[KDIR];
   IdefixArray1D<real> th = data.x[JDIR];
@@ -249,7 +248,6 @@ void CoarsenFunction(DataBlock &data) {
       coarseningLevel(j,i) = c;
   });
 }
-
 
 void ComputeUserVars(DataBlock & data, UserDefVariablesContainer &variables) {
   // custom scratch array
@@ -291,11 +289,9 @@ void ComputeUserVars(DataBlock & data, UserDefVariablesContainer &variables) {
   }
 }
 
-
 void analysisFunction(DataBlock& data) {
   analysis->PerformAnalysis(data);
 }
-
 
 void ComputeRho(DataBlock &data) {
   real Rin=1.0;
@@ -389,12 +385,10 @@ Setup::Setup(Input &input, Grid &grid, DataBlock &data, Output &output) {
   ComputeRho(data);
 }
 
-
 Setup::~Setup() {
   delete rhoInit;
   delete analysis;
 }
-
 
 // This routine initialize the flow
 // Note that data is on the device.
@@ -426,7 +420,6 @@ void Setup::InitFlow(DataBlock &data) {
         real R=r*sin(th);
         real Ri = FMAX(R,Rin);
         real Zh = FABS(z/R)/epsilonGlob;
-
 
         real Tdisk = epsilonGlob*epsilonGlob;
         real Tcorona = epsilonTopGlob*epsilonTopGlob;

@@ -461,7 +461,6 @@ void CoarsenFunction(DataBlock &data) {
   });
 }
 
-
 void ComputeUserVars(DataBlock & data, UserDefVariablesContainer &variables) {
   // custom scratch array
   IdefixArray3D<real> scrh("Scratch", data.np_tot[KDIR], data.np_tot[JDIR], data.np_tot[IDIR]);
@@ -514,7 +513,6 @@ void ComputeUserVars(DataBlock & data, UserDefVariablesContainer &variables) {
 void analysisFunction(DataBlock& data) {
   analysis->PerformAnalysis(data);
 }
-
 
 void ComputeRho(DataBlock &data) {
   real Rin=R0Glob;
@@ -573,7 +571,6 @@ void ComputeRho(DataBlock &data) {
       // We normalise f so that it is=1 in the disc midaplne
       real f = exp(logf(jglob)) *epsilonGlob*epsilonGlob*Vk*Vk / Teff;
 
-
       rhoH(j,i) = pow(Ri/R0Glob,-alpha) * f * rho0Glob/units.GetDensity();
 
       real densityFloor = FMAX(densityFloorGlob,computeDensityFloor(R,z,densityFloorGlob,Rin,epsilonGlob))/units.GetDensity();
@@ -586,7 +583,6 @@ void ComputeRho(DataBlock &data) {
 }
 
 // Default constructor
-
 
 // Initialisation routine. Can be used to allocate
 // Arrays or variables which are used later on
@@ -746,7 +742,6 @@ void Setup::InitFlow(DataBlock &data) {
   #ifndef EVOLVE_VECTOR_POTENTIAL
     d.MakeVsFromAmag(A);
   #endif
-
 
   // Send it all, if needed
   d.SyncToDevice();

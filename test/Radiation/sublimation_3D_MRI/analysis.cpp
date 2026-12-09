@@ -97,7 +97,6 @@ std::vector<real> Analysis::MakeMidMask() {
   return(mask);
 }
 
-
 /* ****************************************************************
  *
  * compute the vertical weighted average: int dphi dz rho *infield/int dphi dz rho
@@ -106,7 +105,6 @@ std::vector<real> Analysis::MakeMidMask() {
 void Analysis::Average(IdefixHostArray4D<real> Vin, std::vector<int> fields, std::vector<real> mask, std::vector<real> &outField)
 {
   std::vector<real> locField(grid.np_int[IDIR], 0.0);
-
 
   for(int k = d.beg[KDIR]; k < d.end[KDIR] ; k++) {
     for(int j = d.beg[JDIR]; j < d.end[JDIR] ; j++) {

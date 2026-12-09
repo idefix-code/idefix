@@ -173,7 +173,6 @@ void RadSource::SourceFullImplicit(const real dt) {
         xi = xiArr(k,j,i);
       }
 
-
       real kk_red = reduced_c * units.GetVelocity() * dt * units.GetTime() * kappa_p * VGas[RHO]*units.GetDensity();
       real kk = units.c * dt * units.GetTime() * kappa_p * VGas[RHO]*units.GetDensity();
       real xx_red = reduced_c * units.GetVelocity() * dt * units.GetTime() * (xi + kappa_r) * VGas[RHO]*units.GetDensity();
@@ -245,7 +244,6 @@ void RadSource::SourceFullImplicit(const real dt) {
     #endif
   idfx::popRegion();
 }
-
 
 void RadSource::SourceFixedPointRad(const real dt) {
   idfx::pushRegion("RadSource::SourceFixedPointRad");
@@ -467,7 +465,6 @@ void RadSource::SourceFixedPointRad(const real dt) {
 
   idfx::popRegion();
 }
-
 
 void RadSource::SourceFixedPointGas(const real dt) {
   idfx::pushRegion("RadSource::SourceFixedPointGas");
@@ -756,8 +753,6 @@ void RadSource::AddRadSource(const real dt) {
 
   idfx::popRegion();
 }
-
-
 
 void RadSource::IrrFlux(IdefixArray3D<real> divFin) {
   idfx::pushRegion("RadSource::IrrFlux");

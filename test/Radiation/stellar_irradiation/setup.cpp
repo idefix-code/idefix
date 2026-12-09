@@ -59,7 +59,6 @@ void MyXi(DataBlock &data, IdefixArray3D<real> &xi) {
   });
 }
 
-
 void FluxBoundary(Fluid<DefaultPhysics> *hydro, int dir, BoundarySide side, const real t) {
   idfx::pushRegion("FluxInternal");
 
@@ -125,7 +124,6 @@ void InternalBoundary(Hydro *hydro, const real t) {
   real rho0 = rho0Glob;
   real rhomin = rhominGlob;
   real unit_density = idfx::units.GetDensity();
-
 
   idefix_for("InternalBoundary",
     0, data->np_tot[KDIR],
@@ -241,7 +239,6 @@ void ComputeUserVars(DataBlock & data, UserDefVariablesContainer &variables) {
   Kokkos::deep_copy(variables["A1"], A1_out);
 }
 
-
 // Default constructor
 // Initialisation routine. Can be used to allocate
 // Arrays or variables which are used later on
@@ -307,7 +304,6 @@ void Setup::InitFlow(DataBlock &data) {
   real rhomin = rhominGlob;
   real T0 = T0Glob;
   real mu = muGlob;
-
 
   for(int k = 0; k < d.np_tot[KDIR] ; k++) {
     for(int j = 0; j < d.np_tot[JDIR] ; j++) {

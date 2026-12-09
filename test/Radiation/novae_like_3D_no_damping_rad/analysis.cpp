@@ -104,7 +104,6 @@ void Analysis::Average(IdefixHostArray4D<real> Vin, std::vector<int> fields, std
 {
   std::vector<real> locField(grid.np_int[IDIR], 0.0);
 
-
   for(int k = d.beg[KDIR]; k < d.end[KDIR] ; k++) {
     for(int j = d.beg[JDIR]; j < d.end[JDIR] ; j++) {
       for(int i = d.beg[IDIR]; i < d.end[IDIR] ; i++) {
@@ -168,8 +167,6 @@ void Analysis::Average(IdefixHostArray3D<real> Vin, std::vector<real> mask, std:
   return;
 }
 
-
-
 void Analysis::SubstractKeplerian(DataBlockHost &d) {
   for(int k = 0 ; k < d.np_tot[KDIR] ; k++) {
     for(int j = 0 ; j < d.np_tot[JDIR] ; j++) {
@@ -214,7 +211,6 @@ void Analysis::WriteProfile(real t, std::vector<real> &data, std::ofstream &file
   }
   return ;
 }
-
 
 void Analysis::ResetAnalysis() {
   GridHost gh(grid);

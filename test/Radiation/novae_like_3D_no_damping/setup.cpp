@@ -83,14 +83,11 @@ void MySourceTerm(Fluid<DefaultPhysics> *hydro, const real t, const real dtin) {
   real epsilon = epsilonGlob;
   real tauGlob=1.0;
   real tauWind=1e-2;
-  real tauInner=0.1;
   real gamma_m1=gammaGlob-1.0;
   real dt=dtin;
   real Hideal=HidealGlob;
-  //real tauVel=0.5;
   real R0=1.0;
   real trSmoothing = trSmoothingGlob;
-  real alpha=alphaGlob;
 
   idefix_for("MySourceTerm",0,data->np_tot[KDIR],0,data->np_tot[JDIR],0,data->np_tot[IDIR],
     KOKKOS_LAMBDA (int k, int j, int i) {
@@ -99,7 +96,6 @@ void MySourceTerm(Fluid<DefaultPhysics> *hydro, const real t, const real dtin) {
       real z=r*cos(th);
       real R=r*sin(th);
       real Ri = FMAX(R0,R);
-      real Vk=1.0/pow(Ri,0.5);
 
       real Zh = FABS(z/R)/epsilon;
       real Tdisk = epsilon*epsilon/Ri;
@@ -138,7 +134,6 @@ void InternalBoundary(Fluid<DefaultPhysics> *hydro, const real t) {
     KOKKOS_LAMBDA (int k, int j, int i) {
       real R=x1(i)*sin(x2(j));
       real z=x1(i)*cos(x2(j));
-      real zh = FABS(z/R)/epsilon;
 
       real b2=EXPAND(Vc(BX1,k,j,i)*Vc(BX1,k,j,i) , +Vc(BX2,k,j,i)*Vc(BX2,k,j,i), +Vc(BX3,k,j,i)*Vc(BX3,k,j,i) ) ;
       real va2=b2/Vc(RHO,k,j,i);
@@ -155,7 +150,6 @@ void InternalBoundary(Fluid<DefaultPhysics> *hydro, const real t) {
       real densityFloor = computeDensityFloor(R,z,densityFloor0,Rin,epsilon);
       if(Vc(RHO,k,j,i) < densityFloor) {
         real oldrho = Vc(RHO,k,j,i);
-        real T= Vc(PRS,k,j,i)/Vc(RHO,k,j,i);
         Vc(RHO,k,j,i)=densityFloor;
         Vc(VX1,k,j,i) *= oldrho/densityFloor;
         Vc(VX2,k,j,i) *= oldrho/densityFloor;
@@ -177,15 +171,9 @@ void UserdefBoundary(Fluid<DefaultPhysics> *hydro, int dir, BoundarySide side, r
     real Omega=1.0;
     real Rin = 1.0;
     real csdisk = epsilonGlob/sqrt(Rin);
-    real cscorona = epsilonTopGlob/sqrt(Rin);
-    real densityFloor0 = densityFloorGlob;
-    real epsilon=epsilonGlob;
 
     hydro->boundary->BoundaryFor("UserDefX1",dir,side,
       KOKKOS_LAMBDA (int k, int j, int i) {
-        real R=x1(i)*sin(x2(j));
-        real z=x1(i)*cos(x2(j));
-
         Vc(RHO,k,j,i) = Vc(RHO,k,j,ighost);
 
         Vc(PRS,k,j,i) = Vc(RHO,k,j,i)*csdisk*csdisk;
@@ -219,15 +207,9 @@ void UserdefBoundary(Fluid<DefaultPhysics> *hydro, int dir, BoundarySide side, r
     IdefixArray1D<real> x2 = data->x[JDIR];
 
     int ighost = data->end[IDIR]-1;
-    real Rin = 1.0;
-    real csdisk = epsilonGlob/sqrt(Rin);
-    real cscorona = epsilonTopGlob/sqrt(Rin);
 
     hydro->boundary->BoundaryFor("UserDefX1",dir,side,
       KOKKOS_LAMBDA (int k, int j, int i) {
-        real R=x1(i)*sin(x2(j));
-        real z=x1(i)*cos(x2(j));
-
         Vc(RHO,k,j,i) = Vc(RHO,k,j,ighost);
         Vc(PRS,k,j,i) = Vc(PRS,k,j,ighost);
 
@@ -319,8 +301,6 @@ void ComputeUserVars(DataBlock & data, UserDefVariablesContainer &variables) {
 
   // Sync it
   d.SyncFromDevice();
-
-  auto units = idfx::units;
 
   IdefixHostArray3D<real> divB  = variables["divB"];
   IdefixHostArray4D<real> Vs = d.Vs;
@@ -468,8 +448,6 @@ void Setup::InitFlow(DataBlock &data) {
   real gammaB =0.5*(-alpha-1-alphaBetaGlob); // MAgnetic field power law
 
   real B0 = epsilonGlob*sqrt(2.0/betaGlob);
-
-  int nSpecies = data.dust.size();
 
   for(int k = 0; k < d.np_tot[KDIR] ; k++) {
     for(int j = 0; j < d.np_tot[JDIR] ; j++) {

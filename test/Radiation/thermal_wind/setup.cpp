@@ -58,7 +58,6 @@ void MySourceTerm(Fluid<DefaultPhysics> *hydro, const real tin, const real dtin)
   real mu = muGlob;
   real TX = TXGlob;
   real kappaX = kappaXGlob;
-  real Rin = RinGlob;
   real Lstar = LstarGlob;
 
   real tstart = tstartGlob;
@@ -140,8 +139,6 @@ void InternalBoundary(Hydro *hydro, const real t) {
   real densityFloor = densityFloorGlob;
   real rhoindex = rhoindexGlob;
   real x1beg = x1begGlob;
-  real mu = muGlob;
-  real gamma = gammaGlob;
 
   idefix_for("InternalBoundary",
     0, data->np_tot[KDIR],
@@ -173,7 +170,6 @@ void UserdefBoundary(Fluid<DefaultPhysics> *hydro, int dir, BoundarySide side, r
   real RIC = RICGlob;
   real rhoindex = rhoindexGlob;
   real CG = MGlob*GGlob;
-  real epsilon = epsilonGlob;
   real T0 = T0Glob;
   real mu = muGlob;
 
@@ -282,7 +278,6 @@ void ComputeUserVars(DataBlock & data, UserDefVariablesContainer &variables) {
   real mu = muGlob;
   real TX = TXGlob;
   real kappaX = kappaXGlob;
-  real Rin = RinGlob;
   real Lstar = LstarGlob;
 
   IdefixArray3D<real> tau;
@@ -416,7 +411,6 @@ void Setup::InitFlow(DataBlock &data) {
   real rho0 = rho0Glob;
   real densityFloor = densityFloorGlob;
   real rhoindex = rhoindexGlob;
-  real epsilon = epsilonGlob;
   real T0 = T0Glob;
   real mu = muGlob;
   real CG = MGlob*GGlob;
@@ -429,7 +423,6 @@ void Setup::InitFlow(DataBlock &data) {
         real R = FMAX(d.x[IDIR](i)*std::sin(d.x[JDIR](j)),Rin);
         real z2 = std::pow(d.x[IDIR](i)*std::cos(d.x[JDIR](j)),2.);
         real Omega = std::sqrt(CG)*std::pow(R,-1.5);
-        real vk = Omega*R;
 
         real T = T0;
         //real cs = epsilon*vk;

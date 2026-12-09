@@ -101,7 +101,6 @@ void MySourceTerm(Fluid<DefaultPhysics> *hydro, const real t, const real dtin) {
       real z=r*cos(th);
       real R=r*sin(th);
       real Ri = FMAX(R0,R);
-      real Vk=1.0/pow(Ri,0.5);
 
       real Zh = FABS(z/R)/epsilon;
       real Tdisk = epsilon*epsilon/Ri;
@@ -181,7 +180,6 @@ void InternalBoundary(Fluid<DefaultPhysics> *hydro, const real t) {
     KOKKOS_LAMBDA (int k, int j, int i) {
       real R=x1(i)*sin(x2(j));
       real z=x1(i)*cos(x2(j));
-      real zh = FABS(z/R)/epsilon;
 
       real b2=EXPAND(Vc(BX1,k,j,i)*Vc(BX1,k,j,i) , +Vc(BX2,k,j,i)*Vc(BX2,k,j,i), +Vc(BX3,k,j,i)*Vc(BX3,k,j,i) ) ;
       real va2=b2/Vc(RHO,k,j,i);
@@ -198,7 +196,6 @@ void InternalBoundary(Fluid<DefaultPhysics> *hydro, const real t) {
       real densityFloor = computeDensityFloor(R,z,densityFloor0,Rin,epsilon);
       if(Vc(RHO,k,j,i) < densityFloor) {
         real oldrho = Vc(RHO,k,j,i);
-        real T= Vc(PRS,k,j,i)/Vc(RHO,k,j,i);
         Vc(RHO,k,j,i)=densityFloor;
         Vc(VX1,k,j,i) *= oldrho/densityFloor;
         Vc(VX2,k,j,i) *= oldrho/densityFloor;
@@ -220,14 +217,10 @@ void UserdefBoundary(Fluid<DefaultPhysics> *hydro, int dir, BoundarySide side, r
       real Omega=1.0;
       real Rin = 1.0;
       real csdisk = epsilonGlob/sqrt(Rin);
-      real cscorona = epsilonTopGlob/sqrt(Rin);
-      real densityFloor0 = densityFloorGlob;
-      real epsilon=epsilonGlob;
 
       hydro->boundary->BoundaryFor("UserDefX1",dir,side,
         KOKKOS_LAMBDA (int k, int j, int i) {
           real R=x1(i)*sin(x2(j));
-          real z=x1(i)*cos(x2(j));
 
           Vc(RHO,k,j,i) = Vc(RHO,k,j,ighost);
 
@@ -262,15 +255,9 @@ void UserdefBoundary(Fluid<DefaultPhysics> *hydro, int dir, BoundarySide side, r
       IdefixArray1D<real> x2 = data->x[JDIR];
 
       int ighost = data->end[IDIR]-1;
-      real Rin = 1.0;
-      real csdisk = epsilonGlob/sqrt(Rin);
-      real cscorona = epsilonTopGlob/sqrt(Rin);
 
       hydro->boundary->BoundaryFor("UserDefX1",dir,side,
         KOKKOS_LAMBDA (int k, int j, int i) {
-          real R=x1(i)*sin(x2(j));
-          real z=x1(i)*cos(x2(j));
-
           Vc(RHO,k,j,i) = Vc(RHO,k,j,ighost);
           Vc(PRS,k,j,i) = Vc(PRS,k,j,ighost);
 
@@ -368,10 +355,6 @@ void ComputeUserVars(DataBlock & data, UserDefVariablesContainer &variables) {
   for(int k = d.beg[KDIR]; k < d.end[KDIR] ; k++) {
     for(int j = d.beg[JDIR]; j < d.end[JDIR] ; j++) {
       for(int i = d.beg[IDIR]; i < d.end[IDIR] ; i++) {
-        real z=x1(i)*cos(x2(j));
-        real R=FMAX(FABS(x1(i)*sin(x2(j))),ONE_F);
-        real H=R*epsilonGlob;
-        real Omega=pow(R,-1.5);
         InvDt(k,j,i) = d.InvDt(k,j,i);
       }
     }
@@ -557,8 +540,6 @@ void Setup::InitFlow(DataBlock &data) {
   real gammaB =0.5*(-alpha-1-alphaBetaGlob); // MAgnetic field power law
 
   real B0 = epsilonGlob*sqrt(2.0/betaGlob);
-
-  int nSpecies = data.dust.size();
 
   for(int k = 0; k < d.np_tot[KDIR] ; k++) {
     for(int j = 0; j < d.np_tot[JDIR] ; j++) {

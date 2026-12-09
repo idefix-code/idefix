@@ -123,9 +123,7 @@ void RadSource::SourceFullImplicit(const real dt) {
       real Er_hyp = URad[ER];
       EXPAND(real Fr1_hyp = URad[FR1];,
              real Fr2_hyp = URad[FR2];,
-             real Fr3_hyp = URad[FR3];)
-
-      real Fnorm = std::sqrt(EXPAND(URad[FR1]*URad[FR1] , + URad[FR2]*URad[FR2], + URad[FR3]*URad[FR3]));
+             real Fr3_hyp = URad[FR3]; )
 
       real mu = eos.GetMu(VGas[PRS],VGas[RHO]);
       real cv = units.k_B/(units.u*mu);
@@ -539,15 +537,10 @@ void RadSource::SourceFixedPointGas(const real dt) {
       real m2tot = UcGas(MX2,k,j,i)+UcRad(FR2,k,j,i)/reduced_c;
       real m3tot = UcGas(MX3,k,j,i)+UcRad(FR3,k,j,i)/reduced_c;
 
-      real Er_hyp = UcRad(ER,k,j,i);
-      real Fr1_hyp = UcRad(FR1,k,j,i);
-      real Fr2_hyp = UcRad(FR2,k,j,i);
-      real Fr3_hyp = UcRad(FR3,k,j,i);
-
       real Egas_hyp = UcGas(ENG,k,j,i);
-      real m1gas_hyp = UcGas(MX1,k,j,i);
-      real m2gas_hyp = UcGas(MX2,k,j,i);
-      real m3gas_hyp = UcGas(MX3,k,j,i);
+      EXPAND( real m1gas_hyp = UcGas(MX1,k,j,i);,
+              real m2gas_hyp = UcGas(MX2,k,j,i);,
+              real m3gas_hyp = UcGas(MX3,k,j,i); )
 
       real URad[RadiationPhysics::nvar];
       real Er_old, Fnorm_old, Egas_old, Mnorm_old;
@@ -842,7 +835,6 @@ void RadSource::Qviscous(IdefixArray3D<real> Qviscin) {
   IdefixArray3D<real>  A1 = this->data->A[IDIR];
   IdefixArray1D<real>  x1l = this->data->xl[IDIR];
   IdefixArray1D<real>  x1 = this->data->x[IDIR];
-  auto units=idfx::units;
 
   IdefixArray3D<real> eta1 = this->data->hydro->viscosity->eta1Arr;
   IdefixArray3D<real> eta2 = this->data->hydro->viscosity->eta2Arr;

@@ -53,10 +53,6 @@ void Setup::InitFlow(DataBlock &data) {
   real prs_in = prsinGlob;
   real B0 = B0Glob;
 
-  real unit_density = idfx::units.GetDensity();
-  real unit_velocity = idfx::units.GetVelocity();
-  real unit_energy = idfx::units.GetEnergy();
-
   for(int k = 0; k < d.np_tot[KDIR] ; k++) {
     for(int j = 0; j < d.np_tot[JDIR] ; j++) {
       for(int i = 0; i < d.np_tot[IDIR] ; i++) {

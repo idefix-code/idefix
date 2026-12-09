@@ -135,7 +135,6 @@ void UserdefBoundaryNoStress(Fluid<DefaultPhysics> *hydro, int dir, BoundarySide
   auto *data = hydro->data;
   IdefixArray1D<real> x1 = data->x[IDIR];
   IdefixArray1D<real> x2 = data->x[JDIR];
-  real rhomin = densityFloorGlob/idfx::units.GetDensity();
 
   if(dir==IDIR) {
     int ighost,nxi,iend,ibeg;
@@ -188,9 +187,6 @@ void UserdefBoundaryRad(Fluid<RadiationPhysics> *radiation, int dir, BoundarySid
   IdefixArray4D<real> Vc = radiation->Vc;
   auto *data = radiation->data;
   auto units=idfx::units;
-
-  real T0 = T0Glob;
-  real flux_stellar = std::pow(rsGlob/units.GetLength(),2.)*units.sigma_sb*std::pow(TsGlob,4.)/units.GetEnergy()/units.c;
 
   IdefixArray1D<real> x1 = data->x[IDIR];
   IdefixArray1D<real> x2 = data->x[JDIR];

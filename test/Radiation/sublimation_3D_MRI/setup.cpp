@@ -127,9 +127,7 @@ void MyKappa(DataBlock &data, IdefixArray3D<real> &kappap, IdefixArray3D<real> &
         f_gtod = f_delta*0.25*(1.-std::tanh(std::pow((T-Tsublim)/Twidth,3.)));
       }
       f_gtod *= 1.-std::tanh(2./3.-tau(k,j,i));
-      //f_gtod = 1.e-3;
       kappap(k,j,i) = kappa_star*FMAX(1.e-10,f_gtod)+kappa_gas;
-      //kappar(k,j,i) = kappa_star*f_gtod+kappa_gas;
       kappar(k,j,i) = 0.;
   });
 }
@@ -163,9 +161,7 @@ void Ambipolar(DataBlock& data, real t, IdefixArray3D<real> &xAin) {
     KOKKOS_LAMBDA (int k, int j, int i) {
       real r=x1(i);
       real th=x2(j);
-      real z=r*cos(th);
       real R=FMAX(FABS(r*sin(th)),R0);
-      real Omega = std::sqrt(GM/std::pow(R,3.));
 
       real T = Vc(PRS,k,j,i)/Vc(RHO,k,j,i)*units.GetKelvin()*mu;
 
@@ -235,11 +231,7 @@ void Resistivity(DataBlock& data, real t, IdefixArray3D<real> &etain) {
     KOKKOS_LAMBDA (int k, int j, int i) {
       real r=x1(i);
       real th=x2(j);
-      real z=r*cos(th);
       real R=r*sin(th);
-
-      real Omega = std::sqrt(GM/std::pow(R,3.));
-      real cs = std::sqrt(Vc(PRS,k,j,i)/Vc(RHO,k,j,i));
 
       real T = Vc(PRS,k,j,i)/Vc(RHO,k,j,i)*units.GetKelvin()*mu;
 
@@ -293,13 +285,11 @@ void MySourceTerm(Fluid<DefaultPhysics> *hydro, const real t, const real dtin) {
 
   real tauGlob=1.0/Omega;
   real tauWind=1e-2/Omega;
-  real tauInner=0.1/Omega;
   real gamma_m1=gammaGlob-1.0;
   real dt=dtin;
   real Hideal=HidealGlob;
   real R0=R0Glob;
   real trSmoothing = trSmoothingGlob;
-  real alpha=alphaGlob;
   real GM = GGlob*MGlob;
 
   idefix_for("MySourceTerm",0,data->np_tot[KDIR],0,data->np_tot[JDIR],0,data->np_tot[IDIR],
@@ -353,7 +343,6 @@ void InternalBoundary(DataBlock& data, const real t) {
     KOKKOS_LAMBDA (int k, int j, int i) {
       real R=x1(i)*sin(x2(j));
       real z=x1(i)*cos(x2(j));
-      real zh = FABS(z/R)/epsilon;
 
       real b2=EXPAND(Vc(BX1,k,j,i)*Vc(BX1,k,j,i) , +Vc(BX2,k,j,i)*Vc(BX2,k,j,i), +Vc(BX3,k,j,i)*Vc(BX3,k,j,i) ) ;
       real va2=b2/Vc(RHO,k,j,i);
@@ -371,7 +360,6 @@ void InternalBoundary(DataBlock& data, const real t) {
       real densityFloor = FMAX(densityFloor0,computeDensityFloor(R,z,densityFloor0,Rin,epsilon))/units.GetDensity();
       if(Vc(RHO,k,j,i) < densityFloor) {
         real oldrho = Vc(RHO,k,j,i);
-        real T= Vc(PRS,k,j,i)/Vc(RHO,k,j,i);
         Vc(RHO,k,j,i)=densityFloor;
         Vc(VX1,k,j,i) *= oldrho/densityFloor;
         Vc(VX2,k,j,i) *= oldrho/densityFloor;
@@ -392,14 +380,9 @@ void UserdefBoundary(Fluid<DefaultPhysics> *hydro, int dir, BoundarySide side, r
     int ighost = data->nghost[IDIR];
     real Rin = R0Glob;
     real Omega = std::sqrt(GGlob*MGlob)*std::pow(Rin,-1.5);
-    real csdisk = std::sqrt(GGlob*MGlob)*epsilonGlob/sqrt(Rin);
-    real cscorona = std::sqrt(GGlob*MGlob)*epsilonTopGlob/sqrt(Rin);
 
     hydro->boundary->BoundaryFor("UserDefX1",dir,side,
       KOKKOS_LAMBDA (int k, int j, int i) {
-        real R=x1(i)*sin(x2(j));
-        real z=x1(i)*cos(x2(j));
-
         Vc(RHO,k,j,i) = Vc(RHO,k,j,ighost);
 
         //Vc(PRS,k,j,i) = Vc(RHO,k,j,i)*csdisk*csdisk;
@@ -434,16 +417,9 @@ void UserdefBoundary(Fluid<DefaultPhysics> *hydro, int dir, BoundarySide side, r
     IdefixArray1D<real> x2 = data->x[JDIR];
 
     int ighost = data->end[IDIR]-1;
-    real Rin = R0Glob;
-    real Omega = std::sqrt(GGlob*MGlob)*std::pow(Rin,-1.5);
-    real csdisk = std::sqrt(GGlob*MGlob)*epsilonGlob/sqrt(Rin);
-    real cscorona = std::sqrt(GGlob*MGlob)*epsilonTopGlob/sqrt(Rin);
 
     hydro->boundary->BoundaryFor("UserDefX1",dir,side,
       KOKKOS_LAMBDA (int k, int j, int i) {
-        real R=x1(i)*sin(x2(j));
-        real z=x1(i)*cos(x2(j));
-
         Vc(RHO,k,j,i) = Vc(RHO,k,j,ighost);
         Vc(PRS,k,j,i) = Vc(PRS,k,j,ighost);
 
@@ -794,8 +770,6 @@ void Setup::InitFlow(DataBlock &data) {
 
   real B0 = epsilonGlob*sqrt(2.0/betaGlob)*std::sqrt(rho0Glob/units.GetDensity())*std::sqrt(GM/Rin);
 
-  int nSpecies = data.dust.size();
-
   for(int k = 0; k < d.np_tot[KDIR] ; k++) {
     for(int j = 0; j < d.np_tot[JDIR] ; j++) {
       for(int i = 0; i < d.np_tot[IDIR] ; i++) {
@@ -814,7 +788,6 @@ void Setup::InitFlow(DataBlock &data) {
         d.Vc(RHO,k,j,i) = rhoH(j,i);
 
         d.Vc(PRS,k,j,i) = Teff*Rin/Ri * d.Vc(RHO,k,j,i);
-        real T = d.Vc(PRS,k,j,i)/d.Vc(RHO,k,j,i)*units.GetKelvin();
 
         // BS17 eq. 15
         d.Vc(VX3,k,j,i) = std::sqrt(GM)*sqrt((1-(alpha+1)*Teff)/Ri);

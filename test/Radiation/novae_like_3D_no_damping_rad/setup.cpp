@@ -107,7 +107,6 @@ void InternalBoundary(Fluid<DefaultPhysics> *hydro, const real t) {
     KOKKOS_LAMBDA (int k, int j, int i) {
       real R=x1(i)*sin(x2(j));
       real z=x1(i)*cos(x2(j));
-      real zh = FABS(z/R)/epsilon;
 
       real b2=EXPAND(Vc(BX1,k,j,i)*Vc(BX1,k,j,i) , +Vc(BX2,k,j,i)*Vc(BX2,k,j,i), +Vc(BX3,k,j,i)*Vc(BX3,k,j,i) ) ;
       real va2=b2/Vc(RHO,k,j,i);
@@ -124,7 +123,6 @@ void InternalBoundary(Fluid<DefaultPhysics> *hydro, const real t) {
       real densityFloor = computeDensityFloor(R,z,densityFloor0,Rin,epsilon);
       if(Vc(RHO,k,j,i) < densityFloor) {
         real oldrho = Vc(RHO,k,j,i);
-        real T= Vc(PRS,k,j,i)/Vc(RHO,k,j,i);
         Vc(RHO,k,j,i)=densityFloor;
         Vc(VX1,k,j,i) *= oldrho/densityFloor;
         Vc(VX2,k,j,i) *= oldrho/densityFloor;
@@ -154,14 +152,10 @@ void UserdefBoundary(Fluid<DefaultPhysics> *hydro, int dir, BoundarySide side, r
 
       int ighost = data->nghost[IDIR];
       real Omega=1.0;
-      real Rin = 1.0;
-      real csdisk = epsilonGlob/sqrt(Rin);
-      real cscorona = epsilonTopGlob/sqrt(Rin);
 
       hydro->boundary->BoundaryFor("UserDefX1",dir,side,
         KOKKOS_LAMBDA (int k, int j, int i) {
             real R=x1(i)*sin(x2(j));
-            real z=x1(i)*cos(x2(j));
 
             Vc(RHO,k,j,i) = Vc(RHO,k,j,ighost);
 
@@ -197,14 +191,9 @@ void UserdefBoundary(Fluid<DefaultPhysics> *hydro, int dir, BoundarySide side, r
       IdefixArray1D<real> x2 = data->x[JDIR];
 
       int ighost = data->end[IDIR]-1;
-      real Rin = 1.0;
-      real csdisk = epsilonGlob/sqrt(Rin);
-      real cscorona = epsilonTopGlob/sqrt(Rin);
 
       hydro->boundary->BoundaryFor("UserDefX1",dir,side,
         KOKKOS_LAMBDA (int k, int j, int i) {
-            real R=x1(i)*sin(x2(j));
-            real z=x1(i)*cos(x2(j));
 
             Vc(RHO,k,j,i) = Vc(RHO,k,j,ighost);
             Vc(PRS,k,j,i) = Vc(PRS,k,j,ighost);
@@ -264,9 +253,8 @@ void FluxBoundaryRad(DataBlock & data, int dir, BoundarySide side, const real t)
    IdefixArray4D<real> Flux = data.radiation[0]->FluxRiemann[dir];
 
   if(dir==IDIR) {
-    int ighost,nxi,iend,ibeg;
+    int iend,ibeg;
     if(side == left) {
-      ighost = data.nghost[IDIR];
       ibeg = 0;
       iend = data.beg[IDIR];
       idefix_for("UserDefBoundaryRad",
@@ -279,8 +267,6 @@ void FluxBoundaryRad(DataBlock & data, int dir, BoundarySide side, const real t)
           if (Flux(FR2,k,j,i) >= ZERO_F) Flux(FR2,k,j,i) = ZERO_F;
         });
     } else if (side==right){
-      ighost = data.nghost[IDIR];
-      nxi = data.np_int[IDIR];
       ibeg = data.end[IDIR];
       iend =data.np_tot[IDIR];
       idefix_for("UserDefBoundaryRad",
@@ -296,9 +282,8 @@ void FluxBoundaryRad(DataBlock & data, int dir, BoundarySide side, const real t)
   }
 
   if(dir==JDIR) {
-    int jghost,nxj,jend,jbeg;
+    int jend,jbeg;
     if(side == left) {
-      jghost = data.nghost[JDIR];
       jbeg = 0;
       jend = data.beg[JDIR];
       idefix_for("UserDefBoundaryRad",
@@ -311,8 +296,6 @@ void FluxBoundaryRad(DataBlock & data, int dir, BoundarySide side, const real t)
           if (Flux(FR2,k,j,i) >= ZERO_F) Flux(FR2,k,j,i) = ZERO_F;
       });
     } else if (side==right){
-      jghost = data.nghost[JDIR];
-      nxj = data.np_int[JDIR];
       jbeg = data.end[JDIR];
       jend =data.np_tot[JDIR];
       idefix_for("UserDefBoundaryRad",
@@ -365,7 +348,6 @@ void InternalBoundaryRad(Fluid<RadiationPhysics> *radiation, const real t) {
 void UserdefBoundaryRad(Fluid<RadiationPhysics> *radiation, int dir, BoundarySide side, real t) {
   IdefixArray4D<real> Vc = radiation->Vc;
   auto *data = radiation->data;
-  auto units=idfx::units;
   IdefixArray4D<real> FluxRad = radiation->FluxRiemann[dir];
 
 
@@ -591,14 +573,10 @@ Setup::Setup(Input &input, Grid &grid, DataBlock &data, Output &output) {
     data.EnrollGridCoarseningLevels(&CoarsenFunction);
   }
   data.hydro->EnrollInternalBoundary(&InternalBoundary);
-  //data.hydro->EnrollEmfBoundary(&EmfBoundary);
-  //data.hydro->EnrollFluxBoundary(&FluxBoundary);
 
   if(data.haveRadiation) {
-    int nFrequencies = data.radiation.size();
     data.radiation[0]->EnrollUserDefBoundary(&UserdefBoundaryRad);
     data.radiation[0]->EnrollInternalBoundary(&InternalBoundaryRad);
-    //data.radiation[0]->EnrollFluxBoundary(&FluxBoundaryRad);
   }
 
   gammaGlob=data.hydro->eos->GetGamma();

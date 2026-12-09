@@ -34,12 +34,9 @@ void MySourceTerm(Hydro *hydro, const real t, const real dtin) {
   IdefixArray1D<real> x2=data->x[JDIR];
 
   real alpha = alphaGlob;
-  real R = RGlob*idfx::units.au;
   real mu = muGlob;
   real T0 = T0Glob;
   real dt=dtin;
-  real Omega_K = std::sqrt(idfx::units.G*idfx::units.M_sun/(R*R*R));
-  //real csiso = epsilon*R*Omega_K;
   real csiso = std::sqrt(idfx::units.k_B*T0/(mu*idfx::units.u));
 
   idefix_for("MySourceTerm",
@@ -218,8 +215,6 @@ void Setup::InitFlow(DataBlock &data) {
     real rhomin = rhominGlob;
     real T0 = T0Glob;
     real mu = muGlob;
-    real Omega_K = std::pow(idfx::units.G*idfx::units.M_sun/(R*R*R),0.5);
-    real csiso = epsilon*R*Omega_K;
     real H2 = std::pow(epsilon*R,2.);
 
     for(int k = 0; k < d.np_tot[KDIR] ; k++) {

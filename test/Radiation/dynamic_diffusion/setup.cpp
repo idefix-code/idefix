@@ -62,7 +62,6 @@ void Setup::InitFlow(DataBlock &data) {
   real rho0 = rho0Glob;
   real w = wGlob;
   real r2,T;
-  real E0 = E0Glob;
   real v0 = v0Glob;
 
   for(int k = 0; k < d.np_tot[KDIR] ; k++) {

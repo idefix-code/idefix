@@ -211,10 +211,9 @@ void UserdefBoundaryNoStress(Fluid<DefaultPhysics> *hydro, int dir, BoundarySide
   auto *data = hydro->data;
   IdefixArray1D<real> x1 = data->x[IDIR];
   IdefixArray1D<real> x2 = data->x[JDIR];
-  real rhomin = densityFloorGlob/idfx::units.GetDensity();
 
   if(dir==IDIR) {
-    int ighost,nxi,iend,ibeg;
+    int ighost,iend,ibeg;
     if(side == left) {
       ighost = data->nghost[IDIR];
       ibeg = 0;
@@ -242,14 +241,11 @@ void UserdefBoundaryNoStress(Fluid<DefaultPhysics> *hydro, int dir, BoundarySide
 void UserdefBoundaryRad(Fluid<RadiationPhysics> *radiation, int dir, BoundarySide side, real t) {
   IdefixArray4D<real> Vc = radiation->Vc;
   auto *data = radiation->data;
-  auto units=idfx::units;
-
-  real T0 = T0Glob;
 
   IdefixArray1D<real> x1 = data->x[IDIR];
   IdefixArray1D<real> x2 = data->x[JDIR];
   if(dir==IDIR) {
-    int ighost,nxi,iend,ibeg;
+    int ighost,iend,ibeg;
     if(side == left) {
       ighost = data->nghost[IDIR];
       ibeg = 0;
@@ -479,16 +475,7 @@ void Setup::InitFlow(DataBlock &data) {
 
   auto units=idfx::units;
 
-  real R0 = R0Glob;
-  real rho0 = rho0Glob;
-  real rhomin = rhominGlob;
-  real rhoindex = rhoindexGlob;
-  real T0 = T0Glob;
   real mu = muGlob;
-  real epsilon = epsilonGlob;
-  real CG = MGlob*GGlob;
-  real Ts = TsGlob;
-  real Rs = rsGlob;
 
   for(int k = 0; k < d.np_tot[KDIR] ; k++) {
     for(int j = 0; j < d.np_tot[JDIR] ; j++) {

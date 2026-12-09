@@ -72,19 +72,14 @@ void InternalBoundaryRad(Fluid<RadiationPhysics> *radiation, const real t) {
   auto *data = radiation->data;
   IdefixArray1D<real> x1 = data->x[IDIR];
   IdefixArray1D<real> x2 = data->x[JDIR];
-  int ibeg,iend,nxi,iref;
+  int iend;
 
-  ibeg = 0;
   iend = data->beg[IDIR];
-  nxi = data->np_int[IDIR];
-  iref = iend;
   idefix_for("InternalBoundaryFuncRad",
     0, data->np_tot[KDIR],
     0, data->np_tot[JDIR],
     iend, data->np_tot[IDIR],
     KOKKOS_LAMBDA (int k, int j, int i) {
-      //if ((j > 12) && (j < 14) && (i > 0) && (i < 4)) {
-
       if ((t < 100.) && (x2(j) > 0.3) && (x2(j) < 0.44) && (x1(i) > 0.5) && (x1(i) < 0.6)) {
             Vc(ER,k,j,i) = 1.e12;
             Vc(FR1,k,j,i) = 1.e12*std::cos(M_PI/4.);
@@ -107,9 +102,7 @@ Setup::Setup(Input &input, Grid &grid, DataBlock &data, Output &output)
   if(data.haveRadiation) {
     int nFrequencies = data.radiation.size();
     for(int n = 0 ; n < nFrequencies ; n++) {
-      //data.radiation[n]->EnrollUserDefBoundary(&UserdefBoundaryRad);
       data.radiation[n]->EnrollInternalBoundary(&InternalBoundaryRad);
     }
-    //data.hydro->EnrollUserDefBoundary(&UserdefBoundary);
   }
 }

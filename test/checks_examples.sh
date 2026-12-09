@@ -33,6 +33,18 @@ rep_example_list="${rep_example_list} MHD/diskSpherical"
 # Dust
 rep_example_list="${rep_example_list} Dust/StreamingInstability"
 rep_example_list="${rep_example_list} Dust/FargoPlanet"
+# Radiation
+rep_example_list="${rep_example_list} test/Radiation/crossing_beams"
+rep_example_list="${rep_example_list} test/Radiation/dynamic_diffusion"
+rep_example_list="${rep_example_list} test/Radiation/novae_like"
+rep_example_list="${rep_example_list} test/Radiation/novae_like_3D"
+rep_example_list="${rep_example_list} test/Radiation/novae_like_3D_no_damping"
+rep_example_list="${rep_example_list} test/Radiation/novae_like_3D_no_damping_rad"
+rep_example_list="${rep_example_list} test/Radiation/radiation_drag"
+rep_example_list="${rep_example_list} test/Radiation/steady_state_sublimation"
+rep_example_list="${rep_example_list} test/Radiation/sublimation_2D_viscous"
+rep_example_list="${rep_example_list} test/Radiation/sublimation_3D_MRI"
+rep_example_list="${rep_example_list} test/Radiation/thermal_wind"
 
 # refer to the parent dir of this file, wherever this is called from
 # a python equivalent is e.g.

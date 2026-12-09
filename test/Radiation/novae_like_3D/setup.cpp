@@ -283,41 +283,6 @@ void UserdefBoundary(Fluid<DefaultPhysics> *hydro, int dir, BoundarySide side, r
     }
 }
 
-void EmfBoundary(Fluid<DefaultPhysics> *hydro, const real t) {
-    IdefixArray3D<real> Ex1 = hydro->emf->ex;
-    IdefixArray3D<real> Ex2 = hydro->emf->ey;
-    IdefixArray3D<real> Ex3 = hydro->emf->ez;
-    auto *data = hydro->data;
-
-    if(data->lbound[IDIR] == userdef) {
-        int ighost = data->nghost[IDIR];
-        // Do not permit poloidal field to enter the seed
-        idefix_for("EMFBoundary",0,data->np_tot[KDIR],0,data->np_tot[JDIR],0,ighost+1,
-          KOKKOS_LAMBDA (int k, int j, int i) {
-            Ex3(k,j,i) = ZERO_F;
-            #if DIMENSIONS == 3
-              Ex2(k,j,i) = ZERO_F;
-            #endif
-        });
-    }
-}
-
-void FluxBoundary(DataBlock & data, int dir, BoundarySide side, const real t) {
-    IdefixArray4D<real> Flux = data.hydro->FluxRiemann;
-    if( dir==IDIR && side == left) {
-      int iref = data.beg[IDIR];
-
-      idefix_for("FluxBoundLeft",
-        data.beg[KDIR], data.end[KDIR],
-        data.beg[JDIR], data.end[JDIR],
-        KOKKOS_LAMBDA (int k, int j) {
-          if(Flux(RHO, k, j, iref) > 0.0) {
-            Flux(RHO, k, j, iref) = 0.0; // Cancel incoming mass flux.
-          }
-      });
-    }
-}
-
 void CoarsenFunction(DataBlock &data) {
   IdefixArray2D<int> coarseningLevel = data.coarseningLevel[KDIR];
   IdefixArray1D<real> th = data.x[JDIR];
@@ -494,8 +459,6 @@ Setup::Setup(Input &input, Grid &grid, DataBlock &data, Output &output) {
   }
   data.hydro->EnrollUserSourceTerm(&MySourceTerm);
   data.hydro->EnrollInternalBoundary(&InternalBoundary);
-  //data.hydro->EnrollEmfBoundary(&EmfBoundary);
-  //data.hydro->EnrollFluxBoundary(&FluxBoundary);
 
   gammaGlob=data.hydro->eos->GetGamma();
   alphaGlob = input.GetOrSet<real>("Setup","alpha",0,1.5);  // density power law

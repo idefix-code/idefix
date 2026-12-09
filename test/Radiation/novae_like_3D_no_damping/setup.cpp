@@ -174,6 +174,8 @@ void UserdefBoundary(Fluid<DefaultPhysics> *hydro, int dir, BoundarySide side, r
 
     hydro->boundary->BoundaryFor("UserDefX1",dir,side,
       KOKKOS_LAMBDA (int k, int j, int i) {
+        real R=x1(i)*sin(x2(j));
+
         Vc(RHO,k,j,i) = Vc(RHO,k,j,ighost);
 
         Vc(PRS,k,j,i) = Vc(RHO,k,j,i)*csdisk*csdisk;

@@ -34,9 +34,11 @@ void MySourceTerm(Hydro *hydro, const real t, const real dtin) {
   IdefixArray1D<real> x2=data->x[JDIR];
 
   real alpha = alphaGlob;
+  real R = RGlob*idfx::units.au;
   real mu = muGlob;
   real T0 = T0Glob;
   real dt=dtin;
+  real Omega_K = std::sqrt(idfx::units.G*idfx::units.M_sun/(R*R*R));
   real csiso = std::sqrt(idfx::units.k_B*T0/(mu*idfx::units.u));
 
   idefix_for("MySourceTerm",
@@ -44,9 +46,7 @@ void MySourceTerm(Hydro *hydro, const real t, const real dtin) {
     0, data->np_tot[JDIR],
     0, data->np_tot[IDIR],
     KOKKOS_LAMBDA (int k, int j, int i) {
-
       real SE = 2.25*alpha*Omega_K*csiso*csiso*Vc(RHO,k,j,i)*units.GetDensity()/(units.GetEnergy()/units.GetTime());
-
       Uc(ENG,k,j,i) += dt*SE;
   });
 }

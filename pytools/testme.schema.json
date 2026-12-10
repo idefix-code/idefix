@@ -74,6 +74,12 @@
               { "type": "array", "items": { "type": "boolean" } }
             ]
           },
+          "maxcycles": {
+            "anyOf": [
+              { "type": "integer" },
+              { "type": "array", "items": { "type": "integer" } }
+            ]
+          },
           "mpi": {
             "anyOf": [
               { "type": "boolean" },
@@ -143,6 +149,7 @@
         "dec": { "type": "array", "items": { "type": "number"} },
         "single": { "type": "boolean" },
         "vectPot": { "type": "boolean" },
+        "maxcycles": { "type": "integer" },
         "mpi": { "type": "boolean" },
         "mpiGpuForceCopy": { "type": "boolean" },
         "mpiMode": { "enum": ["Default", "Persistent", "Blocking", "NonBlocking" ] },

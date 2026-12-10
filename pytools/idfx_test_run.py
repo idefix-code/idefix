@@ -250,7 +250,7 @@ class IdexPytestRunner:
 
         # extract some infos for local usage
         testfile = config["testfile"]
-        dumpname = config["dumpname"]
+        dumpname = config.get("dumpname", None)
         testname = config["testname"]
         tolerance = config.get("tolerance", 0)
         definitionFile = config.get("definitionFile", "")
@@ -263,7 +263,8 @@ class IdexPytestRunner:
 
         # cleanup some keyword not handled at the
         # level of idx_test so we don't perturbate it
-        del config["dumpname"]
+        if "dumpname" in config:
+            del config["dumpname"]
         if "definitionFile" in config:
             del config["definitionFile"]
         if "tolerance" in config:
@@ -457,7 +458,14 @@ class IdexPytestRunner:
 
         # regen ref if needed
         if idefixTest.init:
-            idefixTest.makeReference(filename=dumpname, done=self.makeReferencesDone)
+            if dumpname:
+                idefixTest.makeReference(
+                    filename=dumpname, done=self.makeReferencesDone
+                )
+            elif nonReg:
+                raise Exception(
+                    "Have no 'dumpname' field to call makeReference(), but will latter try to call nonRegressionTest() !"
+                )
 
         # check outputs
         if standardTest:

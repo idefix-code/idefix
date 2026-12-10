@@ -132,6 +132,57 @@ void MyKappa(DataBlock &data, IdefixArray3D<real> &kappap, IdefixArray3D<real> &
   });
 }
 
+// Irradiation (stellar) opacity: same sublimation switch as MyKappa, with the
+// optical depth measured from the inner boundary towards the star added on top
+void MyKappairr(DataBlock &data, IdefixArray3D<real> &kappairr) {
+  IdefixArray4D<real> Vc=data.hydro->Vc;
+  auto units = idfx::units;
+
+  IdefixArray3D<real> tau;
+  IdefixArray3D<real> kappa=(&data)->radiation[0]->radsource->kappairrArr;
+  IdefixArray3D<real> kapparho("rho",data.np_tot[KDIR],data.np_tot[JDIR],data.np_tot[IDIR]);
+  idefix_for("init kapparho in MyKappairr",0,data.np_tot[KDIR],0,data.np_tot[JDIR],0,data.np_tot[IDIR],
+    KOKKOS_LAMBDA(int k, int j, int i) {
+      kapparho(k,j,i) = Vc(RHO,k,j,i)*kappairr(k,j,i)*units.GetDensity()*units.GetLength();
+  });
+
+  columnrGlob->ComputeColumn(kapparho);
+  tau = columnrGlob->GetColumn();
+
+  IdefixArray1D<real> r = data.x[IDIR];
+  idefix_for("add tau0 in MyKappairr",0,data.np_tot[KDIR],0,data.np_tot[JDIR],0,data.np_tot[IDIR],
+    KOKKOS_LAMBDA(int k, int j, int i) {
+      tau(k,j,i) += Vc(RHO,k,j,0)*units.GetDensity()*kappagasGlob*(r(0)*units.GetLength()-rsGlob);
+  });
+
+  IdefixArray1D<real> dr = data.dx[IDIR];
+
+  real Tsub = TsubGlob;
+  real rhos = rhosGlob;
+  real rhos_index = rhosindexGlob;
+  real Twidth = TwidthGlob;
+  real f0 = f0Glob;
+  real kappa_star = kappastarGlob;
+  real kappa_gas = kappagasGlob;
+  real mu = muGlob;
+
+  idefix_for("MyKappairr",0,data.np_tot[KDIR],0,data.np_tot[JDIR],0,data.np_tot[IDIR],
+    KOKKOS_LAMBDA (int k, int j, int i) {
+
+      real Tsublim = Tsub*std::pow(Vc(RHO,k,j,i)*units.GetDensity()/rhos,rhos_index);
+      real T = Vc(PRS,k,j,i)/Vc(RHO,k,j,i)*units.GetKelvin()*mu;
+      real f_delta = 0.2/(Vc(RHO,k,j,i)*units.GetDensity()*kappa_star*dr(i)*units.GetLength())-kappa_gas/kappa_star;
+      real f_gtod;
+      if ((T < Tsublim) || (tau(k,j,i) > 3.)){
+        f_gtod = f0;
+      } else {
+        f_gtod = f_delta*0.25*(1.-std::tanh(std::pow((T-Tsublim)/Twidth,3.)));
+      }
+      f_gtod *= 1.-std::tanh(2./3.-tau(k,j,i));
+      kappairr(k,j,i) = kappa_star*FMAX(1.e-10,f_gtod)+kappa_gas;
+  });
+}
+
 void Ambipolar(DataBlock& data, real t, IdefixArray3D<real> &xAin) {
   IdefixArray3D<real> xA = xAin;
   IdefixArray1D<real> x1=data.x[IDIR];
@@ -269,16 +320,17 @@ void Resistivity(DataBlock& data, real t, IdefixArray3D<real> &etain) {
   });
 }
 
-void InternalBoundary(DataBlock& data, const real t) {
-  IdefixArray4D<real> Vc = data.hydro->Vc;
+void InternalBoundary(Fluid<DefaultPhysics> *hydro, const real t) {
+  auto *data = hydro->data;
+  IdefixArray4D<real> Vc = hydro->Vc;
   IdefixArray4D<real> dustVc;
-  bool haveDust = data.haveDust;
+  bool haveDust = data->haveDust;
   if(haveDust) {
-   dustVc= data.dust[0]->Vc;
+   dustVc= data->dust[0]->Vc;
   }
-  IdefixArray4D<real> Vs = data.hydro->Vs;
-  IdefixArray1D<real> x1=data.x[IDIR];
-  IdefixArray1D<real> x2=data.x[JDIR];
+  IdefixArray4D<real> Vs = hydro->Vs;
+  IdefixArray1D<real> x1=data->x[IDIR];
+  IdefixArray1D<real> x2=data->x[JDIR];
 
   auto units = idfx::units;
 
@@ -289,7 +341,7 @@ void InternalBoundary(DataBlock& data, const real t) {
   real densityFloor0 = densityFloorGlob;
   real epsilon=epsilonGlob;
 
-  idefix_for("InternalBoundary",0,data.np_tot[KDIR],0,data.np_tot[JDIR],0,data.np_tot[IDIR],
+  idefix_for("InternalBoundary",0,data->np_tot[KDIR],0,data->np_tot[JDIR],0,data->np_tot[IDIR],
     KOKKOS_LAMBDA (int k, int j, int i) {
       real R=x1(i)*sin(x2(j));
       real z=x1(i)*cos(x2(j));
@@ -455,8 +507,12 @@ void CoarsenFunction(DataBlock &data) {
   IdefixArray1D<real> th = data.x[JDIR];
   idefix_for("set_coarsening", 0, data.np_tot[JDIR], 0, data.np_tot[IDIR],
     KOKKOS_LAMBDA(int j,int i) {
-      int c = 1.0/fabs(sin(th(j)));
+      // NB: guard against sin(th) ~ 0 in the ghost zones around the axis, where
+      // 1/|sin| overflows: clamp the level to [1,5].
+      real s = fabs(sin(th(j)));
+      int c = (s > 0.2) ? static_cast<int>(1.0/s) : 5;
       if(c>5) c = 5;
+      if(c<1) c = 1;
       coarseningLevel(j,i) = c;
   });
 }
@@ -646,6 +702,7 @@ Setup::Setup(Input &input, Grid &grid, DataBlock &data, Output &output) {
 
   densityFloorGlob = input.Get<real>("Setup","density_floor",0);
   data.radiation[0]->EnrollKappa(&MyKappa);
+  data.radiation[0]->EnrollKappairr(&MyKappairr);
   data.radiation[0]->EnrollUserDefBoundary(&UserdefBoundaryRad);
 
   ComputeRho(data);

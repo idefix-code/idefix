@@ -286,8 +286,13 @@ void CoarsenFunction(DataBlock &data) {
   IdefixArray1D<real> th = data.x[JDIR];
   idefix_for("set_coarsening", 0, data.np_tot[JDIR], 0, data.np_tot[IDIR],
     KOKKOS_LAMBDA(int j,int i) {
-      int c = 1.0/sin(th(j));
+      // NB: th(j) can be <= 0 (or >= pi) in the ghost zones around the axis,
+      // where sin(th) vanishes: use |sin| and clamp the level to [1,5] to avoid
+      // invalid (negative / overflowing) coarsening levels there.
+      real s = fabs(sin(th(j)));
+      int c = (s > 0.2) ? static_cast<int>(1.0/s) : 5;
       if(c>5) c = 5;
+      if(c<1) c = 1;
       coarseningLevel(j,i) = c;
   });
 }

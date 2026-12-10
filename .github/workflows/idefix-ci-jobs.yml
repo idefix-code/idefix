@@ -269,7 +269,11 @@ jobs:
       - name: Prep python
         uses: ./.github/workflows/actions/pre-install-py-packages
       - name: Run examples test
-        run: cd test && ./checks_examples.sh $TEST_OPTIONS
+        # NB: do NOT pass $TESTME_OPTIONS here: those are testme.py flags
+        # (-intel, -cuda, -ccache...), not cmake options, and would make the
+        # configuration of every example fail. The examples carry their own
+        # CMakeLists.txt when they need specific build options.
+        run: cd test && ./checks_examples.sh
 
   Utils:
     needs: [Fargo, Dust, Planet, ShearingBox, SelfGravity]

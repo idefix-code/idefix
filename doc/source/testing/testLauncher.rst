@@ -101,18 +101,24 @@ Here the options supported by the test script :
     -cuda                 Test on Nvidia GPU using CUDA
     -intel                Test compiling with Intel OneAPI
     -hip                  Test on AMD GPU using HIP
+    -maxcycles MAXCYCLES  Limit the number of cycles to execute
     -single               Enable single precision
     -vectPot              Enable vector potential formulation
     -reconstruction RECONSTRUCTION
                             set reconstruction scheme (2=PLM, 3=LimO3, 4=PPM)
     -idefixDir IDEFIXDIR  Set directory for idefix source files (default $IDEFIX_DIR)
     -mpi                  Enable MPI
+    -mpiMode {Default,Persistent,NonBlocking,Blocking}
+                            MPI communication mode to use (Default)
+    -mpiGpuForceCopy      Disable MPI GPU direct and force memory transfers for validation purpose.
     -all                  Do all test suite (otherwise, just do the test with the current configuration)
     -init                 Reinit reference files for non-regression tests (dangerous!)
     -Werror               Consider warnings as errors
     -ccache               Use ccache to reduce the build time over multiple run of the test suite.
     -restart              Enable creating a restart from a checkpoint.
     -v, --verbose         Enable verbose mode, by not capturing the output.
+    --validate-testme-jsons
+                          Only validate the testme.json files.
     --help-pytest         Display the options you can transmit directly to pytest in addition to the specific to idefix tests.
     -fake                 Make a fake run by just logging the actions to validate that we generate same command over refactoring.
     -subdir SUBDIR        Select the test in the given subdir not to run all.
@@ -188,6 +194,9 @@ In addition there is some extra keys which are dedicated to the json interpretat
    * - ``nonRegressionTestIni``
      - Same than ``ini``
      - When making restart you might want to make the check using the inirial configuration file.
+   * - ``maxcycles``
+     -
+     - Set the maximum number of cycles to execute during the run.
    * - ``multirun``
      - ``{}``
      - See the multi-run section below.
@@ -197,6 +206,31 @@ In addition there is some extra keys which are dedicated to the json interpretat
    * - ``callPyFunctionAfter``
      -
      - Call a python function after executing the test (see dedicated section at the end of this file).
+
+Basic example tests
+-------------------
+
+The most basic test you can make is just compiling and running a few cycles.
+This is what we call an **example test**, without any strong post validation.
+
+For this type of test, you need to :
+
+- Provide no `dumpname` so it will not produce a reference file when using `-init`.
+- Provide the `maxcycles`, recommended to be **10**, just to make a few steps.
+- Disable the `standardTest` and `nonRegressionTest`.
+
+Here an example:
+
+.. code-block:: json
+
+    {
+        "default": {
+            "ini": "idefix.ini",
+            "standardTest": false,
+            "nonRegressionTest": false,
+            "maxcycles": 10
+        }
+    }
 
 Looping over parameters
 -----------------------

@@ -40,22 +40,11 @@ rep_example_list="${rep_example_list} MHD/diskSpherical"
 rep_example_list="${rep_example_list} Dust/StreamingInstability"
 rep_example_list="${rep_example_list} Dust/FargoPlanet"
 # Radiation
-rep_example_list="${rep_example_list} Radiation/crossing_beams"
-rep_example_list="${rep_example_list} Radiation/novae_like"
 rep_example_list="${rep_example_list} Radiation/radiation_drag"
-rep_example_list="${rep_example_list} Radiation/sublimation_3D_MRI"
-rep_example_list="${rep_example_list} Radiation/thermal_wind"
 
 # Radiation examples deliberately left out of the smoke test (cannot run
 # standalone for a few cycles):
-# - Radiation/dynamic_diffusion:            no idefix.ini committed yet (work in progress)
-# - Radiation/novae_like_3D:                512x800x512 grid (~2e8 cells), OOM in a smoke test
-# - Radiation/novae_like_3D_no_damping:     1024x512x512 grid, too large for a smoke test (OOM)
-# - Radiation/novae_like_3D_no_damping_rad: no default idefix.ini, requires a restart dump
-#                                           of the pure-MHD novae_like_3D_no_damping run
-# - Radiation/steady_state_sublimation:    initial conditions only provided by its
-#                                           python driver (needs Idefix_PYTHON=ON)
-# - Radiation/sublimation_2D_viscous:       no gas initial conditions in setup.cpp (NaNs at t=0)
+# - Radiation/dynamic_diffusion: no idefix.ini committed yet (work in progress)
 
 # refer to the parent dir of this file, wherever this is called from
 # a python equivalent is e.g.

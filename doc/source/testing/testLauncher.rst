@@ -93,9 +93,9 @@ Here the options supported by the test script :
     -noplot               disable plotting in standard tests
     -ploterr              Enable plotting on error in regression tests
     -cmake CMAKE [CMAKE ...]
-                            CMake options
+                          CMake options
     -definitions DEFINITIONS
-                            definitions.hpp file
+                          definitions.hpp file
     -dec DEC [DEC ...]    MPI domain decomposition
     -check                Only perform regression tests without compilation
     -cuda                 Test on Nvidia GPU using CUDA
@@ -106,11 +106,11 @@ Here the options supported by the test script :
     -single               Enable single precision
     -vectPot              Enable vector potential formulation
     -reconstruction RECONSTRUCTION
-                            set reconstruction scheme (2=PLM, 3=LimO3, 4=PPM)
+                          set reconstruction scheme (2=PLM, 3=LimO3, 4=PPM)
     -idefixDir IDEFIXDIR  Set directory for idefix source files (default $IDEFIX_DIR)
     -mpi                  Enable MPI
     -mpiMode {Default,Persistent,NonBlocking,Blocking}
-                            MPI communication mode to use (Default)
+                          MPI communication mode to use (Default)
     -mpiGpuForceCopy      Disable MPI GPU direct and force memory transfers for validation purpose.
     -all                  Do all test suite (otherwise, just do the test with the current configuration)
     -init                 Reinit reference files for non-regression tests (dangerous!)
@@ -208,17 +208,18 @@ In addition there is some extra keys which are dedicated to the json interpretat
      -
      - Call a python function after executing the test (see dedicated section at the end of this file).
 
-Basic example tests
--------------------
+Basic example test
+------------------
 
 The most basic test you can make is just compiling and running a few cycles.
 This is what we call an **example test**, without any strong post validation.
 
 For this type of test, you need to :
 
-- Provide no `dumpname` so it will not produce a reference file when using `-init`.
+- Don't provide `dumpname` so it will not produce a reference file when using `-init`.
 - Provide the `maxcycles`, recommended to be **10**, just to make a few steps.
 - Disable the `standardTest` and `nonRegressionTest`.
+- Disable outputs by using `nowrite`.
 
 Here an example:
 

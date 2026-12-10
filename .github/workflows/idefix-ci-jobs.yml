@@ -240,8 +240,34 @@ jobs:
           persist-credentials: false
       - name: Prep python
         uses: ./.github/workflows/actions/pre-install-py-packages
-      - name: Run examples test
-        run: cd test && ./checks_examples.sh $TEST_OPTIONS
+      - name: Dust/FargoPlanet
+        run: scripts/ci/run-tests $IDEFIX_DIR/test/Dust/FargoPlanet -all $TESTME_OPTIONS
+      - name: Dust/StreamingInstability
+        run: scripts/ci/run-tests $IDEFIX_DIR/test/Dust/StreamingInstability -all $TESTME_OPTIONS
+      - name: HD/KHI
+        run: scripts/ci/run-tests $IDEFIX_DIR/test/HD/KHI -all $TESTME_OPTIONS
+      - name: HD/RWI-cavity
+        run: scripts/ci/run-tests $IDEFIX_DIR/test/HD/RWI-cavity -all $TESTME_OPTIONS
+      - name: HD/VSI
+        run: scripts/ci/run-tests $IDEFIX_DIR/test/HD/VSI -all $TESTME_OPTIONS
+      - name: MHD/AmbipolarShearingBox
+        run: scripts/ci/run-tests $IDEFIX_DIR/test/MHD/AmbipolarShearingBox -all $TESTME_OPTIONS
+      - name: MHD/AmbipolarWind
+        run: scripts/ci/run-tests $IDEFIX_DIR/test/MHD/AmbipolarWind -all $TESTME_OPTIONS
+      - name: MHD/FieldLoop
+        run: scripts/ci/run-tests $IDEFIX_DIR/test/MHD/FieldLoop -all $TESTME_OPTIONS
+      - name: MHD/HallDisk
+        run: scripts/ci/run-tests $IDEFIX_DIR/test/MHD/HallDisk -all $TESTME_OPTIONS
+      - name: MHD/RotorCartesian
+        run: scripts/ci/run-tests $IDEFIX_DIR/test/MHD/RotorCartesian -all $TESTME_OPTIONS
+      - name: MHD/RotorPolar
+        run: scripts/ci/run-tests $IDEFIX_DIR/test/MHD/RotorPolar -all $TESTME_OPTIONS
+      - name: MHD/advectionOBlique
+        run: scripts/ci/run-tests $IDEFIX_DIR/test/MHD/advectionOBlique -all $TESTME_OPTIONS
+      - name: MHD/disk
+        run: scripts/ci/run-tests $IDEFIX_DIR/test/MHD/disk -all $TESTME_OPTIONS
+      - name: MHD/diskSpherical
+        run: scripts/ci/run-tests $IDEFIX_DIR/test/MHD/diskSpherical -all $TESTME_OPTIONS
 
   Utils:
     needs: [Fargo, Dust, Planet, ShearingBox, SelfGravity]

@@ -62,9 +62,15 @@ The constructor parses command-line arguments using ``argparse``. These options 
    * - ``-idefixDir PATH``
      - ``idefixDir``
      - Set the directory for Idefix source files (default: ``$IDEFIX_DIR``).
+   * - ``-maxcycles N``
+     - ``maxcycles``
+     - Set the maximum number of cycles to execute. No limit if not defined.
    * - ``-mpi``
      - ``mpi``
      - Enable MPI parallelism.
+   * - ``-nowrite``
+     - ``nowrite``
+     - Do not generate any output file.
    * - ``-all``
      - ``all``
      - Run the full test suite with multiple configurations.

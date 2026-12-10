@@ -86,6 +86,14 @@ class idfxTest:
         )
 
         parser.add_argument(
+            "-maxcycles", type=int, help="Limit the number of cycles to execute"
+        )
+
+        parser.add_argument(
+            "-nowrite", action="store_true", help="Do not generate any output file."
+        )
+
+        parser.add_argument(
             "-single", help="Enable single precision", action="store_true"
         )
 
@@ -443,8 +451,11 @@ class idfxTest:
                 comm.append("-dec")
                 for n in range(len(self.dec)):
                     comm.append(str(self.dec[n]))
+        if self.maxcycles:
+            comm.append("-maxcycles")
+            comm.append(str(self.maxcycles))
 
-        if nowrite:
+        if nowrite or self.nowrite:
             comm.append("-nowrite")
 
         if self.Werror:
@@ -710,6 +721,7 @@ class idfxTest:
         print("CMake Opts: " + " ".join(self.cmake))
         print("Definitions file:" + self.definitions)
         print("Input File: " + self.inifile)
+        print("Maxcycles: " + self.maxcycles)
         if self.single:
             print("Precision: Single")
         else:

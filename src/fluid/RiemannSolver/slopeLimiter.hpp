@@ -25,7 +25,7 @@ class SlopeLimiter {
     real dq= 0.0;
     // MinMod
     if(dvp*dvm >0.0) {
-      real dq = ( fabs(dvp) < fabs(dvm) ? dvp : dvm);
+      dq = ( fabs(dvp) < fabs(dvm) ? dvp : dvm);
     }
     return(dq);
   }

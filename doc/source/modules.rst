@@ -46,5 +46,6 @@ In this section, you will find a more detailed documentation about each module t
    modules/eos.rst
    modules/selfGravity.rst
    modules/braginskii.rst
+   modules/radiation.rst
    modules/gridCoarsening.rst
    modules/pydefix.rst

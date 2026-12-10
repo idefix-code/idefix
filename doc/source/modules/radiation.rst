@@ -121,86 +121,111 @@ Radiation parameters
 
 The radiation module can be enabled adding a block `[Rad]` in your input .ini file. The parameters are as follow:
 
-+----------------+-------------------------+----------------------------------------------------------------------------------------------------------------+
-| Entry name     | Parameter type          | Comment                                                                                                        |
-+================+=========================+================================================================================================================+
-| nFrequencies   | integer                 | Number of frequency group for radiation.                                                                       |
-|                |                         | The current implementation of *Idefix* allows for only one frquency group but we plan                          |
-|                |                         | to extend our method to several multigroup in the near future                    .                             |
-+----------------+-------------------------+----------------------------------------------------------------------------------------------------------------+
-| solver_rad     | string                  | Riemann solver for the hyperbolic part of the radiation equation.                                              |
-|                |                         | Possible values are: ``lfr_rad`` for a radiative Lax–Friedrichs–Rusanov solver                                 |
-|                |                         | ``hll_rad`` for the HLL radiative solver introduced in Gonz\'{a}lez et al. (2007)                              |
-|                |                         | ``hllc_rad`` for the HLLC radiative solver introduced in Melon Fuksman \& Mignone (2019)                       |
-+----------------+-------------------------+----------------------------------------------------------------------------------------------------------------+
-| reduced_c      | float                   | Ratio of the reduced speed of light to the speed of light.                                                     |
-+----------------+-------------------------+----------------------------------------------------------------------------------------------------------------+
-| kappa          | string, ...             | Sets the Planck and Rosseland absorption opacities.                                                            |
-|                |                         | The first parameter sets the absorption opacity type.                                                          |
-|                |                         | For ``constant``, the second and third parameters set a constant Planck and Rosseland absorption opacity       |
-|                |                         | respectively.                                                                                                  |
-|                |                         | For ``kramers``, opacity has the form :math:`\kappa=\kappa_0(\rho/\rho_0)(T/T_0)^{-3.5}+\kappa_{es}`.          |
-|                |                         | The second, third, fourth and fifth parameters set :math:`\kappa_{P,0}`, :math:`\kappa_{R,0}`, :math:`\rho_0`  |
-|                |                         | and :math:`T_0` respectively, and the sixth and seventh parameters set the electron-scattering floors          |
-|                |                         | :math:`\kappa_{P,es}` and :math:`\kappa_{R,es}`.                                                               |
-|                |                         | For ``usertable``, the absorption opacities are interpolated from a usertable.                                 |
-|                |                         | The second parameter sets the dimension of the opacity tables (only 1 or 2 dimensions).                        |
-|                |                         | The third and fourth parameters should be the name of the files containing the Planck and Rosseland absorption |
-|                |                         | opacity tables respectively.                                                                                   |
-|                |                         | For ``userfunc``, absorption opacities are defined from a user defined function. In this case, ``RadSource``   |
-|                |                         | class expects a function to be enrolled with ``Radiation[nFrequencies]::EnrollKappa(KappaFunc)``.              |
-+----------------+-------------------------+----------------------------------------------------------------------------------------------------------------+
-| xi             | string, ...             | Sets the scattering opacity.                                                                                   |
-|                |                         | The first parameter sets the scattering opacity type.                                                          |
-|                |                         | For ``constant``, the second parameter sets the constant scattering opacity.                                   |
-|                |                         | For ``usertable``, the scattering opacity is interpolated from a usertable.                                    |
-|                |                         | The second parameter sets the dimension of the opacity table (only 1 or 2 dimensions).                         |
-|                |                         | The third parameter should be the name of the file containing the scattering opacity.                          |
-|                |                         | For ``userfunc``, scattering opacity is defined from a user defined function. In this case, ``RadSource``      |
-|                |                         | class expects a function to be enrolled with ``Radiation[nFrequencies]::EnrollXi(XiFunc)``                     |
-+----------------+-------------------------+----------------------------------------------------------------------------------------------------------------+
-| source         | string                  | Implicit method for the matter/radiation interaction source terms.                                             |
-|                |                         | For ``full_implicit`` the source terms are written in the form of a matrix that is inverted analtyically by    |
-|                |                         | linearizing :math:`({T^{n+1})}^4 \approx 4T^{n+1}({T^n})^3-3({T^{n}})^4`. It is the fastest and most robust    |
-|                |                         | method. It is also the most tested.                                                                            |
-|                |                         | For ``fixed_point_rad``, the source terms are solved using a fixed point iterative method where iteration      |
-|                |                         | is made on the computation of the radiative energy. This method is to be used when radiation pressure          |
-|                |                         | dominates over gas pressure.                                                                                   |
-|                |                         | **Warning:** this solver has not been tested in all configurations and does not include                        |
-|                |                         | the relativistic corrections of the dynamic diffusion limit (included in ``full_implicit``).                   |
-|                |                         | Use ``full_implicit`` instead.                                                                                 |
-|                |                         | For ``fixed_point_gas``, the source terms are solved using a fixed point iterative method where iteration      |
-|                |                         | is made on the computation of the gas energy. This method is to be used when gas pressure                      |
-|                |                         | dominates over radiation pressure.                                                                             |
-|                |                         | **Warning:** this solver has not been tested in all configurations and does not include                        |
-|                |                         | the relativistic corrections of the dynamic diffusion limit (included in ``full_implicit``).                   |
-|                |                         | Use ``full_implicit`` instead.                                                                                 |
-+----------------+-------------------------+----------------------------------------------------------------------------------------------------------------+
-| irr            | string, ...             | (optional, default is no irradiation source) Sets the irradiation source.                                      |
-|                |                         | The first parameter sets the type of irradiation source.                                                       |
-|                |                         | Possible values are: ``constant``, ``usertable``, ``userfunc`` and ``usergeometry``.                           |
-|                |                         | ``constant``, ``usertable``, ``userfunc`` assumes that :math:`F_\mathrm{irr}` is the irradiation flux from     |
-|                |                         | from a central star of radius :math:`R_s` and temperature :math:`T_s`, which are set by the second and third   |
-|                |                         | parameters respectively. The irradiation flux gets absorbed when propagating radially in a medium with an      |
-|                |                         | absorption opacity :math:`\kappa_\mathrm{irr}`.                                                                |
-|                |                         | For ``constant`` :math:`\kappa_\mathrm{irr}` is constant and set by the fourth parameter.                      |
-|                |                         | For ``usertable`` :math:`\kappa_\mathrm{irr}` is interpolated from a usertable. The third and fourth           |
-|                |                         | parameters set the dimension of the table and the name of the files containing the irradiation opacity.        |
-|                |                         | For ``userfunc``, irradiation opacity is defined from a user defined function. In this case, ``RadSource``     |
-|                |                         | class expects a function to be enrolled with ``Radiation[nFrequencies]::EnrollKappairr(KappairrFunc)``.        |
-|                |                         | For ``usergeometry``, the irradiation source can be entirely prescribed. The user actually prescribes the      |
-|                |                         | source term :math:`-\nabla \cdot \mathbf{F}_\mathrm{irr}` through the enrollment of a function                 |
-|                |                         | ``Radiation[nFrequencies]::EnrollIrradiation(IrrFunc)`` in the ``RadSource`` class.                            |
-+----------------+-------------------------+----------------------------------------------------------------------------------------------------------------+
-| rad_limiter    | string, ...             | (optional, default is simple) Sets the way the physical condition :math:`f\equiv||F||/E_r\leq 1` is enforced.  |
-|                |                         | The choice of ``rad_limiter``is of the most importance in optically thin regions.                              |
-|                |                         | Possible values are: ``simple``, ``flatten`` and ``fpreserving``.                                              |
-|                |                         | ``simple`` ensures :math: `f\leq 1` on the reconstructed values at the cell faces. This can lead to beam       |
-|                |                         | widening in the case of the propagation of a highly collimated radiation field.                                |
-|                |                         | ``flatten`` switch to a flat reconstruction scheme whenever  :math: `f\leq 1` on the faces.                    |
-|                |                         | ``fpreserving`` sets :math: `f\leq 1` by ensuring that the value of :math: `f` is equal on the faces and at    |
-|                |                         | the center of a cell. It is the most accurate implementation.                                                  |
-+----------------+-------------------------+----------------------------------------------------------------------------------------------------------------+
++----------------+-------------------------+---------------------------------------------------------------------------------------------+
+| Entry name     | Parameter type          | Comment                                                                                     |
++================+=========================+=============================================================================================+
+| nFrequencies   | integer                 | | Number of frequency group for radiation.                                                  |
+|                |                         | | The current implementation of *Idefix* allows for only one frquency group but we plan     |
+|                |                         | | to extend our method to several multigroup in the near future                    .        |
++----------------+-------------------------+---------------------------------------------------------------------------------------------+
+| solver_rad     | string                  | | Riemann solver for the hyperbolic part of the radiation equation.                         |
+|                |                         | | Possible values are: ``lfr_rad`` for a radiative Lax–Friedrichs–Rusanov solver            |
+|                |                         | | ``hll_rad`` for the HLL radiative solver introduced in Gonz\'{a}lez et al. (2007)         |
+|                |                         | | ``hllc_rad`` for the HLLC radiative solver introduced in Melon Fuksman \& Mignone (2019)  |
++----------------+-------------------------+---------------------------------------------------------------------------------------------+
+| reduced_c      | float                   | | Ratio of the reduced speed of light to the speed of light.                                |
++----------------+-------------------------+---------------------------------------------------------------------------------------------+
+| kappa          | string, ...             | | Sets the Planck and Rosseland absorption opacities.                                       |
+|                |                         | | The first parameter sets the absorption opacity type.                                     |
+|                |                         | | For ``constant``, the second and third parameters set a constant Planck and Rosseland     |
+|                |                         | | absorption opacity respectively.                                                          |
+|                |                         | | For ``kramers``, opacity has the form                                                     |
+|                |                         | | :math:`\kappa=\kappa_0(\rho/\rho_0)(T/T_0)^{-3.5}+\kappa_{es}`.                           |
+|                |                         | | The second, third, fourth and fifth parameters set :math:`\kappa_{P,0}`,                  |
+|                |                         | | :math:`\kappa_{R,0}`, :math:`\rho_0` and :math:`T_0` respectively, and the sixth and      |
+|                |                         | | seventh parameters set the electron-scattering floors :math:`\kappa_{P,es}` and           |
+|                |                         | | :math:`\kappa_{R,es}`.                                                                    |
+|                |                         | | For ``usertable``, the absorption opacities are interpolated from a usertable.            |
+|                |                         | | The second parameter sets the dimension of the opacity tables (only 1 or 2 dimensions).   |
+|                |                         | | The third and fourth parameters should be the name of the files containing the Planck and |
+|                |                         | | Rosseland absorption opacity tables respectively.                                         |
+|                |                         | | For ``userfunc``, absorption opacities are defined from a user defined function. In this  |
+|                |                         | | case, ``RadSource`` class expects a function to be enrolled with                          |
+|                |                         | | ``Radiation[nFrequencies]::EnrollKappa(KappaFunc)``.                                      |
++----------------+-------------------------+---------------------------------------------------------------------------------------------+
+| xi             | string, ...             | | Sets the scattering opacity.                                                              |
+|                |                         | | The first parameter sets the scattering opacity type.                                     |
+|                |                         | | For ``constant``, the second parameter sets the constant scattering opacity.              |
+|                |                         | | For ``usertable``, the scattering opacity is interpolated from a usertable.               |
+|                |                         | | The second parameter sets the dimension of the opacity table (only 1 or 2 dimensions).    |
+|                |                         | | The third parameter should be the name of the file containing the scattering opacity.     |
+|                |                         | | For ``userfunc``, scattering opacity is defined from a user defined function. In this     |
+|                |                         | | case, ``RadSource``                                                                       |
+|                |                         | | class expects a function to be enrolled with                                              |
+|                |                         | | ``Radiation[nFrequencies]::EnrollXi(XiFunc)``                                             |
++----------------+-------------------------+---------------------------------------------------------------------------------------------+
+| source         | string                  | | Implicit method for the matter/radiation interaction source terms.                        |
+|                |                         | | For ``full_implicit`` the source terms are written in the form of a matrix that is        |
+|                |                         | | inverted analtyically by                                                                  |
+|                |                         | | linearizing :math:`({T^{n+1})}^4 \approx 4T^{n+1}({T^n})^3-3({T^{n}})^4`. It is the       |
+|                |                         | | fastest and most robust                                                                   |
+|                |                         | | method. It is also the most tested.                                                       |
+|                |                         | | For ``fixed_point_rad``, the source terms are solved using a fixed point iterative method |
+|                |                         | | where iteration                                                                           |
+|                |                         | | is made on the computation of the radiative energy. This method is to be used when        |
+|                |                         | | radiation pressure                                                                        |
+|                |                         | | dominates over gas pressure.                                                              |
+|                |                         | | **Warning:** this solver has not been tested in all configurations and does not include   |
+|                |                         | | the relativistic corrections of the dynamic diffusion limit (included in                  |
+|                |                         | | ``full_implicit``).                                                                       |
+|                |                         | | Use ``full_implicit`` instead.                                                            |
+|                |                         | | For ``fixed_point_gas``, the source terms are solved using a fixed point iterative method |
+|                |                         | | where iteration                                                                           |
+|                |                         | | is made on the computation of the gas energy. This method is to be used when gas pressure |
+|                |                         | | dominates over radiation pressure.                                                        |
+|                |                         | | **Warning:** this solver has not been tested in all configurations and does not include   |
+|                |                         | | the relativistic corrections of the dynamic diffusion limit (included in                  |
+|                |                         | | ``full_implicit``).                                                                       |
+|                |                         | | Use ``full_implicit`` instead.                                                            |
++----------------+-------------------------+---------------------------------------------------------------------------------------------+
+| irr            | string, ...             | | (optional, default is no irradiation source) Sets the irradiation source.                 |
+|                |                         | | The first parameter sets the type of irradiation source.                                  |
+|                |                         | | Possible values are: ``constant``, ``usertable``, ``userfunc`` and ``usergeometry``.      |
+|                |                         | | ``constant``, ``usertable``, ``userfunc`` assumes that :math:`F_\mathrm{irr}` is the      |
+|                |                         | | irradiation flux from                                                                     |
+|                |                         | | from a central star of radius :math:`R_s` and temperature :math:`T_s`, which are set by   |
+|                |                         | | the second and third                                                                      |
+|                |                         | | parameters respectively. The irradiation flux gets absorbed when propagating radially in  |
+|                |                         | | a medium with an                                                                          |
+|                |                         | | absorption opacity :math:`\kappa_\mathrm{irr}`.                                           |
+|                |                         | | For ``constant`` :math:`\kappa_\mathrm{irr}` is constant and set by the fourth parameter. |
+|                |                         | | For ``usertable`` :math:`\kappa_\mathrm{irr}` is interpolated from a usertable. The third |
+|                |                         | | and fourth                                                                                |
+|                |                         | | parameters set the dimension of the table and the name of the files containing the        |
+|                |                         | | irradiation opacity.                                                                      |
+|                |                         | | For ``userfunc``, irradiation opacity is defined from a user defined function. In this    |
+|                |                         | | case, ``RadSource``                                                                       |
+|                |                         | | class expects a function to be enrolled with                                              |
+|                |                         | | ``Radiation[nFrequencies]::EnrollKappairr(KappairrFunc)``.                                |
+|                |                         | | For ``usergeometry``, the irradiation source can be entirely prescribed. The user         |
+|                |                         | | actually prescribes the                                                                   |
+|                |                         | | source term :math:`-\nabla \cdot \mathbf{F}_\mathrm{irr}` through the enrollment of a     |
+|                |                         | | function                                                                                  |
+|                |                         | | ``Radiation[nFrequencies]::EnrollIrradiation(IrrFunc)`` in the ``RadSource`` class.       |
++----------------+-------------------------+---------------------------------------------------------------------------------------------+
+| rad_limiter    | string, ...             | | (optional, default is simple) Sets the way the physical condition                         |
+|                |                         | | :math:`f\equiv||F||/E_r\leq 1` is enforced.                                               |
+|                |                         | | The choice of ``rad_limiter`` is of the most importance in optically thin regions.        |
+|                |                         | | Possible values are: ``simple``, ``flatten`` and ``fpreserving``.                         |
+|                |                         | | ``simple`` ensures :math: `f\leq 1` on the reconstructed values at the cell faces. This   |
+|                |                         | | can lead to beam                                                                          |
+|                |                         | | widening in the case of the propagation of a highly collimated radiation field.           |
+|                |                         | | ``flatten`` switch to a flat reconstruction scheme whenever  :math: `f\leq 1` on the      |
+|                |                         | | faces.                                                                                    |
+|                |                         | | ``fpreserving`` sets :math: `f\leq 1` by ensuring that the value of :math: `f` is equal   |
+|                |                         | | on the faces and at                                                                       |
+|                |                         | | the center of a cell. It is the most accurate implementation.                             |
++----------------+-------------------------+---------------------------------------------------------------------------------------------+
 
 Using the Radiation module
 --------------------------

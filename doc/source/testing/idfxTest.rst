@@ -68,6 +68,9 @@ The constructor parses command-line arguments using ``argparse``. These options 
    * - ``-mpi``
      - ``mpi``
      - Enable MPI parallelism.
+   * - ``-nowrite``
+     - ``nowrite``
+     - Do not generate any output file.
    * - ``-all``
      - ``all``
      - Run the full test suite with multiple configurations.

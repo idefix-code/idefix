@@ -90,6 +90,10 @@ class idfxTest:
         )
 
         parser.add_argument(
+            "-nowrite", action="store_true", help="Do not generate any output file."
+        )
+
+        parser.add_argument(
             "-single", help="Enable single precision", action="store_true"
         )
 
@@ -451,7 +455,7 @@ class idfxTest:
             comm.append("-maxcycles")
             comm.append(str(self.maxcycles))
 
-        if nowrite:
+        if nowrite or self.nowrite:
             comm.append("-nowrite")
 
         if self.Werror:

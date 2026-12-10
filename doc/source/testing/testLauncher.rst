@@ -102,6 +102,7 @@ Here the options supported by the test script :
     -intel                Test compiling with Intel OneAPI
     -hip                  Test on AMD GPU using HIP
     -maxcycles MAXCYCLES  Limit the number of cycles to execute
+    -nowrite              Do not generate any output file.
     -single               Enable single precision
     -vectPot              Enable vector potential formulation
     -reconstruction RECONSTRUCTION
@@ -228,7 +229,8 @@ Here an example:
             "ini": "idefix.ini",
             "standardTest": false,
             "nonRegressionTest": false,
-            "maxcycles": 10
+            "maxcycles": 10,
+            "nowrite": true
         }
     }
 

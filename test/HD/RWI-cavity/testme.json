@@ -3,6 +3,7 @@
     "ini": "idefix.ini",
     "standardTest": false,
     "nonRegressionTest": false,
-    "maxcycles": 10
+    "maxcycles": 10,
+    "nowrite": true
   }
 }

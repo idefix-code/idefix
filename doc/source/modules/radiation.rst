@@ -28,10 +28,12 @@ To close the set of the radiation moment equations, we use the closure from Leve
 
 .. math::
     P^{ij}_r = D^{ij} E_r,
+
 with
 
 .. math::
     D^{ij} = \frac{1 - \xi}{2} \delta^{ij} + \frac{3\xi - 1}{2} n^i n^j,
+
 and
 
 .. math::
@@ -53,7 +55,7 @@ The source terms in the radiation equations are defined as
 
 where :math:`\kappa_\mathrm{P}` is the Planck absorption opacity, :math:`\chi\equiv\kappa_\mathrm{R}+\sigma` where :math:`\kappa_\mathrm{R}` and :math:`\sigma` are the Rosseland absorption and scattering opacities respectively.
 The present formulation of the source terms is only valid for non-relativistic sources with :math:`\beta\equiv\frac{||\mathbf{v}||}{c} \ll 1` so that we only take into account a correction of order :math:`\tau \beta` to model the dynamic diffusion limit.
-For midly relativistic sources, higher order corrections that are included here are likely to be important.
+For mildly relativistic sources, higher order corrections that are included here are likely to be important.
 The dominant terms of these relativistic corrections in the dynamic diffusion limit are included in the ``full_implicit`` source solver described below.
 
 In addition to the matter-radiation interaction source terms, the user can add an additional heating term :math:`- \nabla \cdot \mathbf{F}_\mathrm{irr}`.
@@ -95,7 +97,7 @@ When using the ``full_implicit`` solver the radiation energy and the radiation f
     1+\gamma_\mathrm{abs,red} & -4\gamma_\mathrm{abs,red} a_R {T^n}^3 & 0 & 0 & 0 \\
     -\gamma_\mathrm{abs} & C_v+4\gamma_\mathrm{abs} a_R {T^n}^3 & 0 & 0 & 0 \\
     -2\beta_1\gamma_\mathrm{scatt,red}/3 & 0 & 1+\gamma_\mathrm{scatt,red} & 0 & 0 \\
-    -2\beta_1\gamma_\mathrm{scatt,red}/3 & 0 & 0 & 1+\gamma_\mathrm{scat,red} & 0 \\
+    -2\beta_1\gamma_\mathrm{scatt,red}/3 & 0 & 0 & 1+\gamma_\mathrm{scatt,red} & 0 \\
     -2\beta_1\gamma_\mathrm{scatt,red}/3 & 0 & 0 & 0 & 1+\gamma_\mathrm{scatt,red}
     \end{pmatrix}
 
@@ -111,9 +113,12 @@ with the following right hand side
     -C_3\gamma_3
     \end{pmatrix}
 
-Then, the gas energy and gas momentum are updated to conserve to total energy and total momentum by doing
+Then, the gas energy and gas momentum are updated to conserve total energy and total momentum by doing
 
 .. math::
+    E_{\mathrm{g}}^{n+1} &= E_{\mathrm{g}}^{n} + \frac{c}{\hat{c}}\left(E_r^{n} - E_r^{n+1}\right), \\
+    (\rho \mathbf{v})_{\mathrm{g}}^{n+1} &= (\rho \mathbf{v})_{\mathrm{g}}^{n}
+    + \frac{1}{\hat{c}}\left(\mathbf{F}_r^{n} - \mathbf{F}_r^{n+1}\right).
 
 
 Radiation parameters
@@ -125,7 +130,7 @@ The radiation module can be enabled adding a block `[Rad]` in your input .ini fi
 | Entry name     | Parameter type          | Comment                                                                                     |
 +================+=========================+=============================================================================================+
 | nFrequencies   | integer                 | | Number of frequency group for radiation.                                                  |
-|                |                         | | The current implementation of *Idefix* allows for only one frquency group but we plan     |
+|                |                         | | The current implementation of *Idefix* allows for only one frequency group but we plan    |
 |                |                         | | to extend our method to several multigroup in the near future                    .        |
 +----------------+-------------------------+---------------------------------------------------------------------------------------------+
 | solver_rad     | string                  | | Riemann solver for the hyperbolic part of the radiation equation.                         |
@@ -166,7 +171,7 @@ The radiation module can be enabled adding a block `[Rad]` in your input .ini fi
 +----------------+-------------------------+---------------------------------------------------------------------------------------------+
 | source         | string                  | | Implicit method for the matter/radiation interaction source terms.                        |
 |                |                         | | For ``full_implicit`` the source terms are written in the form of a matrix that is        |
-|                |                         | | inverted analtyically by                                                                  |
+|                |                         | | inverted analytically by                                                                  |
 |                |                         | | linearizing :math:`({T^{n+1})}^4 \approx 4T^{n+1}({T^n})^3-3({T^{n}})^4`. It is the       |
 |                |                         | | fastest and most robust                                                                   |
 |                |                         | | method. It is also the most tested.                                                       |
@@ -193,7 +198,7 @@ The radiation module can be enabled adding a block `[Rad]` in your input .ini fi
 |                |                         | | Possible values are: ``constant``, ``usertable``, ``userfunc`` and ``usergeometry``.      |
 |                |                         | | ``constant``, ``usertable``, ``userfunc`` assumes that :math:`F_\mathrm{irr}` is the      |
 |                |                         | | irradiation flux from                                                                     |
-|                |                         | | from a central star of radius :math:`R_s` and temperature :math:`T_s`, which are set by   |
+|                |                         | | a central star of radius :math:`R_s` and temperature :math:`T_s`, which are set by        |
 |                |                         | | the second and third                                                                      |
 |                |                         | | parameters respectively. The irradiation flux gets absorbed when propagating radially in  |
 |                |                         | | a medium with an                                                                          |
@@ -217,12 +222,12 @@ The radiation module can be enabled adding a block `[Rad]` in your input .ini fi
 |                |                         | | :math:`f\equiv||F||/E_r\leq 1` is enforced.                                               |
 |                |                         | | The choice of ``rad_limiter`` is of the most importance in optically thin regions.        |
 |                |                         | | Possible values are: ``simple``, ``flatten`` and ``fpreserving``.                         |
-|                |                         | | ``simple`` ensures :math: `f\leq 1` on the reconstructed values at the cell faces. This   |
+|                |                         | | ``simple`` ensures :math:`f\leq 1` on the reconstructed values at the cell faces. This    |
 |                |                         | | can lead to beam                                                                          |
 |                |                         | | widening in the case of the propagation of a highly collimated radiation field.           |
-|                |                         | | ``flatten`` switch to a flat reconstruction scheme whenever  :math: `f\leq 1` on the      |
+|                |                         | | ``flatten`` switch to a flat reconstruction scheme whenever  :math:`f\leq 1` on the       |
 |                |                         | | faces.                                                                                    |
-|                |                         | | ``fpreserving`` sets :math: `f\leq 1` by ensuring that the value of :math: `f` is equal   |
+|                |                         | | ``fpreserving`` sets :math:`f\leq 1` by ensuring that the value of :math:`f` is equal     |
 |                |                         | | on the faces and at                                                                       |
 |                |                         | | the center of a cell. It is the most accurate implementation.                             |
 +----------------+-------------------------+---------------------------------------------------------------------------------------------+

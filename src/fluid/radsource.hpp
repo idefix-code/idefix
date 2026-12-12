@@ -129,12 +129,12 @@ class RadSource {
   real kappap_es;
   real kappar_es;
   real xi_0;
-  real kappa_irr;
+  real kappa_irr{0};
   real rho_0;
   real T_0;
-  real rs;
-  real Ts;
-  real kappa_star;
+  real rs{0};
+  real Ts{0};
+  real kappa_star{0};
   real reduced_c;
   real gamma;
   real mu;
@@ -171,7 +171,7 @@ class RadSource {
   ImplicitSolver source_solver;    // Type of implicit solver for radiation source terms
   Opacity kappa_type;          // Type of absorption opacity definition
   Opacity xi_type;             // Type of scattering opacity definition
-  IradiationFlux irr_type;             // Type of irradiation flux definition
+  IradiationFlux irr_type{IradiationFlux::constant};  // Type of irradiation flux definition
 
   //Units
   real unit_density = idfx::units.GetDensity();

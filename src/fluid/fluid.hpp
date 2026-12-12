@@ -265,7 +265,7 @@ class Fluid {
   IdefixArray3D<real> xAmbipolar;
 
   // Radiation reduced speed of light
-  real reduced_c;
+  real reduced_c{ONE_F};
   bool haveRadiation{false};
 
   // Enroll user-defined opacity function

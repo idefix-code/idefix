@@ -102,7 +102,7 @@ class RiemannSolver {
   std::unique_ptr<ExtrapolateToFaces<Phys,JDIR>> slopeLimJDIR;
   std::unique_ptr<ExtrapolateToFaces<Phys,KDIR>> slopeLimKDIR;
 
-  real reduced_c;
+  real reduced_c{ONE_F};
   bool haveShockFlattening;
   bool haveRadiation;
 };
@@ -130,6 +130,11 @@ RiemannSolver<Phys>::RiemannSolver(Input &input, Fluid<Phys>* hydro) : Vc{hydro-
       mySolver = LFR_RAD;
     } else if (solver_rad_String.compare("hllc_rad") == 0) {
       mySolver = HLLC_RAD;
+    } else {
+      std::stringstream msg;
+      msg << "Unknown radiation solver type " << solver_rad_String << std::endl
+          << "Allowed values are: hll_rad, lfr_rad, hllc_rad." << std::endl;
+      IDEFIX_ERROR(msg);
     }
   } else {
     std::string solverString = input.Get<std::string>(std::string(Phys::prefix),"solver",0);

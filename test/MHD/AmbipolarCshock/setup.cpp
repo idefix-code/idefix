@@ -60,9 +60,7 @@ void UserdefBoundary(Hydro *hydro, int dir, BoundarySide side, real t) {
                         Vc(BX2,k,j,i) = Vc(BX2,k,j,ighost);
                         Vc(VX3,k,j,i) = Vc(VX3,k,j,ighost);
                         Vc(BX3,k,j,i) = Vc(BX3,k,j,ighost);
-                        D_EXPAND(                          ,
-                                    Vs(BX2s,k,j,i) = Vs(BX2s,k,j,ighost);  ,
-                                    Vs(BX3s,k,j,i) = Vs(BX3s,k,j,ighost); )
+                        if(data->physics.ndim>=2) { Vs(BX2s,k,j,i) = Vs(BX2s,k,j,ighost); } if(data->physics.ndim==3) { Vs(BX3s,k,j,i) = Vs(BX3s,k,j,ighost); }
         });
     }
     if( (dir==IDIR) && (side == right)) {
@@ -84,9 +82,7 @@ void UserdefBoundary(Hydro *hydro, int dir, BoundarySide side, real t) {
                                 Vc(BX2,k,j,i) = Vc(BX2,k,j,2*ighost-i+1);
                                 Vc(VX3,k,j,i) = Vc(VX3,k,j,2*ighost-i+1);
                                 Vc(BX3,k,j,i) = Vc(BX3,k,j,2*ighost-i+1);
-                                D_EXPAND(                          ,
-                                         Vs(BX2s,k,j,i) = Vs(BX2s,k,j,2*ighost-i+1);  ,
-                                         Vs(BX3s,k,j,i) = Vs(BX3s,k,j,2*ighost-i+1); )
+                                if(data->physics.ndim>=2) { Vs(BX2s,k,j,i) = Vs(BX2s,k,j,2*ighost-i+1); } if(data->physics.ndim==3) { Vs(BX3s,k,j,i) = Vs(BX3s,k,j,2*ighost-i+1); }
 
             });
         }
@@ -134,11 +130,11 @@ if(d.physics.haveEnergy) {
                 d.Vc(VX1,k,j,i) = vin;
                 d.Vc(VX2,k,j,i) = 0.0;
                 d.Vs(BX1s,k,j,i) = B0*cos(theta);
-#if DIMENSIONS >= 2
+if(data.physics.ndim >= 2) {
                 d.Vs(BX2s,k,j,i) = B0*sin(theta);
-#else
+} else {
                 d.Vc(BX2,k,j,i) = B0*sin(theta);
-#endif
+}
 
             }
         }

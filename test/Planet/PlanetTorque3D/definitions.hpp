@@ -11,8 +11,5 @@
 //
 // Licensed under CeCILL 2.1 License, see COPYING for more information
 // ***********************************************************************************
-
-#define     DIMENSIONS      3
-
 #define     GEOMETRY        SPHERICAL
 // Order of the scheme. 1=donnor cell, 2= linear reconstruction

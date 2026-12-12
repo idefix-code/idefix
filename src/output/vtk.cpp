@@ -249,20 +249,20 @@ Vtk::Vtk(Input &input, DataBlock *datain, std::string filebase) {
         node_coord(k,j,i,2) = bigEndian(x3);
 
   #elif GEOMETRY == SPHERICAL
-    #if DIMENSIONS == 1
+    const int ndim = data->mygrid->ndim;
+    if(ndim == 1) {
         node_coord(k,j,i,0) = bigEndian(x1);
         node_coord(k,j,i,1) = bigEndian(0.0f);
         node_coord(k,j,i,2) = bigEndian(0.0f);
-    #elif DIMENSIONS == 2
+    } else if(ndim == 2) {
         node_coord(k,j,i,0) = bigEndian(x1 * std::sin(x2));
         node_coord(k,j,i,1) = bigEndian(x1 * std::cos(x2));
         node_coord(k,j,i,2) = bigEndian(0.0f);
-
-    #elif DIMENSIONS == 3
+    } else {
         node_coord(k,j,i,0) = bigEndian(x1 * std::sin(x2) * std::cos(x3));
         node_coord(k,j,i,1) = bigEndian(x1 * std::sin(x2) * std::sin(x3));
         node_coord(k,j,i,2) = bigEndian(x1 * std::cos(x2));
-    #endif // DIMENSIONS
+    }
   #endif // GEOMETRY
       }
     }

@@ -55,9 +55,9 @@ if(d.physics.haveEnergy) {
                 d.Vs(BX1s,k,j,i) = 0.75;
         d.Vc(BX1,k,j,i) = 0.75;
                 d.Vc(BX2,k,j,i) = (d.x[IDIR](i)<50.0) ? 1.0 : -1.0;
-        #if DIMENSIONS >= 2
+        if(d.physics.ndim >= 2) {
         d.Vs(BX2s,k,j,i) = (d.xl[IDIR](i)<50.0) ? 1.0 : -1.0;
-        #endif
+        }
             }
         }
     }

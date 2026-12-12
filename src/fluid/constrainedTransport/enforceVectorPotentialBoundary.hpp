@@ -18,16 +18,15 @@
 
 template<typename Phys>
 void ConstrainedTransport<Phys>::EnforceVectorPotentialBoundary(IdefixArray4D<real> &Vein) {
+  const int ndim = physics.ndim;
   idfx::pushRegion("Emf::EnforceVectorPotentialBoundary");
 
 
   IdefixArray3D<real> Ax1, Ax2, Ax3;
 
   #ifdef EVOLVE_VECTOR_POTENTIAL
-    #if DIMENSIONS == 3
-      Ax1 = Kokkos::subview(Vein, AX1e, Kokkos::ALL(), Kokkos::ALL(), Kokkos::ALL());
-      Ax2 = Kokkos::subview(Vein, AX2e, Kokkos::ALL(), Kokkos::ALL(), Kokkos::ALL());
-    #endif
+    Ax1 = Kokkos::subview(Vein, AX1e, Kokkos::ALL(), Kokkos::ALL(), Kokkos::ALL());
+    Ax2 = Kokkos::subview(Vein, AX2e, Kokkos::ALL(), Kokkos::ALL(), Kokkos::ALL());
     Ax3 = Kokkos::subview(Vein, AX3e, Kokkos::ALL(), Kokkos::ALL(), Kokkos::ALL());
 
 

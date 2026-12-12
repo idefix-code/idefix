@@ -27,10 +27,11 @@ KOKKOS_INLINE_FUNCTION int Kmax(int n, int m) {
 template<typename Phys>
 void Fluid<Phys>::CoarsenFlow(IdefixArray4D<real> &Vi) {
   [[maybe_unused]] const Physics &physics = this->physics;
+  const int ndim = physics.ndim;
   idfx::pushRegion("Fluid::CoarsenFlow");
 
   IdefixArray3D<real> dV   = data->dV;
-  for(int dir = 0 ; dir < DIMENSIONS ; dir++) {
+  for(int dir = 0 ; dir < ndim ; dir++) {
     if(!data->coarseningDirection[dir]) continue;
     int begDir = data->beg[dir];
     int endDir = data->end[dir];
@@ -91,13 +92,14 @@ void Fluid<Phys>::CoarsenFlow(IdefixArray4D<real> &Vi) {
 template<typename Phys>
 void Fluid<Phys>::CoarsenMagField(IdefixArray4D<real> &Vsin) {
   [[maybe_unused]] const Physics &physics = this->physics;
+  const int ndim = physics.ndim;
   if(physics.mhd) {
     idfx::pushRegion("Fluid::CoarsenMagField");
-    #if DIMENSIONS >= 2
+    if(ndim >= 2) {
     /**********************************
      * MHD Part                       *
      * ********************************/
-    for(int dir = 0 ; dir < DIMENSIONS ; dir++) {
+    for(int dir = 0 ; dir < ndim ; dir++) {
       if(!data->coarseningDirection[dir]) continue;
       int begDir = data->beg[dir];
       int endDir = data->end[dir];
@@ -125,17 +127,17 @@ void Fluid<Phys>::CoarsenMagField(IdefixArray4D<real> &Vsin) {
         jt=1;
         kb=1;
         endj++;
-        #if DIMENSIONS == 3
-        endk++;
-        #endif
+        if(ndim == 3) {
+          endk++;
+        }
       }
       if(dir==JDIR) {
         it=1;
         kb=1;
         endi++;
-        #if DIMENSIONS == 3
-        endk++;
-        #endif
+        if(ndim == 3) {
+          endk++;
+        }
       }
       if(dir==KDIR) {
         it=1;
@@ -143,10 +145,9 @@ void Fluid<Phys>::CoarsenMagField(IdefixArray4D<real> &Vsin) {
         endi++;
         endj++;
       }
-      #if DIMENSIONS < 3
-      // force kb to 0
-      kb = 0;
-      #endif
+      if(ndim < 3) {
+        kb = 0; // force kb to 0
+      }
 
       // Coarsen components normal to the coarsening direction first (BXt and BXb)
       idefix_for("FLUID_CoarsenFlow_BXsn",
@@ -162,17 +163,15 @@ void Fluid<Phys>::CoarsenMagField(IdefixArray4D<real> &Vsin) {
         int koffset = 0;
         if(dir==IDIR) {
           coarsening_t = Kmax(coarseningLevel(k,j-1), coarseningLevel(k,j));
-          #if DIMENSIONS == 3
-          coarsening_b = Kmax(coarseningLevel(k-1,j), coarseningLevel(k,j));
-          #endif
+          if(ndim == 3)
+            coarsening_b = Kmax(coarseningLevel(k-1,j), coarseningLevel(k,j));
           ioffset = 1;
           index=i;
         }
         if(dir==JDIR) {
           coarsening_t = Kmax(coarseningLevel(k,i-1), coarseningLevel(k,i));
-          #if DIMENSIONS == 3
-          coarsening_b = Kmax(coarseningLevel(k-1,i), coarseningLevel(k,i));
-          #endif
+          if(ndim == 3)
+            coarsening_b = Kmax(coarseningLevel(k-1,i), coarseningLevel(k,i));
           joffset = 1;
           index=j;
         }
@@ -217,7 +216,7 @@ void Fluid<Phys>::CoarsenMagField(IdefixArray4D<real> &Vsin) {
           }
         }
         // Treat b component
-        #if DIMENSIONS == 3
+        if(ndim == 3) {
         if(coarsening_b>1) {
           int factor_b = 1 << (coarsening_b-1);
           // We average the cells by groups of "factor" in direction "dir",
@@ -248,7 +247,7 @@ void Fluid<Phys>::CoarsenMagField(IdefixArray4D<real> &Vsin) {
             }
           }
         }
-        #endif
+        }
       });
 
         // Coarsen components parralel the coarsening direction (BXn)
@@ -267,10 +266,10 @@ void Fluid<Phys>::CoarsenMagField(IdefixArray4D<real> &Vsin) {
           coarsening = coarseningLevel(k,j);
           coarsening = Kmax(coarsening, coarseningLevel(k,j-1));
           coarsening = Kmax(coarsening, coarseningLevel(k,j+1));
-          #if DIMENSIONS == 3
-          coarsening = Kmax(coarsening, coarseningLevel(k-1,j));
-          coarsening = Kmax(coarsening, coarseningLevel(k+1,j));
-          #endif
+          if(ndim == 3) {
+            coarsening = Kmax(coarsening, coarseningLevel(k-1,j));
+            coarsening = Kmax(coarsening, coarseningLevel(k+1,j));
+          }
           ioffset = 1;
           index=i;
         }
@@ -278,10 +277,10 @@ void Fluid<Phys>::CoarsenMagField(IdefixArray4D<real> &Vsin) {
           coarsening = coarseningLevel(k,i);
           coarsening = Kmax(coarsening, coarseningLevel(k,i-1));
           coarsening = Kmax(coarsening, coarseningLevel(k,i+1));
-          #if DIMENSIONS == 3
-          coarsening = Kmax(coarsening, coarseningLevel(k-1,i));
-          coarsening = Kmax(coarsening, coarseningLevel(k+1,i));
-          #endif
+          if(ndim == 3) {
+            coarsening = Kmax(coarsening, coarseningLevel(k-1,i));
+            coarsening = Kmax(coarsening, coarseningLevel(k+1,i));
+          }
           joffset = 1;
           index=j;
         }
@@ -312,12 +311,12 @@ void Fluid<Phys>::CoarsenMagField(IdefixArray4D<real> &Vsin) {
                           * At(k+kt+shift*koffset, j+jt+shift*joffset, i+it+shift*ioffset)
                       - Vsin(BXt,k+shift*koffset, j+shift*joffset, i+shift*ioffset)
                           *  At(k+shift*koffset, j+shift*joffset, i+shift*ioffset);
-              #if DIMENSIONS == 3
+              if(ndim == 3) {
                 qb += Vsin(BXb,k+kb+shift*koffset, j+jb+shift*joffset, i+ib+shift*ioffset)
                             * Ab(k+kb+shift*koffset, j+jb+shift*joffset, i+ib+shift*ioffset)
                         - Vsin(BXb,k+shift*koffset, j+shift*joffset, i+shift*ioffset)
                             *  Ab(k+shift*koffset, j+shift*joffset, i+shift*ioffset);
-              #endif
+              }
 
               Vsin(BXn, k+(shift+1)*koffset, j+(shift+1)*joffset, i+(shift+1)*ioffset) =
                   ((real) (factor-(shift+1))) / ((real)factor)  *
@@ -334,12 +333,12 @@ void Fluid<Phys>::CoarsenMagField(IdefixArray4D<real> &Vsin) {
                           * At(k+kt+shift*koffset, j+jt+shift*joffset, i+it+shift*ioffset)
                       - Vsin(BXt,k+shift*koffset, j+shift*joffset, i+shift*ioffset)
                           *  At(k+shift*koffset, j+shift*joffset, i+shift*ioffset);
-              #if DIMENSIONS == 3
+              if(ndim == 3) {
                 qb += Vsin(BXb,k+kb+shift*koffset, j+jb+shift*joffset, i+ib+shift*ioffset)
                             * Ab(k+kb+shift*koffset, j+jb+shift*joffset, i+ib+shift*ioffset)
                         - Vsin(BXb,k+shift*koffset, j+shift*joffset, i+shift*ioffset)
                             *  Ab(k+shift*koffset, j+shift*joffset, i+shift*ioffset);
-              #endif
+              }
 
               Vsin(BXn, k+shift*koffset, j+shift*joffset, i+shift*ioffset) +=
                   ((real) shift) / ((real)factor) *
@@ -351,7 +350,7 @@ void Fluid<Phys>::CoarsenMagField(IdefixArray4D<real> &Vsin) {
         }
       });
     }
-    #endif // DIMENSIONS>=2
+    }
     idfx::popRegion();
   } //MHD
 }

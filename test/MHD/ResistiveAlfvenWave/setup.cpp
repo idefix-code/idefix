@@ -92,12 +92,12 @@ void Setup::InitFlow(DataBlock &data) {
 
 
                 d.Vs(BX1s,k,j,i) = B0;
-#if DIMENSIONS >=2
+if(d.physics.ndim >= 2) {
                 d.Vs(BX2s,k,j,i) = 0.0;
-#if DIMENSIONS >=3
+if(d.physics.ndim >= 3) {
                 d.Vs(BX3s,k,j,i) = B0;
-#endif
-#endif
+}
+}
 
             }
         }

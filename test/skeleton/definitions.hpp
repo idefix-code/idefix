@@ -11,7 +11,4 @@
 //
 // Licensed under CeCILL 2.1 License, see COPYING for more information
 // ***********************************************************************************
-
-#define     DIMENSIONS      1
-
 #define     GEOMETRY        CARTESIAN

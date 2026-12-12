@@ -36,6 +36,7 @@ struct Physics {
   bool radiation{false};   ///< this fluid is a radiation frequency group
   int nvar{5};             ///< active field count, excluding tracers
   int nSlots{8};           ///< allocated field slots (fixed layout, always allocated)
+  int ndim{3};             ///< active grid dimensions (1, 2 or 3)
 };
 
 /// Parse the runtime physics configuration from the input file

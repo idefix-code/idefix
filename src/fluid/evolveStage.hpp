@@ -20,6 +20,7 @@
 template<typename Phys>
 template<int dir>
 void Fluid<Phys>::LoopDir(const real t, const real dt) {
+    [[maybe_unused]] const Physics &physics = this->physics;
     // Step 2: compute the intercell flux with our Riemann solver, store the resulting InvDt
     this->rSolver->template CalcFlux<dir>(this->FluxRiemann[dir]);
 
@@ -37,8 +38,10 @@ void Fluid<Phys>::LoopDir(const real t, const real dt) {
       this->tracer->template CalcRightHandSide<dir, Phys>(this->FluxRiemann[dir],t ,dt);
     }
 
-    // Recursive: do next dimension
-    if constexpr (dir+1 < DIMENSIONS) LoopDir<dir+1>(t, dt);
+    // Recursive: do next dimension (constexpr cap to stop template recursion at dir==2)
+    if constexpr (dir+1 < 3) {
+      if(dir+1 < physics.ndim) LoopDir<dir+1>(t, dt);
+    }
 }
 
 
@@ -97,7 +100,7 @@ void Fluid<Phys>::EvolveStage(const real t, const real dt) {
   }
 
   if(physics.mhd) {
-    #if DIMENSIONS >= 2
+    if(physics.ndim >= 2) {
       // Compute the field evolution according to CT
       emf->CalcCornerEMF(t);
       if(resistivityStatus.isExplicit || ambipolarStatus.isExplicit) {
@@ -112,7 +115,7 @@ void Fluid<Phys>::EvolveStage(const real t, const real dt) {
       #endif
 
       boundary->ReconstructVcField(Uc);
-    #endif
+    }
   }
 
   idfx::popRegion();

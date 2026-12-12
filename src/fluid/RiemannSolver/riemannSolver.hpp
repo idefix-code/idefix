@@ -237,12 +237,10 @@ RiemannSolver<Phys>::RiemannSolver(Input &input, Fluid<Phys>* hydro) : Vc{hydro-
 
   // init slope limiters
   slopeLimIDIR = std::make_unique<ExtrapolateToFaces<Phys,IDIR>>(this);
-  #if DIMENSIONS >= 2
-  slopeLimJDIR = std::make_unique<ExtrapolateToFaces<Phys,JDIR>>(this);
-  #endif
-  #if DIMENSIONS == 3
-  slopeLimKDIR = std::make_unique<ExtrapolateToFaces<Phys,KDIR>>(this);
-  #endif
+  if(physics.ndim >= 2)
+    slopeLimJDIR = std::make_unique<ExtrapolateToFaces<Phys,JDIR>>(this);
+  if(physics.ndim == 3)
+    slopeLimKDIR = std::make_unique<ExtrapolateToFaces<Phys,KDIR>>(this);
 }
 
 template <typename Phys>

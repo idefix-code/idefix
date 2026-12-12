@@ -117,16 +117,16 @@ void Setup::InitFlow(DataBlock &data) {
           d.Vc(VX3,k,j,i) = qz*sin(kx*x+ky*y+kz*z);
 
           d.Vs(BX1s,k,j,i) = B0x;
-          #if DIMENSIONS >= 2
+          if(d.physics.ndim >= 2) {
             d.Vs(BX2s,k,j,i) = B0y;
-          #else
+          } else {
             d.Vc(BX2,k,j,i) = B0y;
-          #endif
-          #if DIMENSIONS == 3
+          }
+          if(d.physics.ndim == 3) {
             d.Vs(BX3s,k,j,i) = B0z;
-          #else
+          } else {
             d.Vc(BX3,k,j,i) = B0z;
-          #endif
+          }
         }
       }
     }

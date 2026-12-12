@@ -25,6 +25,8 @@
 template <typename Phys>
 void Fluid<Phys>::CalcCurrent() {
   idfx::pushRegion("Fluid::CalcCurrent");
+  [[maybe_unused]] const Physics &physics = this->physics;
+  const int ndim = physics.ndim;   // captured by value in the kernel below
   IdefixArray4D<real> Vc = this->Vc;
   IdefixArray4D<real> Vs = this->Vs;
   IdefixArray4D<real> J = this->J;
@@ -51,9 +53,9 @@ void Fluid<Phys>::CalcCurrent() {
   auto coarseningLevelX3 = data->coarseningLevel[KDIR];
 
   idefix_for("CalcCurrent",
-             KOFFSET,data->np_tot[KDIR],
-             JOFFSET,data->np_tot[JDIR],
-             IOFFSET,data->np_tot[IDIR],
+             dirOffset(KDIR,ndim),data->np_tot[KDIR],
+             dirOffset(JDIR,ndim),data->np_tot[JDIR],
+             dirOffset(IDIR,ndim),data->np_tot[IDIR],
     KOKKOS_LAMBDA (int k, int j, int i) {
       [[maybe_unused]] real Bx1_000 = ZERO_F, Bx1_0m0 = ZERO_F, Bx1_00m = ZERO_F;
       [[maybe_unused]] real Bx2_000 = ZERO_F, Bx2_m00 = ZERO_F, Bx2_00m = ZERO_F;
@@ -67,34 +69,38 @@ void Fluid<Phys>::CalcCurrent() {
 
       Bx1_000 = Vs(BX1s,k,j,i);
 
-#if DIMENSIONS >= 2
+if(ndim >= 2) {
       Bx1_0m0 = Vs(BX1s,k,j-1,i);
       Bx2_000 = Vs(BX2s,k,j,i);
       Bx2_m00 = Vs(BX2s,k,j,i-1);
-#else   // DIMENSIONS == 1 here!
+} else {   // ndim == 1 here!
       Bx2_000 = Vc(BX2,k,j,i);
       Bx2_m00 = Vc(BX2,k,j,i-1);
       Bx3_000 = Vc(BX3,k,j,i);
       Bx3_m00 = Vc(BX3,k,j,i-1);
-#endif
+}
 
-#if DIMENSIONS == 3
+if(ndim == 3) {
       Bx1_00m = Vs(BX1s,k-1,j,i);
       Bx2_00m = Vs(BX2s,k-1,j,i);
       Bx3_000 = Vs(BX3s,k,j,i);
       Bx3_m00 = Vs(BX3s,k,j,i-1);
       Bx3_0m0 = Vs(BX3s,k,j-1,i);
-#elif DIMENSIONS == 2 // DIMENSIONS 2 here
+} else if(ndim == 2) {
       Bx3_000 = Vc(BX3,k,j,i);
       Bx3_m00 = Vc(BX3,k,j,i-1);
       Bx3_0m0 = Vc(BX3,k,j-1,i);
-#endif
+}
 
 
       // define geometrical factors
-      D_EXPAND( d12 = d13 = TWO_F / (dx1(i-1)+dx1(i));  ,
-                d21 = d23 = TWO_F / (dx2(j-1)+dx2(j));  ,
-                d31 = d32 = TWO_F / (dx3(k-1)+dx3(k));  )
+      d12 = d13 = TWO_F / (dx1(i-1)+dx1(i));
+      if(ndim >= 2) {
+        d21 = d23 = TWO_F / (dx2(j-1)+dx2(j));
+      }
+      if(ndim == 3) {
+        d31 = d32 = TWO_F / (dx3(k-1)+dx3(k));
+      }
 
       [[maybe_unused]] real a13Bx3_000 = Bx3_000;
       [[maybe_unused]] real a13Bx3_m00 = Bx3_m00;
@@ -121,18 +127,18 @@ void Fluid<Phys>::CalcCurrent() {
       real s = FABS(sinx2(j));
       real sm = 0.5*(FABS(sinx2(j))+FABS(sinx2(j-1)));
 
-      D_EXPAND(d12 /= rm(i);   d13 /= rm(i);   ,
-              d21 /= rm(i);   d23 /= r(i)*sm;  ,
-              d32 /= r(i)*sm; d31 /= rm(i)*s;  )
+      d12 /= rm(i);   d13 /= rm(i);
+      if(ndim>=2) { d21 /= rm(i);   d23 /= r(i)*sm;  }
+      if(ndim==3) { d32 /= r(i)*sm; d31 /= rm(i)*s;  }
 
       a12Bx2_000 = Bx2_000 * r(i);
       a12Bx2_m00 = Bx2_m00 * r(i-1);
       a13Bx3_000 = Bx3_000 * r(i);
       a13Bx3_m00 = Bx3_m00 * r(i-1);
-    #if DIMENSIONS >= 2
+    if(ndim >= 2) {
       a23Bx3_000 = Bx3_000 * s;
       a23Bx3_0m0 = Bx3_0m0 * FABS(sinx2(j-1));
-    #endif
+    }
 
 #endif
 
@@ -159,20 +165,19 @@ void Fluid<Phys>::CalcCurrent() {
 
     // Compute actual current
 
-#if DIMENSIONS == 3
+if(ndim == 3) {
       Jx +=  - (Bx2_000 - Bx2_00m)*d32;
       Jy +=  + (Bx1_000 - Bx1_00m)*d31;
-#endif
-#if DIMENSIONS >= 2
+}
+if(ndim >= 2) {
       Jx += + (a23Bx3_000 - a23Bx3_0m0)*d23;
-#endif
+}
       Jy += - (a13Bx3_000 - a13Bx3_m00)*d13;
 
       Jz += (a12Bx2_000 - a12Bx2_m00)*d12;
 
-#if DIMENSIONS >= 2
+if(ndim >= 2)
       Jz += - (Bx1_000 - Bx1_0m0)*d21;
-#endif
 
       // Store the beast
       J(IDIR, k, j, i) = Jx;

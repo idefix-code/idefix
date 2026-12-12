@@ -193,6 +193,7 @@ void BragViscosity::AddBragViscousFlux(int dir, const real t, const IdefixArray4
   if(dir==KDIR) kend++;
 
   real etaBragConstant = this->etaBrag;
+  const int ndim = this->data->physics.ndim;   // captured by value in the kernel below
 
   idefix_for("ViscousFlux",kbeg, kend, jbeg, jend, ibeg, iend,
     KOKKOS_LAMBDA (int k, int j, int i) {
@@ -280,14 +281,9 @@ void BragViscosity::AddBragViscousFlux(int dir, const real t, const IdefixArray4
       #endif //GEOMETRY != CARTESIAN
 
       #if GEOMETRY == CYLINDRICAL
-        bbgradVC = D_EXPAND(
-                     biC*biC*dVxiC + biC*bjC*dVyiC + biC*bkC*(dVziC  - Vc(VX3,k,j,i)/x1(i)),
-                     bjC*biC*dVxjC + bjC*bjC*dVyjC + bjC*bkC*dVzjC + bkC*bkC*Vc(VX1,k,j,i)/x1(i),
-                     );
+        bbgradVC = biC*biC*dVxiC + biC*bjC*dVyiC + biC*bkC*(dVziC  - Vc(VX3,k,j,i)/x1(i)); if(ndim>=2) bbgradVC += bjC*biC*dVxjC + bjC*bjC*dVyjC + bjC*bkC*dVzjC + bkC*bkC*Vc(VX1,k,j,i)/x1(i);
 
-        divVC = D_EXPAND(dVxiC + Vc(VX1,k,j,i)/x1(i) ,
-                          + dVyjC ,
-                           );
+        divVC = dVxiC + Vc(VX1,k,j,i)/x1(i); if(ndim>=2) divVC += dVyjC;
         // No cylindrical geometry in 3D!
       #elif GEOMETRY == POLAR
         bbgradVC = EXPAND(
@@ -299,9 +295,7 @@ void BragViscosity::AddBragViscousFlux(int dir, const real t, const IdefixArray4
                                                                                 + bkC*bkC*dVzkC,
                   );
 
-        divVC = D_EXPAND(dVxiC + Vc(VX1,k,j,i)/x1(i) ,
-                         + 1./x1(i)*dVyjC ,
-                         + dVzkC);
+        divVC = dVxiC + Vc(VX1,k,j,i)/x1(i); if(ndim>=2) divVC += 1./x1(i)*dVyjC; if(ndim==3) divVC += dVzkC;
       #elif GEOMETRY == SPHERICAL
         real tan_1 = tanx2(j);
         real s_1 = sinx2(j);
@@ -355,7 +349,7 @@ void BragViscosity::AddBragViscousFlux(int dir, const real t, const IdefixArray4
 
         bi = BX_I;
         Bmag = BX_I*BX_I;
-        #if DIMENSIONS >= 2
+        if(ndim >= 2) {
           bj = BY_I;
           Bmag += BY_I*BY_I;
           if (haveSlopeLimiter) {
@@ -363,16 +357,16 @@ void BragViscosity::AddBragViscousFlux(int dir, const real t, const IdefixArray4
             dVxj = slopeLimiter(dVxj, slopeLimiter(SL_DY(Vc,VX1,k,j,i)/dx2(j), SL_DY(Vc,VX1,k,j,i - 1)/dx2(j)));
             dVyj = slopeLimiter(SL_DY(Vc,VX2,k,j + 1,i)/dx2(j+1), SL_DY(Vc,VX2,k,j + 1,i - 1)/dx2(j+1));
             dVyj = slopeLimiter(dVyj, slopeLimiter(SL_DY(Vc,VX2,k,j,i)/dx2(j), SL_DY(Vc,VX2,k,j,i - 1)/dx2(j)));
-            #if DIMENSIONS == 3
+            if(ndim == 3) {
               dVzj = slopeLimiter(SL_DY(Vc,VX3,k,j + 1,i)/dx2(j+1), SL_DY(Vc,VX3,k,j + 1,i - 1)/dx2(j+1));
               dVzj = slopeLimiter(dVzj, slopeLimiter(SL_DY(Vc,VX3,k,j,i)/dx2(j), SL_DY(Vc,VX3,k,j,i - 1)/dx2(j)));
-            #endif
+            }
           } else {
             EXPAND(  dVxj = D_DY_I(Vc,VX1)/dx2(j); ,
                      dVyj = D_DY_I(Vc,VX2)/dx2(j); ,
                      dVzj = D_DY_I(Vc,VX3)/dx2(j); )
           }
-          #if DIMENSIONS == 3
+          if(ndim == 3) {
             bk = BZ_I;
             Bmag += BZ_I*BZ_I;
             if (haveSlopeLimiter) {
@@ -387,8 +381,8 @@ void BragViscosity::AddBragViscousFlux(int dir, const real t, const IdefixArray4
                         dVyk = D_DZ_I(Vc,VX2)/dx3(k); ,
                         dVzk = D_DZ_I(Vc,VX3)/dx3(k); )
             }
-          #endif
-        #endif
+          }
+        }
         if(Bmag< 0.001*SMALL_NUMBER) {
           Bmag = sqrt(Bmag) + 0.000001*SMALL_NUMBER;
         } else {
@@ -417,14 +411,9 @@ void BragViscosity::AddBragViscousFlux(int dir, const real t, const IdefixArray4
         #endif // GEOMETRY != CARTESIAN
 
         #if GEOMETRY == CYLINDRICAL
-          bbgradV = D_EXPAND(
-                       bi*bi*dVxi + bi*bj*dVyi + bi*bk*(dVzi  - vx3i/x1l(i)),
-                       bj*bi*dVxj + bj*bj*dVyj + bj*bk*dVzj + bk*bk*vx1i/x1l(i),
-                       );
+          bbgradV = bi*bi*dVxi + bi*bj*dVyi + bi*bk*(dVzi  - vx3i/x1l(i)); if(ndim>=2) bbgradV += bj*bi*dVxj + bj*bj*dVyj + bj*bk*dVzj + bk*bk*vx1i/x1l(i);
 
-          divV = D_EXPAND(dVxi + vx1i/x1l(i) ,
-                            + dVyj ,
-                             );
+          divV = dVxi + vx1i/x1l(i); if(ndim>=2) divV += dVyj;
           // No cylindrical geometry in 3D!
 
           //cell-centered values for source terms
@@ -444,9 +433,7 @@ void BragViscosity::AddBragViscousFlux(int dir, const real t, const IdefixArray4
                                                                                   + bk*bk*dVzk,
                     );
 
-          divV = D_EXPAND(dVxi + vx1i/x1l(i) ,
-                           + 1./x1l(i)*dVyj ,
-                           + dVzk);
+          divV = dVxi + vx1i/x1l(i); if(ndim>=2) divV += 1./x1l(i)*dVyj; if(ndim==3) divV += dVzk;
 
           //cell-centered values for source terms
           tau_yyC = Pnor_parC*(bjC*bjC - 1./3.);
@@ -517,14 +504,14 @@ void BragViscosity::AddBragViscousFlux(int dir, const real t, const IdefixArray4
         if (haveSlopeLimiter) {
           dVxi = slopeLimiter(SL_DX(Vc,VX1,k,j,i + 1)/dx1(i+1), SL_DX(Vc,VX1,k,j - 1,i + 1)/dx1(i+1));
           dVxi = slopeLimiter(dVxi, slopeLimiter(SL_DX(Vc,VX1,k,j,i)/dx1(i), SL_DX(Vc,VX1,k,j - 1,i)/dx1(i)));
-          #if DIMENSIONS >= 2
+          if(ndim >= 2) {
             dVyi = slopeLimiter(SL_DX(Vc,VX2,k,j,i + 1)/dx1(i+1), SL_DX(Vc,VX2,k,j - 1,i + 1)/dx1(i+1));
             dVyi = slopeLimiter(dVyi, slopeLimiter(SL_DX(Vc,VX2,k,j,i)/dx1(i), SL_DX(Vc,VX2,k,j - 1,i)/dx1(i)));
-            #if DIMENSIONS == 3
+            if(ndim == 3) {
               dVzi = slopeLimiter(SL_DX(Vc,VX3,k,j,i + 1)/dx1(i+1), SL_DX(Vc,VX3,k,j - 1,i + 1)/dx1(i+1));
               dVzi = slopeLimiter(dVzi, slopeLimiter(SL_DX(Vc,VX3,k,j,i)/dx1(i), SL_DX(Vc,VX3,k,j - 1,i)/dx1(i)));
-            #endif
-          #endif
+            }
+          }
         } else {
         EXPAND(  dVxi = D_DX_J(Vc,VX1)/dx1(i); ,
                  dVyi = D_DX_J(Vc,VX2)/dx1(i); ,
@@ -533,13 +520,13 @@ void BragViscosity::AddBragViscousFlux(int dir, const real t, const IdefixArray4
 
         bi = BX_J;
         Bmag = BX_J*BX_J;
-        #if DIMENSIONS >= 2
+        if(ndim >= 2) {
           bj = BY_J;
           Bmag += BY_J*BY_J;
             EXPAND(  dVxj = D_DY_J(Vc,VX1)/dx2(j); ,
                      dVyj = D_DY_J(Vc,VX2)/dx2(j); ,
                      dVzj = D_DY_J(Vc,VX3)/dx2(j); )
-          #if DIMENSIONS == 3
+          if(ndim == 3) {
             bk = BZ_J;
             Bmag += BZ_J*BZ_J;
             if (haveSlopeLimiter) {
@@ -554,8 +541,8 @@ void BragViscosity::AddBragViscousFlux(int dir, const real t, const IdefixArray4
                         dVyk = D_DZ_J(Vc,VX2)/dx3(k); ,
                         dVzk = D_DZ_J(Vc,VX3)/dx3(k); )
             }
-          #endif
-        #endif
+          }
+        }
         if(Bmag< 0.001*SMALL_NUMBER) {
           Bmag = sqrt(Bmag) + 0.000001*SMALL_NUMBER;
         } else {
@@ -590,14 +577,9 @@ void BragViscosity::AddBragViscousFlux(int dir, const real t, const IdefixArray4
         #endif // GEOMETRY != CARTESIAN
 
         #if GEOMETRY == CYLINDRICAL
-          bbgradV = D_EXPAND(
-                       bi*bi*dVxi + bi*bj*dVyi + bi*bk*(dVzi  - vx3i/x1(i)),
-                       bj*bi*dVxj + bj*bj*dVyj + bj*bk*dVzj + bk*bk*vx1i/x1(i),
-                       );
+          bbgradV = bi*bi*dVxi + bi*bj*dVyi + bi*bk*(dVzi  - vx3i/x1(i)); if(ndim>=2) bbgradV += bj*bi*dVxj + bj*bj*dVyj + bj*bk*dVzj + bk*bk*vx1i/x1(i);
 
-          divV = D_EXPAND(dVxi + vx1i/x1(i) ,
-                            + dVyj ,
-                             );
+          divV = dVxi + vx1i/x1(i); if(ndim>=2) divV += dVyj;
           // No cylindrical geometry in 3D!
           // No source term along the z-axis in cylindrical/polar coordinates
           EXPAND( bragViscSrc(IDIR,k,j,i) = ZERO_F;  ,
@@ -613,9 +595,7 @@ void BragViscosity::AddBragViscousFlux(int dir, const real t, const IdefixArray4
                                                                                   + bk*bk*dVzk,
                     );
 
-          divV = D_EXPAND(dVxi + vx1i/x1(i) ,
-                           + 1./x1(i)*dVyj ,
-                           + dVzk);
+          divV = dVxi + vx1i/x1(i); if(ndim>=2) divV += 1./x1(i)*dVyj; if(ndim==3) divV += dVzk;
 
           // See Geoffroy's trick for curvature source terms in cylindrical/polar coordinates
           EXPAND( bragViscSrc(IDIR,k,j,i) = ZERO_F;  ,
@@ -727,7 +707,7 @@ void BragViscosity::AddBragViscousFlux(int dir, const real t, const IdefixArray4
 
         bi = BX_K;
         Bmag = BX_K*BX_K;
-        #if DIMENSIONS >= 2
+        if(ndim >= 2) {
           bj = BY_K;
           Bmag += BY_K*BY_K;
           if (haveSlopeLimiter) {
@@ -743,14 +723,14 @@ void BragViscosity::AddBragViscousFlux(int dir, const real t, const IdefixArray4
                      dVzj = D_DY_K(Vc,VX3)/dx2(j); )
           }
 
-          #if DIMENSIONS == 3
+          if(ndim == 3) {
               bk = BZ_K;
               Bmag += BZ_K*BZ_K;
               EXPAND (  dVxk = D_DZ_K(Vc,VX1)/dx3(k); ,
                         dVyk = D_DZ_K(Vc,VX2)/dx3(k); ,
                         dVzk = D_DZ_K(Vc,VX3)/dx3(k); )
-          #endif
-        #endif
+          }
+        }
         if(Bmag< 0.001*SMALL_NUMBER) {
           Bmag = sqrt(Bmag) + 0.000001*SMALL_NUMBER;
         } else {
@@ -784,14 +764,9 @@ void BragViscosity::AddBragViscousFlux(int dir, const real t, const IdefixArray4
         #endif // GEOMETRY != CARTESIAN
 
         #if GEOMETRY == CYLINDRICAL
-          bbgradV = D_EXPAND(
-                       bi*bi*dVxi + bi*bj*dVyi + bi*bk*(dVzi  - vx3i/x1(i)),
-                       bj*bi*dVxj + bj*bj*dVyj + bj*bk*dVzj + bk*bk*vx1i/x1(i),
-                       );
+          bbgradV = bi*bi*dVxi + bi*bj*dVyi + bi*bk*(dVzi  - vx3i/x1(i)); if(ndim>=2) bbgradV += bj*bi*dVxj + bj*bj*dVyj + bj*bk*dVzj + bk*bk*vx1i/x1(i);
 
-          divV = D_EXPAND(dVxi + vx1i/x1(i) ,
-                            + dVyj ,
-                             );
+          divV = dVxi + vx1i/x1(i); if(ndim>=2) divV += dVyj;
           // No cylindrical geometry in 3D!
           // See Geoffroy's trick for curvature source terms in cylindrical/polar coordinates
           bragViscSrc(IDIR,k,j,i) = ZERO_F;
@@ -807,9 +782,7 @@ void BragViscosity::AddBragViscousFlux(int dir, const real t, const IdefixArray4
                                                                                   + bk*bk*dVzk,
                     );
 
-          divV = D_EXPAND(dVxi + vx1i/x1(i) ,
-                           + 1./x1(i)*dVyj ,
-                           + dVzk);
+          divV = dVxi + vx1i/x1(i); if(ndim>=2) divV += 1./x1(i)*dVyj; if(ndim==3) divV += dVzk;
 
           // No source term along the z-axis in cylindrical/polar coordinates
           bragViscSrc(IDIR,k,j,i) = ZERO_F;

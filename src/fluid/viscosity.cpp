@@ -107,6 +107,7 @@ void Viscosity::EnrollViscousDiffusivity(ViscousDiffusivityFunc myFunc) {
 // and stored in this->viscSrc for later use (in calcRhs).
 void Viscosity::AddViscousFlux(int dir, const real t, const IdefixArray4D<real> &Flux) {
   [[maybe_unused]] const Physics &physics = this->physics;
+  const int ndim = physics.ndim;   // captured by value in the kernels below
   idfx::pushRegion("Viscosity::AddViscousFlux");
   IdefixArray4D<real> Vc = this->Vc;
   IdefixArray4D<real> viscSrc = this->viscSrc;
@@ -244,19 +245,25 @@ void Viscosity::AddViscousFlux(int dir, const real t, const IdefixArray4D<real> 
                   dVyi = D_DX_I(Vc,VX2)/dx1; ,
                   dVzi = D_DX_I(Vc,VX3)/dx1; )
 
-        #if DIMENSIONS >= 2
+        if(physics.ndim >= 2) {
           EXPAND(  dVxj = D_DY_I(Vc,VX1)/dx2; ,
                     dVyj = D_DY_I(Vc,VX2)/dx2; ,
                     dVzj = D_DY_I(Vc,VX3)/dx2; )
-          #if DIMENSIONS == 3
+          if(physics.ndim == 3) {
             dVxk = D_DZ_I(Vc,VX1)/dx3;
             dVyk = D_DZ_I(Vc,VX2)/dx3;
             dVzk = D_DZ_I(Vc,VX3)/dx3;
-          #endif
-        #endif
+          }
+        }
 
         #if GEOMETRY == CARTESIAN
-          divV = D_EXPAND(dVxi, + dVyj, + dVzk);
+                    divV = dVxi;
+          if(ndim >= 2) {
+            divV += dVyj;
+          }
+          if(ndim == 3) {
+            divV += dVzk;
+          }
 
           tau_xx = 2.0*eta1*dVxi + (eta2 - (2.0/3.0)*eta1)*divV;
           tau_xy = eta1*(dVxj + dVyi);
@@ -267,7 +274,13 @@ void Viscosity::AddViscousFlux(int dir, const real t, const IdefixArray4D<real> 
         #if GEOMETRY == CYLINDRICAL
           real one_dVr = x1(i)*FABS(x1(i))-x1(i-1)*FABS(x1(i-1));
           real drrVr = (Vc(VX1,k,j,i)*x1(i)- Vc(VX1,k,j,i-1)*FABS(x1(i-1)))*one_dVr;
-          divV = D_EXPAND( drrVr, + dVyj, +ZERO_F);
+                    divV = drrVr;
+          if(ndim >= 2) {
+            divV += dVyj;
+          }
+          if(ndim == 3) {
+            divV += ZERO_F;
+          }
 
           tau_xx = 2.0*eta1*drrVr + (eta2 - (2.0/3.0)*eta1)*divV;
           tau_xy = eta1*(dVxj + dVyi);
@@ -279,9 +292,10 @@ void Viscosity::AddViscousFlux(int dir, const real t, const IdefixArray4D<real> 
           tau_xz = eta1*(dVxk + dVzi);
 
           // compute tau_zz at cell center
-          divV = D_EXPAND(  0.5*(Vc(VX1,k,j,i+1) - Vc(VX1,k,j,i-1))/dx1 + Vc(VX1,k,j,i)/x1(i),
-                            +0.5*(Vc(VX2,k,j+1,i) - Vc(VX2,k,j-1,i))/dx2                      ,
-                                                                                                  );
+                    divV = 0.5*(Vc(VX1,k,j,i+1) - Vc(VX1,k,j,i-1))/dx1 + Vc(VX1,k,j,i)/x1(i);
+          if(ndim >= 2) {
+            divV += 0.5*(Vc(VX2,k,j+1,i) - Vc(VX2,k,j-1,i))/dx2;
+          }
           tau_zz = 2.0*etaC1*Vc(VX1,k,j,i)/x1(i) + (etaC2 - (2.0/3.0)*etaC1)*divV;
 
           EXPAND( viscSrc(IDIR,k,j,i) =  -tau_zz/x1(i);  ,
@@ -294,29 +308,39 @@ void Viscosity::AddViscousFlux(int dir, const real t, const IdefixArray4D<real> 
           real vx1i = 0.5*(Vc(VX1,k,j,i-1)+Vc(VX1,k,j,i));
           real vx2i = 0.5*(Vc(VX2,k,j,i-1)+Vc(VX2,k,j,i));
 
-          divV = D_EXPAND(vx1i/x1l(i) + dVxi, + dVyj/x1l(i), + dVzk);
+                    divV = vx1i/x1l(i) + dVxi;
+          if(ndim >= 2) {
+            divV += dVyj/x1l(i);
+          }
+          if(ndim == 3) {
+            divV += dVzk;
+          }
 
           tau_xx = 2.0*eta1*dVxi + (eta2 - (2.0/3.0)*eta1)*divV;
-          #if DIMENSIONS == 1
+          if(physics.ndim == 1) {
             tau_xy = eta1*dVyi;
-          #else
+          } else {
             tau_xy = eta1*(dVxj/x1l(i) + dVyi - vx2i/x1l(i));
-          #endif
+          }
           tau_xz = eta1*(dVxk + dVzi);
 
 
           // compute tau_yy at cell center
-          divV = D_EXPAND(  0.5*(Vc(VX1,k,j,i+1) - Vc(VX1,k,j,i-1))/dx1 + Vc(VX1,k,j,i)/x1(i),
-                            +0.5*(Vc(VX2,k,j+1,i) - Vc(VX2,k,j-1,i))/dx2/x1(i)                ,
-                            +0.5*(Vc(VX3,k+1,j,i) - Vc(VX3,k-1,j,i))/dx3                      );
+                    divV = 0.5*(Vc(VX1,k,j,i+1) - Vc(VX1,k,j,i-1))/dx1 + Vc(VX1,k,j,i)/x1(i);
+          if(ndim >= 2) {
+            divV += 0.5*(Vc(VX2,k,j+1,i) - Vc(VX2,k,j-1,i))/dx2/x1(i);
+          }
+          if(ndim == 3) {
+            divV += 0.5*(Vc(VX3,k+1,j,i) - Vc(VX3,k-1,j,i))/dx3;
+          }
 
-          #if DIMENSIONS == 1
+          if(physics.ndim == 1) {
             tau_yy = 2.0*etaC1*( Vc(VX1,k,j,i)/x1(i)) + (etaC2 - (2.0/3.0)*etaC1)*divV;
-          #else
+          } else {
             tau_yy = 2.0*etaC1*( 0.5*(Vc(VX2,k,j+1,i) - Vc(VX2,k,j-1,i))/dx2/x1(i)
                                 + Vc(VX1,k,j,i)/x1(i))
                                 + (etaC2 - (2.0/3.0)*etaC1)*divV;
-          #endif
+          }
           EXPAND( viscSrc(IDIR,k,j,i) =  -tau_yy/x1(i);  ,
                   viscSrc(JDIR,k,j,i) = ZERO_F;          ,
                   viscSrc(KDIR,k,j,i) = ZERO_F;          )
@@ -340,9 +364,13 @@ void Viscosity::AddViscousFlux(int dir, const real t, const IdefixArray4D<real> 
 
           real vx1i = 0.5*(Vc(VX1,k,j,i-1)+Vc(VX1,k,j,i));
           real vx2i = 0.5*(Vc(VX2,k,j,i-1)+Vc(VX2,k,j,i));
-          divV = D_EXPAND(2.0*vx1i/x1l(i) + dVxi,
-                          + dVyj/x1l(i) + tan_1*vx2i/x1l(i),
-                          + dVzk/x1l(i)*s_1 );
+                    divV = 2.0*vx1i/x1l(i) + dVxi;
+          if(ndim >= 2) {
+            divV += dVyj/x1l(i) + tan_1*vx2i/x1l(i);
+          }
+          if(ndim == 3) {
+            divV += dVzk/x1l(i)*s_1;
+          }
 
           tau_xx = 2.0*eta1*dVxi + (eta2 - (2.0/3.0)*eta1)*divV;
 
@@ -356,22 +384,26 @@ void Viscosity::AddViscousFlux(int dir, const real t, const IdefixArray4D<real> 
 
           // Compute tau_yy and tau_zz at cell center
 
-          divV = D_EXPAND( 0.5*(Vc(VX1,k,j,i+1) - Vc(VX1,k,j,i-1))/dx1 + 2.0*Vc(VX1,k,j,i)/x1(i),
-                            +0.5*(Vc(VX2,k,j+1,i) - Vc(VX2,k,j-1,i))/dx2/x1(i)
-                            +Vc(VX2,k,j,i)/x1(i)*tan_1                                        ,
-                            +0.5*(Vc(VX3,k+1,j,i) - Vc(VX3,k-1,j,i))/dx3/x1(i)*s_1 );
+                    divV = 0.5*(Vc(VX1,k,j,i+1) - Vc(VX1,k,j,i-1))/dx1 + 2.0*Vc(VX1,k,j,i)/x1(i);
+          if(ndim >= 2) {
+            divV += 0.5*(Vc(VX2,k,j+1,i) - Vc(VX2,k,j-1,i))/dx2/x1(i)
+                                                        +Vc(VX2,k,j,i)/x1(i)*tan_1;
+          }
+                            if(ndim == 3) {
+                              divV += 0.5*(Vc(VX3,k+1,j,i) - Vc(VX3,k-1,j,i))/dx3/x1(i)*s_1;
+                            }
 
           tau_yy = Vc(VX1,k,j,i)/x1(i);
-          #if DIMENSIONS >= 2
+          if(physics.ndim >= 2) {
             tau_yy += 0.5*(Vc(VX2,k,j+1,i) - Vc(VX2,k,j-1,i))/dx2/x1(i);
-          #endif
+          }
           tau_yy = 2.0*etaC1*tau_yy + (etaC2-2.0/3.0*etaC1)*divV;
 
           tau_zz = Vc(VX1,k,j,i)/x1(i);
           tau_zz += Vc(VX2,k,j,i)*tan_1/x1(i);
-          #if DIMENSIONS == 3
+          if(physics.ndim == 3) {
             tau_zz += 0.5*(Vc(VX3,k+1,j,i) - Vc(VX3,k-1,j,i))/dx3/x1(i)*s_1;
-          #endif
+          }
           tau_zz = 2.0*etaC1*tau_zz + (etaC2-2.0/3.0*etaC1)*divV;
 
           EXPAND( viscSrc(IDIR,k,j,i) =  -(tau_yy + tau_zz)/x1(i);  ,
@@ -394,17 +426,21 @@ void Viscosity::AddViscousFlux(int dir, const real t, const IdefixArray4D<real> 
             // fetch fargo velocity when required and substract from vxj since
             // energy equation is computed for the deviations
             [[maybe_unused]] real meanV = 0.0;
-            #if (GEOMETRY == POLAR || GEOMETRY == CARTESIAN) && DIMENSIONS >=2
+            #if GEOMETRY == POLAR || GEOMETRY == CARTESIAN
+if(ndim >= 2) {
               if(fargoType==Fargo::userdef) {
                 meanV = HALF_F*(fargoVelocity(k,i-1)+fargoVelocity(k,i));
               } else if(fargoType==Fargo::shearingbox) {
                 meanV = sbS * x1l(i);
               }
               vx2 = vx2 - meanV;
-            #elif GEOMETRY == SPHERICAL && DIMENSIONS ==3
+            }
+#elif GEOMETRY == SPHERICAL
+if(ndim == 3) {
               meanV = fargoVelocity(j,i);
               vx3 = vx3 - meanV;
-            #endif
+            }
+#endif
           }
 
           Flux(ENG, k, j, i) -= EXPAND(   vx1*tau_xx  ,
@@ -486,14 +522,20 @@ void Viscosity::AddViscousFlux(int dir, const real t, const IdefixArray4D<real> 
                 dVyj = D_DY_J(Vc,VX2)/dx2; ,
                 dVzj = D_DY_J(Vc,VX3)/dx2; )
 
-      #if DIMENSIONS == 3
+      if(physics.ndim == 3) {
         dVxk = D_DZ_J(Vc,VX1)/dx3;
         dVyk = D_DZ_J(Vc,VX2)/dx3;
         dVzk = D_DZ_J(Vc,VX3)/dx3;
-      #endif
+      }
 
       #if GEOMETRY == CARTESIAN
-        divV = D_EXPAND(dVxi, + dVyj, + dVzk);
+                divV = dVxi;
+        if(ndim >= 2) {
+          divV += dVyj;
+        }
+        if(ndim == 3) {
+          divV += dVzk;
+        }
 
         tau_xy = eta1*(dVxj+dVyi);
         tau_yy = 2.0*eta1*dVyj + (eta2 - (2.0/3.0)*eta1)*divV;
@@ -503,13 +545,19 @@ void Viscosity::AddViscousFlux(int dir, const real t, const IdefixArray4D<real> 
       #if GEOMETRY == CYLINDRICAL
         real vx1i = 0.5*(Vc(VX1,k,j-1,i)+Vc(VX1,k,j,i));
 
-        divV = D_EXPAND(vx1i/x1(i) + dVxi, + dVyj, +0.0);
+                divV = vx1i/x1(i) + dVxi;
+        if(ndim >= 2) {
+          divV += dVyj;
+        }
+        if(ndim == 3) {
+          divV += 0.0;
+        }
 
         tau_xy = eta1*(dVxj+dVyi);
         tau_yy = 2.0*eta1*dVyj + (eta2 - (2.0/3.0)*eta1)*divV;
-        #if DIMENSIONS == 3
+        if(physics.ndim == 3) {
         tau_yz = eta1*(dVyk);
-        #endif
+        }
 
         // no source term
         EXPAND( viscSrc(IDIR,k,j,i) = ZERO_F;  ,
@@ -521,7 +569,13 @@ void Viscosity::AddViscousFlux(int dir, const real t, const IdefixArray4D<real> 
         real vx1i = 0.5*(Vc(VX1,k,j-1,i)+Vc(VX1,k,j,i));
         real vx2i = 0.5*(Vc(VX2,k,j-1,i)+Vc(VX2,k,j,i));
 
-        divV = D_EXPAND(vx1i/x1(i) + dVxi, + dVyj/x1(i), + dVzk);
+                divV = vx1i/x1(i) + dVxi;
+        if(ndim >= 2) {
+          divV += dVyj/x1(i);
+        }
+        if(ndim == 3) {
+          divV += dVzk;
+        }
 
         tau_xy = eta1*(dVxj/x1(i)+dVyi - vx2i/x1(i));
         tau_yy = 2.0*eta1*(dVyj/x1(i) + vx1i/x1(i)) + (eta2 - (2.0/3.0)*eta1)*divV;
@@ -554,10 +608,14 @@ void Viscosity::AddViscousFlux(int dir, const real t, const IdefixArray4D<real> 
         real vx1i = 0.5*(Vc(VX1,k,j-1,i)+Vc(VX1,k,j,i));
         real vx2i = 0.5*(Vc(VX2,k,j-1,i)+Vc(VX2,k,j,i));
 
-        divV = D_EXPAND( 2.0*vx1i/x1(i) + dVxi,
-                        + (sinx2(j)*Vc(VX2,k,j,i) - FABS(sinx2(j-1))*Vc(VX2,k,j-1,i))/x1(i)
-                          *one_dmu(j) ,
-                        + dVzk/x1(i)*s_1 );
+                divV = 2.0*vx1i/x1(i) + dVxi;
+        if(ndim >= 2) {
+          divV += (sinx2(j)*Vc(VX2,k,j,i) - FABS(sinx2(j-1))*Vc(VX2,k,j-1,i))/x1(i)
+                                                    *one_dmu(j);
+        }
+                          if(ndim == 3) {
+                            divV += dVzk/x1(i)*s_1;
+                          }
 
         // tau_xy is initially cell centered since it is involved in the source term
         tau_xy = etaC1*( 0.5*(Vc(VX1,k,j+1,i)-Vc(VX1,k,j-1,i))/x1(i)/dx2
@@ -567,9 +625,9 @@ void Viscosity::AddViscousFlux(int dir, const real t, const IdefixArray4D<real> 
 
         tau_yz = dVzj/x1(i);
         tau_yz += -tan_1/x1(i)*0.5*(Vc(VX3,k,j-1,i)+Vc(VX3,k,j,i));
-        #if DIMENSIONS == 3
+        if(physics.ndim == 3) {
           tau_yz += s_1/x1(i)*dVyk;
-        #endif
+        }
         tau_yz *= eta1;
 
         // Compute cell-centered divV & sources terms
@@ -589,16 +647,20 @@ void Viscosity::AddViscousFlux(int dir, const real t, const IdefixArray4D<real> 
           s_1 = ONE_F/s_1;
         }
 
-        divV = D_EXPAND( 0.5*(Vc(VX1,k,j,i+1) - Vc(VX1,k,j,i-1))/dx1 + 2.0*Vc(VX1,k,j,i)/x1(i),
-                          +0.5*(Vc(VX2,k,j+1,i) - Vc(VX2,k,j-1,i))/dx2/x1(i)
-                          +Vc(VX2,k,j,i)/x1(i)*tan_1                                              ,
-                          +0.5*(Vc(VX3,k+1,j,i) - Vc(VX3,k-1,j,i))/dx3/x1(i)*s_1 );
+                divV = 0.5*(Vc(VX1,k,j,i+1) - Vc(VX1,k,j,i-1))/dx1 + 2.0*Vc(VX1,k,j,i)/x1(i);
+        if(ndim >= 2) {
+          divV += 0.5*(Vc(VX2,k,j+1,i) - Vc(VX2,k,j-1,i))/dx2/x1(i)
+                                                    +Vc(VX2,k,j,i)/x1(i)*tan_1;
+        }
+                          if(ndim == 3) {
+                            divV += 0.5*(Vc(VX3,k+1,j,i) - Vc(VX3,k-1,j,i))/dx3/x1(i)*s_1;
+                          }
 
         tau_zz = Vc(VX1,k,j,i)/x1(i);
         tau_zz += Vc(VX2,k,j,i)/x1(i)*tan_1;
-        #if DIMENSIONS == 3
+        if(physics.ndim == 3) {
           tau_zz += 0.5*(Vc(VX3,k+1,j,i) - Vc(VX3,k-1,j,i))/dx3/x1(i)*s_1;
-        #endif
+        }
         tau_zz = 2*eta1*tau_zz + (eta2-2.0/3.0*eta1)*divV;
 
         EXPAND( viscSrc(IDIR,k,j,i) = ZERO_F;  ,
@@ -625,17 +687,21 @@ void Viscosity::AddViscousFlux(int dir, const real t, const IdefixArray4D<real> 
             // fetch fargo velocity when required and substract from vxj since
             // energy equation is computed for the deviations
             [[maybe_unused]] real meanV = 0.0;
-            #if (GEOMETRY == POLAR || GEOMETRY == CARTESIAN) && DIMENSIONS >=2
+            #if GEOMETRY == POLAR || GEOMETRY == CARTESIAN
+if(ndim >= 2) {
               if(fargoType==Fargo::userdef) {
                 meanV = fargoVelocity(k,i);
               } else if(fargoType==Fargo::shearingbox) {
                 meanV = sbS * x1(i);
               }
               vx2 = vx2 - meanV;
-            #elif GEOMETRY == SPHERICAL && DIMENSIONS ==3
+            }
+#elif GEOMETRY == SPHERICAL
+if(ndim == 3) {
               meanV = HALF_F*(fargoVelocity(j,i)+fargoVelocity(j-1,i));
               vx3 = vx3 - meanV;
-            #endif
+            }
+#endif
           }
 
           Flux(ENG, k, j, i) -= EXPAND(   vx1*tau_xy  ,
@@ -791,17 +857,21 @@ void Viscosity::AddViscousFlux(int dir, const real t, const IdefixArray4D<real> 
             // fetch fargo velocity when required and substract from vxj since
             // energy equation is computed for the deviations
             [[maybe_unused]] real meanV = 0.0;
-            #if (GEOMETRY == POLAR || GEOMETRY == CARTESIAN) && DIMENSIONS >=2
+            #if GEOMETRY == POLAR || GEOMETRY == CARTESIAN
+if(ndim >= 2) {
               if(fargoType==Fargo::userdef) {
                 meanV = HALF_F*(fargoVelocity(k-1,i)+fargoVelocity(k,i));
               } else if(fargoType==Fargo::shearingbox) {
                 meanV = sbS * x1l(i);
               }
               vx2 = vx2 - meanV;
-            #elif GEOMETRY == SPHERICAL && DIMENSIONS ==3
+            }
+#elif GEOMETRY == SPHERICAL
+if(ndim == 3) {
               meanV = fargoVelocity(j,i);
               vx3 = vx3 - meanV;
-            #endif
+            }
+#endif
           }
 
           Flux(ENG, k, j, i) -= EXPAND(   vx1*tau_xz  ,
@@ -810,7 +880,7 @@ void Viscosity::AddViscousFlux(int dir, const real t, const IdefixArray4D<real> 
       }
 
       real locdmax = (FMAX(eta1,eta2))/(0.5*(Vc(RHO,k,j,i)+Vc(RHO,k-1,j,i)));
-      dMax(k,j,i) = FMAX(dMax(k,j,i),locdmax);;
+      dMax(k,j,i) = FMAX(dMax(k,j,i),locdmax);
     });
   }
 

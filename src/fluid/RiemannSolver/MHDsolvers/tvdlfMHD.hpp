@@ -28,6 +28,8 @@
 template <typename Phys>
 template<const int DIR, typename KP>
 void RiemannSolver<Phys>::TvdlfMHD(IdefixArray4D<real> &Flux) {
+  [[maybe_unused]] const Physics &physics = this->physics;
+  const int ndim = physics.ndim;
   idfx::pushRegion("RiemannSolver::TVDLF_MHD");
 
   using EMF = ConstrainedTransport<Phys>;
@@ -38,16 +40,8 @@ void RiemannSolver<Phys>::TvdlfMHD(IdefixArray4D<real> &Flux) {
 
   // extension in perp to the direction of integration, as required by CT.
   constexpr int iextend = (DIR==IDIR) ? 0 : 1;
-  #if DIMENSIONS > 1
-    constexpr int jextend = (DIR==JDIR) ? 0 : 1;
-  #else
-    constexpr int jextend = 0;
-  #endif
-  #if DIMENSIONS > 2
-    constexpr int kextend = (DIR==KDIR) ? 0 : 1;
-  #else
-    constexpr int kextend = 0;
-  #endif
+  const int jextend = (DIR==JDIR || ndim<=1) ? 0 : 1;
+  const int kextend = (DIR==KDIR || ndim<=2) ? 0 : 1;
 
   IdefixArray4D<real> Vc = this->Vc;
   IdefixArray4D<real> Vs = this->Vs;
@@ -80,11 +74,7 @@ void RiemannSolver<Phys>::TvdlfMHD(IdefixArray4D<real> &Flux) {
 
   switch(DIR) {
     case(IDIR):
-      D_EXPAND(
-                st = -ONE_F;  ,
-                  ,
-
-                sb = +ONE_F;  )
+      st = -ONE_F; sb = +ONE_F;
 
       Et = hydro->emf->ezi;
       Eb = hydro->emf->eyi;
@@ -97,15 +87,11 @@ void RiemannSolver<Phys>::TvdlfMHD(IdefixArray4D<real> &Flux) {
       dL = hydro->emf->dxL;
       dR = hydro->emf->dxR;
 
-#if DIMENSIONS >= 2
       break;
 
     case(JDIR):
-      D_EXPAND(
-                st = +ONE_F;  ,
-                              ,
-
-                sb = -ONE_F;  )
+      st = +ONE_F;
+      if(ndim==3) sb = -ONE_F;  // D_EXPAND legacy: sb only set in 3D
 
       Et = hydro->emf->ezj;
       Eb = hydro->emf->exj;
@@ -118,17 +104,11 @@ void RiemannSolver<Phys>::TvdlfMHD(IdefixArray4D<real> &Flux) {
       dL = hydro->emf->dyL;
       dR = hydro->emf->dyR;
 
-#endif
-#if DIMENSIONS == 3
       break;
 
     case(KDIR):
 
-      D_EXPAND(
-
-                st = -ONE_F;  ,
-                  ,
-                sb = +ONE_F;  )
+      st = -ONE_F; sb = +ONE_F;
 
       Et = hydro->emf->eyk;
       Eb = hydro->emf->exk;
@@ -140,7 +120,6 @@ void RiemannSolver<Phys>::TvdlfMHD(IdefixArray4D<real> &Flux) {
 
       dL = hydro->emf->dzL;
       dR = hydro->emf->dzR;
-#endif
       break;
 
     default:
@@ -240,15 +219,15 @@ if constexpr(KP::haveEnergy) {
       // 7-- Store the flux in the emf components
       if (emfAverage==EMF::arithmetic
                 || emfAverage==EMF::uct0) {
-        K_StoreEMF<DIR,KP>(i,j,k,st,sb,Flux,Et,Eb);
+        K_StoreEMF<DIR,KP>(i,j,k,st,sb,Flux,Et,Eb,ndim);
       } else if (emfAverage==EMF::uct_contact) {
-        K_StoreContact<DIR,KP>(i,j,k,st,sb,Flux,Et,Eb,SV);
+        K_StoreContact<DIR,KP>(i,j,k,st,sb,Flux,Et,Eb,SV,ndim);
       } else if (emfAverage==EMF::uct_hll) {
-        K_StoreHLL<DIR,KP>(i,j,k,st,sb,sl,sr,vL,vR,Et,Eb,aL,aR,dL,dR);
+        K_StoreHLL<DIR,KP>(i,j,k,st,sb,sl,sr,vL,vR,Et,Eb,aL,aR,dL,dR,ndim);
       }
       /*else if (emfAverage==EMF::uct_hlld) {
         // We do not have the Alfven speed in the HLL solver
-        K_StoreHLLD<DIR,KP>(i,j,k,st,sb,c2Iso,sl,sr,vL,vR,uL,uR,Et,Eb,aL,aR,dL,dR);
+        K_StoreHLLD<DIR,KP>(i,j,k,st,sb,c2Iso,sl,sr,vL,vR,uL,uR,Et,Eb,aL,aR,dL,dR,ndim);
       } */
   });
 

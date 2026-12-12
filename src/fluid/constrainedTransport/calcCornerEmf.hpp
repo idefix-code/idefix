@@ -22,9 +22,10 @@
 // Compute Corner EMFs from the one stored in the Riemann step
 template<typename Phys>
 void ConstrainedTransport<Phys>::CalcCornerEMF(real t) {
+  const int ndim = physics.ndim;
   idfx::pushRegion("ConstrainedTransport::CalcCornerEMF");
 
-if( physics.mhd && DIMENSIONS >= 2) {
+if( physics.mhd && ndim >= 2) {
   if(averaging==arithmetic) {
     CalcArithmeticAverage();
   }
@@ -50,6 +51,7 @@ if( physics.mhd && DIMENSIONS >= 2) {
 template<typename Phys>
 void ConstrainedTransport<Phys>::CalcArithmeticAverage() {
   [[maybe_unused]] const Physics &physics = this->physics;
+  const int ndim = physics.ndim;
   idfx::pushRegion("ConstrainedTransport::CalcCornerEMF");
 
   // Corned EMFs
@@ -65,23 +67,23 @@ void ConstrainedTransport<Phys>::CalcArithmeticAverage() {
   IdefixArray3D<real> ezi = this->ezi;
   IdefixArray3D<real> ezj = this->ezj;
 
-  if( physics.mhd && DIMENSIONS >= 2) {
+  if( physics.mhd && ndim >= 2) {
   idefix_for("CalcArithmeticAverage",
-            data->beg[KDIR],data->end[KDIR]+KOFFSET,
-            data->beg[JDIR],data->end[JDIR]+JOFFSET,
-            data->beg[IDIR],data->end[IDIR]+IOFFSET,
+            data->beg[KDIR],data->end[KDIR]+dirOffset(KDIR,ndim),
+            data->beg[JDIR],data->end[JDIR]+dirOffset(JDIR,ndim),
+            data->beg[IDIR],data->end[IDIR]+dirOffset(IDIR,ndim),
     KOKKOS_LAMBDA (int k, int j, int i) {
                   // CT_EMF_ArithmeticAverage (emf, 0.25);
       real w = ONE_FOURTH_F;
-    #if DIMENSIONS == 3
+    if(ndim == 3) {
       ex(k,j,i) = w * (exj(k,j,i) + exj(k-1,j,i) + exk(k,j,i) + exk(k,j-1,i));
       ey(k,j,i) = w * (eyi(k,j,i) + eyi(k-1,j,i) + eyk(k,j,i) + eyk(k,j,i-1));
-    #endif
-    #if DIMENSIONS >= 2
+    }
+    if(ndim >= 2) {
       ez(k,j,i) = w * (ezi(k,j,i) + ezi(k,j-1,i) + ezj(k,j,i) + ezj(k,j,i-1));
-    #else
+    } else {
       ez(k,j,i) = w * (TWO_F*ezi(k,j,i) + ezj(k,j,i) + ezj(k,j,i-1));
-    #endif
+    }
     });
 }
 
@@ -91,6 +93,7 @@ void ConstrainedTransport<Phys>::CalcArithmeticAverage() {
 template<typename Phys>
 void ConstrainedTransport<Phys>::CalcCellCenteredEMF() {
   [[maybe_unused]] const Physics &physics = this->physics;
+  const int ndim = physics.ndim;
   idfx::pushRegion("ConstrainedTransport::CalcCellCenteredEMF");
   IdefixArray4D<real> Vc = hydro->Vc;
     // cell-centered EMFs
@@ -98,7 +101,7 @@ void ConstrainedTransport<Phys>::CalcCellCenteredEMF() {
   IdefixArray3D<real> Ex2 = this->Ex2;
   IdefixArray3D<real> Ex3 = this->Ex3;
 
-if( physics.mhd && DIMENSIONS >= 2) {
+if( physics.mhd && ndim >= 2) {
   idefix_for("CalcCenterEMF",
             0,data->np_tot[KDIR],
             0,data->np_tot[JDIR],
@@ -120,10 +123,10 @@ if( physics.mhd && DIMENSIONS >= 2) {
 
       // -- Compute inductive electric field
 
-    #if DIMENSIONS == 3
+    if(ndim == 3) {
       Ex1(k,j,i) = (vx3*Bx2 - vx2*Bx3);
       Ex2(k,j,i) = (vx1*Bx3 - vx3*Bx1);
-    #endif
+    }
       Ex3(k,j,i) = (vx2*Bx1 - vx1*Bx2);
     }
   );
@@ -135,6 +138,7 @@ if( physics.mhd && DIMENSIONS >= 2) {
 template<typename Phys>
 void ConstrainedTransport<Phys>::CalcUCT0Average() {
   [[maybe_unused]] const Physics &physics = this->physics;
+  const int ndim = physics.ndim;
   idfx::pushRegion("ConstrainedTransport::CalcUCT0Average");
     // Corned EMFs
   IdefixArray3D<real> ex = this->ex;
@@ -154,13 +158,13 @@ void ConstrainedTransport<Phys>::CalcUCT0Average() {
   IdefixArray3D<real> Ex2 = this->Ex2;
   IdefixArray3D<real> Ex3 = this->Ex3;
 
-if( physics.mhd && DIMENSIONS >= 2) {
+if( physics.mhd && ndim >= 2) {
   idefix_for("CalcUCT0FaceCentered",
-              data->beg[KDIR]-KOFFSET,data->end[KDIR]+KOFFSET,
-              data->beg[JDIR]-JOFFSET,data->end[JDIR]+JOFFSET,
-              data->beg[IDIR]-IOFFSET,data->end[IDIR]+IOFFSET,
+              data->beg[KDIR]-dirOffset(KDIR,ndim),data->end[KDIR]+dirOffset(KDIR,ndim),
+              data->beg[JDIR]-dirOffset(JDIR,ndim),data->end[JDIR]+dirOffset(JDIR,ndim),
+              data->beg[IDIR]-dirOffset(IDIR,ndim),data->end[IDIR]+dirOffset(IDIR,ndim),
       KOKKOS_LAMBDA (int k, int j, int i) {
-      #if DIMENSIONS == 3
+      if(ndim == 3) {
         exj(k,j,i) *= TWO_F;
         exk(k,j,i) *= TWO_F;
         eyi(k,j,i) *= TWO_F;
@@ -171,7 +175,7 @@ if( physics.mhd && DIMENSIONS >= 2) {
 
         eyi(k,j,i) -= HALF_F*(Ex2(k,j,i-1) + Ex2(k,j,i));
         eyk(k,j,i) -= HALF_F*(Ex2(k-1,j,i) + Ex2(k,j,i));
-      #endif
+      }
         ezi(k,j,i) *= TWO_F;
         ezj(k,j,i) *= TWO_F;
         ezi(k,j,i) -= HALF_F*(Ex3(k,j,i-1) + Ex3(k,j,i));
@@ -180,21 +184,21 @@ if( physics.mhd && DIMENSIONS >= 2) {
     );
 
   idefix_for("CalcUCT0CornerEMF",
-            data->beg[KDIR],data->end[KDIR]+KOFFSET,
-            data->beg[JDIR],data->end[JDIR]+JOFFSET,
-            data->beg[IDIR],data->end[IDIR]+IOFFSET,
+            data->beg[KDIR],data->end[KDIR]+dirOffset(KDIR,ndim),
+            data->beg[JDIR],data->end[JDIR]+dirOffset(JDIR,ndim),
+            data->beg[IDIR],data->end[IDIR]+dirOffset(IDIR,ndim),
     KOKKOS_LAMBDA (int k, int j, int i) {
       // CT_EMF_ArithmeticAverage (emf, 0.25);
       const real w = ONE_FOURTH_F;
-    #if DIMENSIONS == 3
+    if(ndim == 3) {
       ex(k,j,i) = w * (exj(k,j,i) + exj(k-1,j,i) + exk(k,j,i) + exk(k,j-1,i));
       ey(k,j,i) = w * (eyi(k,j,i) + eyi(k-1,j,i) + eyk(k,j,i) + eyk(k,j,i-1));
-    #endif
-    #if DIMENSIONS >= 2
+    }
+    if(ndim >= 2) {
       ez(k,j,i) = w * (ezi(k,j,i) + ezi(k,j-1,i) + ezj(k,j,i) + ezj(k,j,i-1));
-    #else
+    } else {
       ez(k,j,i) = w * (TWO_F*ezi(k,j,i) + ezj(k,j,i) + ezj(k,j,i-1));
-    #endif
+    }
     }
   );
 }
@@ -204,6 +208,7 @@ if( physics.mhd && DIMENSIONS >= 2) {
 template<typename Phys>
 void ConstrainedTransport<Phys>::CalcContactAverage() {
   [[maybe_unused]] const Physics &physics = this->physics;
+  const int ndim = physics.ndim;
   idfx::pushRegion("ConstrainedTransport::CalcContactAverage");
         // Corned EMFs
   IdefixArray3D<real> ex = this->ex;
@@ -228,11 +233,11 @@ void ConstrainedTransport<Phys>::CalcContactAverage() {
   IdefixArray3D<real> wsy = this->svy;
   IdefixArray3D<real> wsz = this->svz;
 
-if( physics.mhd && DIMENSIONS >= 2) {
+if( physics.mhd && ndim >= 2) {
   idefix_for("EMF_Integrate_to_Corner",
-            data->beg[KDIR],data->end[KDIR]+KOFFSET,
-            data->beg[JDIR],data->end[JDIR]+JOFFSET,
-            data->beg[IDIR],data->end[IDIR]+IOFFSET,
+            data->beg[KDIR],data->end[KDIR]+dirOffset(KDIR,ndim),
+            data->beg[JDIR],data->end[JDIR]+dirOffset(JDIR,ndim),
+            data->beg[IDIR],data->end[IDIR]+dirOffset(IDIR,ndim),
     KOKKOS_LAMBDA (int k, int j, int i) {
       real ez_l2 = (1-wsx(k,j-1,i)) * (ezj(k,j,i)   - Ex3(k,j-1,i)) +
                    (  wsx(k,j-1,i)) * (ezj(k,j,i-1) - Ex3(k,j-1,i-1));
@@ -246,15 +251,20 @@ if( physics.mhd && DIMENSIONS >= 2) {
       real ez_r1 = (1-wsy(k,j,i)) * (ezi(k,j,i)   - Ex3(k,j,i)) +
                    (  wsy(k,j,i)) * (ezi(k,j-1,i) - Ex3(k,j-1,i));
 
-      ez(k,j,i) = ONE_FOURTH_F * (ez_l2 + ez_r2 + ez_l1 + ez_r1 +
-                        #if DIMENSIONS >= 2
-                          ezi(k,j,i) + ezi(k,j-1,i) + ezj(k,j,i) + ezj(k,j,i-1)
-                        #else
-                          TWO_F*ezi(k,j,i) + ezj(k,j,i) + ezj(k,j,i-1)
-                        #endif
-                        );
+      real ez_sum = ez_l2 + ez_r2 + ez_l1 + ez_r1;
+      if(ndim >= 2) {
+        ez_sum += ezi(k,j,i);
+        ez_sum += ezi(k,j-1,i);
+        ez_sum += ezj(k,j,i);
+        ez_sum += ezj(k,j,i-1);
+      } else {
+        ez_sum += TWO_F*ezi(k,j,i);
+        ez_sum += ezj(k,j,i);
+        ez_sum += ezj(k,j,i-1);
+      }
+      ez(k,j,i) = ONE_FOURTH_F * ez_sum;
 
-      #if DIMENSIONS == 3
+      if(ndim == 3) {
         real ex_l3 = (1-wsy(k-1,j,i)) * (exk(k,j,i)   - Ex1(k-1,j,i)) +
                      (  wsy(k-1,j,i)) * (exk(k,j-1,i) - Ex1(k-1,j-1,i));
 
@@ -284,29 +294,25 @@ if( physics.mhd && DIMENSIONS >= 2) {
 
         ey(k,j,i) = ONE_FOURTH_F * (ey_l3 + ey_r3 + ey_l1 + ey_r1 +
                             eyi(k,j,i) + eyi(k-1,j,i) + eyk(k,j,i) + eyk(k,j,i-1));
-
-
-      #endif
+      }
     });
 
   /*
   idefix_for("EMF_Integrate to Corner",
-            data->beg[KDIR]-KOFFSET,data->end[KDIR]+KOFFSET,
-            data->beg[JDIR]-JOFFSET,data->end[JDIR]+JOFFSET,
-            data->beg[IDIR]-IOFFSET,data->end[IDIR]+IOFFSET,
+            data->beg[KDIR]-dirOffset(KDIR,ndim),data->end[KDIR]+dirOffset(KDIR,ndim),
+            data->beg[JDIR]-dirOffset(JDIR,ndim),data->end[JDIR]+dirOffset(JDIR,ndim),
+            data->beg[IDIR]-dirOffset(IDIR,ndim),data->end[IDIR]+dirOffset(IDIR,ndim),
     KOKKOS_LAMBDA (int k, int j, int i) {
       [[maybe_unused]] int iu, ju, ku;
-      D_EXPAND( int sx;  ,
-                int sy;  ,
-                int sz;  )
+            int sx;
+      if(ndim>=2) { int sy; } if(ndim==3) { int sz; };
 
-      D_EXPAND( sx = svx(k,j,i);  ,
-                sy = svy(k,j,i);  ,
-                sz = svz(k,j,i);  )
+            sx = svx(k,j,i);
+      if(ndim>=2) { sy = svy(k,j,i); } if(ndim==3) { sz = svz(k,j,i); };
 
-      D_EXPAND( iu = sx > 0 ? i-1:i;  ,  // -- upwind index
-                ju = sy > 0 ? j-1:j;  ,
-                ku = sz > 0 ? k-1:k;  )
+            iu = sx > 0 ? i-1:i;
+      if(ndim>=2) { // -- upwind index;
+                ju = sy > 0 ? j-1:j; } if(ndim==3) { ku = sz > 0 ? k-1:k; }
 
       // Span X - Faces:    dEz/dy, dEy/dz
       // Reminder:
@@ -341,17 +347,17 @@ if( physics.mhd && DIMENSIONS >= 2) {
         ezAtomic(k,j+1,i) += HALF_F*(DEZ_DYP(k,j,i-1) + DEZ_DYP(k,j,i));
         ezAtomic(k,j  ,i) -= HALF_F*(DEZ_DYM(k,j,i-1) + DEZ_DYM(k,j,i));
 
-    #if DIMENSIONS == 3
+    if(ndim == 3) {
         eyAtomic(k+1,j,i) += HALF_F*(DEY_DZP(k,j,i-1) + DEY_DZP(k,j,i));
         eyAtomic(k  ,j,i) -= HALF_F*(DEY_DZM(k,j,i-1) + DEY_DZM(k,j,i));
-    #endif
+    }
       } else {
         ezAtomic(k,j+1,i) += DEZ_DYP(k,j,iu);
         ezAtomic(k,j,  i) -= DEZ_DYM(k,j,iu);
-    #if DIMENSIONS == 3
+    if(ndim == 3) {
         eyAtomic(k+1,j,i) += DEY_DZP(k,j,iu);
         eyAtomic(k  ,j,i) -= DEY_DZM(k,j,iu);
-    #endif
+    }
       }
 
       // Span Y - Faces:    dEz/dx, dEx/dz
@@ -359,22 +365,22 @@ if( physics.mhd && DIMENSIONS >= 2) {
       if (sy == 0) {
         ezAtomic(k,j,i+1) += HALF_F*(DEZ_DXP(k,j-1,i) + DEZ_DXP(k,j,i));
         ezAtomic(k,j,i  ) -= HALF_F*(DEZ_DXM(k,j-1,i) + DEZ_DXM(k,j,i));
-    #if DIMENSIONS == 3
+    if(ndim == 3) {
         exAtomic(k+1,j,i) += HALF_F*(DEX_DZP(k,j-1,i) + DEX_DZP(k,j,i));
         exAtomic(k  ,j,i) -= HALF_F*(DEX_DZM(k,j-1,i) + DEX_DZM(k,j,i));
-    #endif
+    }
       } else {
         ezAtomic(k,j,i+1) += DEZ_DXP(k,ju,i);
         ezAtomic(k,j,i  ) -= DEZ_DXM(k,ju,i);
-    #if DIMENSIONS == 3
+    if(ndim == 3) {
         exAtomic(k+1,j,i) += DEX_DZP(k,ju,i);
         exAtomic(k  ,j,i) -= DEX_DZM(k,ju,i);
-    #endif
+    }
       }
 
       // Span Z - Faces:    dEx/dy, dEy/dx
 
-    #if DIMENSIONS == 3
+    if(ndim == 3) {
       if (sz == 0) {
         exAtomic(k,j+1,i  ) += HALF_F*(DEX_DYP(k-1,j,i) + DEX_DYP(k,j,i));
         exAtomic(k,j  ,i  ) -= HALF_F*(DEX_DYM(k-1,j,i) + DEX_DYM(k,j,i));
@@ -386,18 +392,18 @@ if( physics.mhd && DIMENSIONS >= 2) {
         eyAtomic(k,j  ,i+1) += DEY_DXP(ku,j,i);
         eyAtomic(k,j  ,i  ) -= DEY_DXM(ku,j,i);
       }
-    #endif // DIMENSIONS
+    }
     });
 
     idefix_for("EMF_Renormalize",
-            data->beg[KDIR],data->end[KDIR]+KOFFSET,
-            data->beg[JDIR],data->end[JDIR]+JOFFSET,
-            data->beg[IDIR],data->end[IDIR]+IOFFSET,
+            data->beg[KDIR],data->end[KDIR]+dirOffset(KDIR,ndim),
+            data->beg[JDIR],data->end[JDIR]+dirOffset(JDIR,ndim),
+            data->beg[IDIR],data->end[IDIR]+dirOffset(IDIR,ndim),
     KOKKOS_LAMBDA (int k, int j, int i) {
-    #if DIMENSIONS ==  3
+    if(ndim == 3) {
       ex(k,j,i) *= ONE_FOURTH_F;
       ey(k,j,i) *= ONE_FOURTH_F;
-    #endif
+    }
       ez(k,j,i) *= ONE_FOURTH_F;
     }
   );

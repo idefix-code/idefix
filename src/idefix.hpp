@@ -59,9 +59,8 @@ enum class LoopPattern { SIMDFOR, RANGE, MDRANGE, TPX, TPTTRTVR, UNDEFINED };
 #ifdef EMF_AVERAGE
 #error EMF_AVERAGE is deprecated. Use hydro/emf in the input file to set the emf averaging scheme
 #endif
-#if GEOMETRY == CYLINDRICAL && DIMENSIONS == 3
-  #error CYLINDRICAL should only be used with DIMENSIONS <= 2. Use POLAR for 3D problems.
-#endif
+// Note: the CYLINDRICAL + 3D check is now a runtime check in the Grid constructor
+// (GEOMETRY is still compile-time at this stage, ndim is runtime).
 
 
 // Field slots: fixed layout, independent of the runtime configuration.
@@ -92,15 +91,9 @@ constexpr int BX3s = 2;
 
 // Edge-centered variables
 #ifdef EVOLVE_VECTOR_POTENTIAL
-  #if DIMENSIONS < 3
-    #define AX1e   250
-    #define AX2e   251
-    #define AX3e   0
-  #else
-    #define AX1e   0
-    #define AX2e   1
-    #define AX3e   2
-  #endif
+  constexpr int AX1e = 0;
+  constexpr int AX2e = 1;
+  constexpr int AX3e = 2;
 #endif
 
 //Shortcuts for radiation field
@@ -155,24 +148,8 @@ constexpr int BX3s = 2;
   #define iFPHI  FR3
 #endif
 
-// Some macro definitions
-
-
-#if DIMENSIONS == 1
-    #define     IOFFSET     1
-    #define     JOFFSET     0
-    #define     KOFFSET     0
-#endif
-#if DIMENSIONS == 2
-    #define     IOFFSET     1
-    #define     JOFFSET     1
-    #define     KOFFSET     0
-#endif
-#if DIMENSIONS == 3
-    #define     IOFFSET     1
-    #define     JOFFSET     1
-    #define     KOFFSET     1
-#endif
+// Direction interface-count offsets (former IOFFSET/JOFFSET/KOFFSET macros)
+// are now the runtime function dirOffset(dir, ndim) in macros.hpp.
 
 
 // File handler depends on the type of I/O we use

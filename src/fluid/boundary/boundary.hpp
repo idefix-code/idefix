@@ -199,7 +199,7 @@ Boundary<Phys>::Boundary(Fluid<Phys>* fluid) {
   }
 
   // Initialise the Bounding Boxes for face-centered variables (NB: we need one for each component)
-  for(int component = 0 ; component < DIMENSIONS ; component++) {
+  for(int component = 0 ; component < physics.ndim ; component++) {
     // Initialise the boxes for face-centered variables with the same bounding box
     GhostBoxVs[component] = GhostBoxVc;
     for(int dir = 0 ; dir < 3 ; dir++) {
@@ -231,7 +231,7 @@ Boundary<Phys>::Boundary(Fluid<Phys>* fluid) {
   // This is required since we skip some of the variables in Vc to limit the amount of data
   // being exchanged
   int mapNVars = nVar;
-  if(physics.mhd) mapNVars -= DIMENSIONS;
+  if(physics.mhd) mapNVars -= physics.ndim;
 
   std::vector<int> mapVars;
 
@@ -242,15 +242,15 @@ Boundary<Phys>::Boundary(Fluid<Phys>* fluid) {
     ntarget++;
     if(physics.mhd) {
       // Skip centered field components if they are also defined in Vs
-      #if DIMENSIONS >= 1
+      if(physics.ndim >= 1) {
         if(ntarget==BX1) ntarget++;
-      #endif
-      #if DIMENSIONS >= 2
+      }
+      if(physics.ndim >= 2) {
         if(ntarget==BX2) ntarget++;
-      #endif
-      #if DIMENSIONS == 3
+      }
+      if(physics.ndim == 3) {
         if(ntarget==BX3) ntarget++;
-      #endif
+      }
     }
   }
 
@@ -320,7 +320,7 @@ void Boundary<Phys>::SetBoundaries(real t) {
     }
     idfx::popRegion();
   }
-  for(int dir=0 ; dir < DIMENSIONS ; dir++ ) {
+  for(int dir=0 ; dir < physics.ndim ; dir++ ) {
       // MPI Exchange data when needed
     #ifdef WITH_MPI
     if(data->mygrid->nproc[dir]>1) {
@@ -463,11 +463,16 @@ void Boundary<Phys>::ReconstructVcField(IdefixArray4D<real> &Vc) {
   IdefixArray4D<real> Vs=this->Vs;
 
   // Reconstruct cell average field when using CT
+  const int ndim = physics.ndim;
   idefix_for("ReconstructVcMagField",0,data->np_tot[KDIR],0,data->np_tot[JDIR],0,data->np_tot[IDIR],
     KOKKOS_LAMBDA (int k, int j, int i) {
-      D_EXPAND( Vc(BX1,k,j,i) = HALF_F * (Vs(BX1s,k,j,i) + Vs(BX1s,k,j,i+1)) ;  ,
-                Vc(BX2,k,j,i) = HALF_F * (Vs(BX2s,k,j,i) + Vs(BX2s,k,j+1,i)) ;  ,
-                Vc(BX3,k,j,i) = HALF_F * (Vs(BX3s,k,j,i) + Vs(BX3s,k+1,j,i)) ;  )
+      Vc(BX1,k,j,i) = HALF_F * (Vs(BX1s,k,j,i) + Vs(BX1s,k,j,i+1));
+      if(ndim >= 2) {
+        Vc(BX2,k,j,i) = HALF_F * (Vs(BX2s,k,j,i) + Vs(BX2s,k,j+1,i));
+      }
+      if(ndim == 3) {
+        Vc(BX3,k,j,i) = HALF_F * (Vs(BX3s,k,j,i) + Vs(BX3s,k+1,j,i));
+      }
     }
   );
 
@@ -478,6 +483,7 @@ void Boundary<Phys>::ReconstructVcField(IdefixArray4D<real> &Vc) {
 template<typename Phys>
 void Boundary<Phys>::ReconstructNormalField(int dir) {
   idfx::pushRegion("Boundary::ReconstructNormalField");
+  const int ndim = physics.ndim;   // captured by value in the kernels below
 
   const bool reconstructLeft  = !(data->lbound[dir]==periodic || data->lbound[dir]==internal);
   const bool reconstructRight = !(data->rbound[dir]==periodic || data->rbound[dir]==internal);
@@ -516,50 +522,58 @@ void Boundary<Phys>::ReconstructNormalField(int dir) {
       KOKKOS_LAMBDA (int k, int j) {
         if(reconstructLeft) {
           for(int i = nstart ; i>=0 ; i-- ) {
-            Vs(BX1s,k,j,i) = 1.0 / Ax1(k,j,i) * ( Ax1(k,j,i+1)*Vs(BX1s,k,j,i+1)
-                            +(D_EXPAND( ZERO_F                                                 ,
-                              + Ax2(k,j+1,i) * Vs(BX2s,k,j+1,i) - Ax2(k,j,i) * Vs(BX2s,k,j,i) ,
-                              + Ax3(k+1,j,i) * Vs(BX3s,k+1,j,i) - Ax3(k,j,i) * Vs(BX3s,k,j,i)  )));
+            real corr = ZERO_F;
+            if(ndim >= 2) {
+              corr += Ax2(k,j+1,i) * Vs(BX2s,k,j+1,i) - Ax2(k,j,i) * Vs(BX2s,k,j,i);
+            }
+            if(ndim == 3) {
+              corr += Ax3(k+1,j,i) * Vs(BX3s,k+1,j,i) - Ax3(k,j,i) * Vs(BX3s,k,j,i);
+            }
+            Vs(BX1s,k,j,i) = 1.0 / Ax1(k,j,i) * ( Ax1(k,j,i+1)*Vs(BX1s,k,j,i+1) + corr);
           }
         }
 
         if(reconstructRight) {
           for(int i = nend ; i<nx1 ; i++ ) {
-            Vs(BX1s,k,j,i+1) = 1.0 / Ax1(k,j,i+1) * ( Ax1(k,j,i)*Vs(BX1s,k,j,i)
-                              -(D_EXPAND(      ZERO_F                                           ,
-                              + Ax2(k,j+1,i) * Vs(BX2s,k,j+1,i) - Ax2(k,j,i) * Vs(BX2s,k,j,i)  ,
-                              + Ax3(k+1,j,i) * Vs(BX3s,k+1,j,i) - Ax3(k,j,i) * Vs(BX3s,k,j,i)  )));
+            real corr = ZERO_F;
+            if(ndim >= 2) {
+              corr += Ax2(k,j+1,i) * Vs(BX2s,k,j+1,i) - Ax2(k,j,i) * Vs(BX2s,k,j,i);
+            }
+            if(ndim == 3) {
+              corr += Ax3(k+1,j,i) * Vs(BX3s,k+1,j,i) - Ax3(k,j,i) * Vs(BX3s,k,j,i);
+            }
+            Vs(BX1s,k,j,i+1) = 1.0 / Ax1(k,j,i+1) * ( Ax1(k,j,i)*Vs(BX1s,k,j,i) - corr);
           }
         }
       }
     );
   }
 
-#if DIMENSIONS >=2
+if(physics.ndim >= 2) {
   if(dir==JDIR) {
     nstart = data->beg[JDIR]-1;
     nend = data->end[JDIR];
-    #if DIMENSIONS == 3
-      const int signLeft = haveLeftAxis ? -1 : 1; // left axis is in the negative direction
-      const int signRight = haveRightAxis ? -1 : 1; // right axis is in the negative direction
-    #endif
+    [[maybe_unused]] const int signLeft = haveLeftAxis ? -1 : 1; // left axis is in the negative direction
+    [[maybe_unused]] const int signRight = haveRightAxis ? -1 : 1; // right axis is in the negative direction
 
     idefix_for("ReconstructBX2s",0,data->np_tot[KDIR],0,data->np_tot[IDIR],
       KOKKOS_LAMBDA (int k, int i) {
         if(reconstructLeft) {
           for(int j = nstart ; j>=0 ; j-- ) {
-            Vs(BX2s,k,j,i) = 1.0 / Ax2(k,j,i) * ( Ax2(k,j+1,i)*Vs(BX2s,k,j+1,i)
-                    +(D_EXPAND( Ax1(k,j,i+1) * Vs(BX1s,k,j,i+1) - Ax1(k,j,i) * Vs(BX1s,k,j,i)  ,
-                                                                                              ,
-                    + signLeft*(Ax3(k+1,j,i) * Vs(BX3s,k+1,j,i) - Ax3(k,j,i) * Vs(BX3s,k,j,i) ))));
+            real corr = Ax1(k,j,i+1) * Vs(BX1s,k,j,i+1) - Ax1(k,j,i) * Vs(BX1s,k,j,i);
+            if(ndim == 3) {
+              corr += signLeft*(Ax3(k+1,j,i) * Vs(BX3s,k+1,j,i) - Ax3(k,j,i) * Vs(BX3s,k,j,i));
+            }
+            Vs(BX2s,k,j,i) = 1.0 / Ax2(k,j,i) * ( Ax2(k,j+1,i)*Vs(BX2s,k,j+1,i) + corr);
           }
         }
         if(reconstructRight) {
           for(int j = nend ; j<nx2 ; j++ ) {
-            Vs(BX2s,k,j+1,i) = 1.0 / Ax2(k,j+1,i) * ( Ax2(k,j,i)*Vs(BX2s,k,j,i)
-                      -(D_EXPAND( Ax1(k,j,i+1) * Vs(BX1s,k,j,i+1) - Ax1(k,j,i) * Vs(BX1s,k,j,i)  ,
-                                                                                              ,
-                    + signRight*(Ax3(k+1,j,i) * Vs(BX3s,k+1,j,i) - Ax3(k,j,i) * Vs(BX3s,k,j,i) ))));
+            real corr = Ax1(k,j,i+1) * Vs(BX1s,k,j,i+1) - Ax1(k,j,i) * Vs(BX1s,k,j,i);
+            if(ndim == 3) {
+              corr += signRight*(Ax3(k+1,j,i) * Vs(BX3s,k+1,j,i) - Ax3(k,j,i) * Vs(BX3s,k,j,i));
+            }
+            Vs(BX2s,k,j+1,i) = 1.0 / Ax2(k,j+1,i) * ( Ax2(k,j,i)*Vs(BX2s,k,j,i) - corr);
           }
         }
       }
@@ -569,9 +583,9 @@ void Boundary<Phys>::ReconstructNormalField(int dir) {
       axis->RegularizeBX2s();
     }
   }
-#endif
+}
 
-#if DIMENSIONS == 3
+if(physics.ndim == 3) {
   if(dir==KDIR) {
     nstart = data->beg[KDIR]-1;
     nend = data->end[KDIR];
@@ -595,7 +609,7 @@ void Boundary<Phys>::ReconstructNormalField(int dir) {
       }
     );
   }
-#endif
+}
 
   idfx::popRegion();
 }
@@ -698,7 +712,7 @@ void Boundary<Phys>::EnforcePeriodic(int dir, BoundarySide side ) {
 
         Vs(BX1s,k,j,i) = Vs(BX1s,kref,jref,iref);
     });
-    #if DIMENSIONS >=2
+    if(physics.ndim >= 2) {
       BoundaryForX2s("BoundaryPeriodicX2s",dir,side,
       KOKKOS_LAMBDA (int k, int j, int i) {
         int iref, jref, kref;
@@ -718,8 +732,8 @@ void Boundary<Phys>::EnforcePeriodic(int dir, BoundarySide side ) {
 
           Vs(BX2s,k,j,i) = Vs(BX2s,kref,jref,iref);
       });
-    #endif
-    #if DIMENSIONS == 3
+    }
+    if(physics.ndim == 3) {
       BoundaryForX3s("BoundaryPeriodicX3s",dir,side,
       KOKKOS_LAMBDA (int k, int j, int i) {
         int iref, jref, kref;
@@ -739,7 +753,7 @@ void Boundary<Phys>::EnforcePeriodic(int dir, BoundarySide side ) {
 
           Vs(BX3s,k,j,i) = Vs(BX3s,kref,jref,iref);
       });
-    #endif
+    }
   }// MHD
   idfx::popRegion();
 }
@@ -783,7 +797,7 @@ void Boundary<Phys>::EnforceReflective(int dir, BoundarySide side ) {
           Vs(BX1s,k,j,i) = -Vs(BX1s,kref,jref,i);
         });
     }
-    #if DIMENSIONS >=2
+    if(physics.ndim >= 2) {
       if(dir==IDIR || dir==KDIR) {
         BoundaryForX2s("BoundaryReflectiveX2s",dir,side,
           KOKKOS_LAMBDA (int k, int j, int i) {
@@ -793,8 +807,8 @@ void Boundary<Phys>::EnforceReflective(int dir, BoundarySide side ) {
             Vs(BX2s,k,j,i) = -Vs(BX2s,kref,j,iref);
           });
       }
-    #endif
-    #if DIMENSIONS == 3
+    }
+    if(physics.ndim == 3) {
       if(dir==IDIR || dir==JDIR) {
         BoundaryForX3s("BoundaryReflectiveX3s",dir,side,
           KOKKOS_LAMBDA (int k, int j, int i) {
@@ -804,7 +818,7 @@ void Boundary<Phys>::EnforceReflective(int dir, BoundarySide side ) {
             Vs(BX3s,k,j,i) = -Vs(BX3s,k,jref,iref);
           });
       }
-    #endif
+    }
   }// MHD
   idfx::popRegion();
 }
@@ -854,7 +868,7 @@ void Boundary<Phys>::EnforceOutflow(int dir, BoundarySide side ) {
           Vs(BX1s,k,j,i) = Vs(BX1s,kref,jref,i);
         });
     }
-    #if DIMENSIONS >=2
+    if(physics.ndim >= 2) {
       if(dir==IDIR || dir==KDIR) {
         BoundaryForX2s("BoundaryOutflowX2s",dir,side,
           KOKKOS_LAMBDA (int k, int j, int i) {
@@ -865,8 +879,8 @@ void Boundary<Phys>::EnforceOutflow(int dir, BoundarySide side ) {
             Vs(BX2s,k,j,i) = Vs(BX2s,kref,j,iref);
           });
       }
-    #endif
-    #if DIMENSIONS == 3
+    }
+    if(physics.ndim == 3) {
       if(dir==IDIR || dir==JDIR) {
         BoundaryForX3s("BoundaryOutflowX3s",dir,side,
           KOKKOS_LAMBDA (int k, int j, int i) {
@@ -877,7 +891,7 @@ void Boundary<Phys>::EnforceOutflow(int dir, BoundarySide side ) {
             Vs(BX3s,k,j,i) = Vs(BX3s,k,jref,iref);
           });
       }
-    #endif
+    }
   }// MHD
   idfx::popRegion();
 }
@@ -984,8 +998,8 @@ void Boundary<Phys>::EnforceShearingBox(real t, int dir, BoundarySide side) {
   // Magnetised version of the same thing
   if(physics.mhd) {
     IdefixArray4D<real> Vs = this->Vs;
-    #if DIMENSIONS >= 2
-      for(int component = BX2s ; component < DIMENSIONS ; component++) {
+    if(physics.ndim >= 2) {
+      for(int component = BX2s ; component < physics.ndim ; component++) {
         BoundaryFor("BoundaryShearingBoxBXs", dir, side,
         KOKKOS_LAMBDA (int k, int j, int i) {
           // jorigin
@@ -1036,7 +1050,7 @@ void Boundary<Phys>::EnforceShearingBox(real t, int dir, BoundarySide side) {
                 Vs(component,k,j,i) = scrh(0,k,j,i-istart);
               });
       }// loop on components
-    #endif// DIMENSIONS
+    }
   } // MHD
   idfx::popRegion();
 }

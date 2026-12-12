@@ -104,7 +104,7 @@ void Dump::CreateMPIDataType(GridBox gb, bool read) {
 
       if(read) {
         // Extra cell in the dirs perp to field
-        for(int i = 0 ; i < DIMENSIONS ; i++) {
+        for(int i = 0 ; i < data->mygrid->ndim ; i++) {
           if(i!=nv) {
             size[2-i]++;
             subsize[2-i]++; // valid only for reading
@@ -117,7 +117,7 @@ void Dump::CreateMPIDataType(GridBox gb, bool read) {
       } else {
         // Now for writing, it is only the last proc which keeps one additional cell,
         // so we remove what we added for reads
-        for(int i = 0 ; i < DIMENSIONS ; i++) {
+        for(int i = 0 ; i < data->mygrid->ndim ; i++) {
           if(i!=nv) {
             size[2-i]++;
             if(grid->xproc[i] == grid->nproc[i] - 1  ) {
@@ -162,9 +162,9 @@ void Dump::Init(DataBlock *datain) {
   // Allocate scratch Array
   // It must be able to handle either a full domain 1D Array and
   // a sub-3D somain
-  int64_t nmax = (data->np_int[IDIR]+IOFFSET)*
-                  (data->np_int[JDIR]+JOFFSET)*
-                  (data->np_int[KDIR]+KOFFSET);
+  int64_t nmax = (data->np_int[IDIR]+dirOffset(IDIR,data->physics.ndim))*
+                  (data->np_int[JDIR]+dirOffset(JDIR,data->physics.ndim))*
+                  (data->np_int[KDIR]+dirOffset(KDIR,data->physics.ndim));
   nmax = std::max(nmax,static_cast<int64_t>(data->mygrid->np_tot[IDIR]));
   nmax = std::max(nmax,static_cast<int64_t>(data->mygrid->np_tot[JDIR]));
   nmax = std::max(nmax,static_cast<int64_t>(data->mygrid->np_tot[KDIR]));
@@ -668,7 +668,9 @@ bool Dump::Read(Output& output, int readNumber ) {
   // First thing is compare the total domain size
   for(int dir=0 ; dir < 3; dir++) {
     ReadNextFieldProperties(fileHdl, ndim, nx, type, fieldName);
-    if(ndim>1) IDEFIX_ERROR("Wrong coordinate array dimensions while reading restart dump");
+    if(ndim > 1) {
+      IDEFIX_ERROR("Wrong coordinate array dimensions while reading restart dump");
+    }
     if(nx[0] != data->mygrid->np_int[dir]) {
       idfx::cout << "dir " << dir << ", restart has " << nx[0] << " points " << std::endl;
       IDEFIX_ERROR("Domain size from the restart dump is different from the current one");
@@ -757,7 +759,7 @@ bool Dump::Read(Output& output, int readNumber ) {
             }
             if(scalar.GetLocation() == DumpField::ArrayLocation::Edge) {
               // Extra cell in the dirs perp to field
-              for(int i = 0 ; i < DIMENSIONS ; i++) {
+              for(int i = 0 ; i < data->mygrid->ndim ; i++) {
                 if(i!=direction) nx[i] ++;
               }
             }
@@ -945,7 +947,7 @@ int Dump::Write(Output& output) {
         if(scalar.GetLocation() == DumpField::ArrayLocation::Edge) {
           // If it is the last datablock of the dimension, increase the size by one in the direction
           // perpendicular to the vector.
-          for(int i = 0 ; i < DIMENSIONS ; i++) {
+          for(int i = 0 ; i < data->mygrid->ndim ; i++) {
             if(i != dir) {
               if(data->mygrid->xproc[i] == data->mygrid->nproc[i] - 1) nx[i]++;
               nxtot[i]++;

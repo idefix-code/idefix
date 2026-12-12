@@ -211,7 +211,7 @@ class Fluid {
   // Required by time integrator
   IdefixArray3D<real> InvDt;
 
-  std::array<IdefixArray4D<real>,DIMENSIONS> FluxRiemann;
+  std::array<IdefixArray4D<real>,3> FluxRiemann;   // indexed by direction, used up to physics.ndim
   IdefixArray3D<real> dMax;    // Maximum diffusion speed
 
   std::unique_ptr<RiemannSolver<Phys>> rSolver;
@@ -677,24 +677,28 @@ Fluid<Phys>::Fluid(Grid &grid, Input &input, DataBlock *datain, int n) {
   dMax = IdefixArray3D<real>(prefix+"_dMax",
                               data->np_tot[KDIR], data->np_tot[JDIR], data->np_tot[IDIR]);
 
-  for(int i = 0 ; i < DIMENSIONS ; i++) {
+  for(int i = 0 ; i < physics.ndim ; i++) {
     FluxRiemann[i] = IdefixArray4D<real>(prefix+"_FluxRiemann_X"+std::to_string(i),
                                         physics.nSlots+nTracer,
                                         data->np_tot[KDIR], data->np_tot[JDIR], data->np_tot[IDIR]);
   }
 
   if(physics.mhd) {
-    Vs = IdefixArray4D<real>(prefix+"_Vs", DIMENSIONS,
-              data->np_tot[KDIR]+KOFFSET, data->np_tot[JDIR]+JOFFSET, data->np_tot[IDIR]+IOFFSET);
+    Vs = IdefixArray4D<real>(prefix+"_Vs", physics.ndim,
+              data->np_tot[KDIR]+dirOffset(KDIR,physics.ndim),
+              data->np_tot[JDIR]+dirOffset(JDIR,physics.ndim),
+              data->np_tot[IDIR]+dirOffset(IDIR,physics.ndim));
     #ifdef EVOLVE_VECTOR_POTENTIAL
-      #if DIMENSIONS == 1
+      if(physics.ndim == 1) {
         IDEFIX_ERROR("EVOLVE_VECTOR_POTENTIAL is not compatible with 1D MHD");
-      #else
+      } else {
         Ve = IdefixArray4D<real>(prefix+"_Ve", AX3e+1,
-              data->np_tot[KDIR]+KOFFSET, data->np_tot[JDIR]+JOFFSET, data->np_tot[IDIR]+IOFFSET);
+              data->np_tot[KDIR]+dirOffset(KDIR,physics.ndim),
+              data->np_tot[JDIR]+dirOffset(JDIR,physics.ndim),
+              data->np_tot[IDIR]+dirOffset(IDIR,physics.ndim));
 
         data->states["current"].PushArray(Ve, State::center, prefix+"_Ve");
-      #endif
+      }
     #else // EVOLVE_VECTOR_POTENTIAL
       data->states["current"].PushArray(Vs, State::center, prefix+"_Vs");
     #endif // EVOLVE_VECTOR_POTENTIAL
@@ -751,15 +755,13 @@ Fluid<Phys>::Fluid(Grid &grid, Input &input, DataBlock *datain, int n) {
           break;
         case BX2:
           VcName.push_back("BX2");
-          #if DIMENSIONS < 2
+          if(physics.ndim < 2)
             data->dump->RegisterVariable(Vc, outputPrefix+"Vc-BX2", BX2, JDIR);
-          #endif
           break;
         case BX3:
           VcName.push_back("BX3");
-          #if DIMENSIONS < 3
+          if(physics.ndim < 3)
             data->dump->RegisterVariable(Vc, outputPrefix+"Vc-BX3", BX3, KDIR);
-          #endif
           break;
         case PRS:
           VcName.push_back("PRS");
@@ -785,7 +787,7 @@ Fluid<Phys>::Fluid(Grid &grid, Input &input, DataBlock *datain, int n) {
   }
 
   if(physics.mhd) {
-      for(int i = 0 ; i < DIMENSIONS ; i++) {
+      for(int i = 0 ; i < physics.ndim ; i++) {
         switch(i) {
           case 0:
             VsName.push_back("BX1s");
@@ -808,12 +810,12 @@ Fluid<Phys>::Fluid(Grid &grid, Input &input, DataBlock *datain, int n) {
       }
 
     #ifdef EVOLVE_VECTOR_POTENTIAL
-      #if DIMENSIONS < 3
+      if(physics.ndim < 3) {
         VeName.push_back("AX3e");
         data->dump->RegisterVariable(Ve, outputPrefix+"Ve-AX3e",
                                       AX3e, KDIR, DumpField::ArrayLocation::Edge);
-      #else
-        for(int i = 0 ; i < DIMENSIONS ; i++) {
+      } else {
+        for(int i = 0 ; i < physics.ndim ; i++) {
         switch(i) {
           case 0:
             VeName.push_back("AX1e");
@@ -834,7 +836,7 @@ Fluid<Phys>::Fluid(Grid &grid, Input &input, DataBlock *datain, int n) {
             VeName.push_back("Ve-"+std::to_string(i));
           }
         }
-      #endif
+      }
     #endif
   }
 

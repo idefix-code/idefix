@@ -23,6 +23,7 @@
 template<typename Phys>
 void ConstrainedTransport<Phys>::EvolveMagField(real t, real dt, IdefixArray4D<real> &Vsin) {
   [[maybe_unused]] const Physics &physics = this->physics;
+  const int ndim = physics.ndim;
   idfx::pushRegion("ConstrainedTransport::EvolveMagField");
 if( physics.mhd) {
   // Corned EMFs
@@ -53,92 +54,105 @@ if( physics.mhd) {
   #if GEOMETRY == SPHERICAL
     IdefixArray1D<real> dmu=data->dmu;
     IdefixArray1D<real> sinx2m=data->sinx2m;
-    #if DIMENSIONS >= 2
-      bool haveAxis = hydro->haveAxis;
-    #endif
+    bool haveAxis = hydro->haveAxis;
   #endif
 
 
 
   idefix_for("EvolvMagField",
-             data->beg[KDIR],data->end[KDIR]+KOFFSET,
-             data->beg[JDIR],data->end[JDIR]+JOFFSET,
-             data->beg[IDIR],data->end[IDIR]+IOFFSET,
+             data->beg[KDIR],data->end[KDIR]+dirOffset(KDIR,ndim),
+             data->beg[JDIR],data->end[JDIR]+dirOffset(JDIR,ndim),
+             data->beg[IDIR],data->end[IDIR]+dirOffset(IDIR,ndim),
     KOKKOS_LAMBDA (int k, int j, int i) {
       real rhsx1;
       [[maybe_unused]] real rhsx2, rhsx3;
 
 #if GEOMETRY == CARTESIAN
-      rhsx1 = D_EXPAND( ZERO_F                                     ,
-                       - dt/dx2(j) * (Ex3(k,j+1,i) - Ex3(k,j,i) )  ,
-                       + dt/dx3(k) * (Ex2(k+1,j,i) - Ex2(k,j,i) )  );
+            rhsx1 = ZERO_F;
+      if(ndim >= 2) {
+        rhsx1 += - dt/dx2(j) * (Ex3(k,j+1,i) - Ex3(k,j,i) );
+      }
+      if(ndim == 3) {
+        rhsx1 += dt/dx3(k) * (Ex2(k+1,j,i) - Ex2(k,j,i) );
+      }
 
-  #if DIMENSIONS >= 2
-      rhsx2 =  D_EXPAND( dt/dx1(i) * (Ex3(k,j,i+1) - Ex3(k,j,i) )  ,
-                                                                   ,
-                        - dt/dx3(k) * (Ex1(k+1,j,i) - Ex1(k,j,i) ) );
-  #endif
-  #if DIMENSIONS == 3
+  if(ndim >= 2) {
+            rhsx2 = dt/dx1(i) * (Ex3(k,j,i+1) - Ex3(k,j,i) );
+      if(ndim == 3) {
+        rhsx2 += - dt/dx3(k) * (Ex1(k+1,j,i) - Ex1(k,j,i) );
+      }
+  }
+  if(ndim == 3) {
       rhsx3 = - dt/dx1(i) * (Ex2(k,j,i+1) - Ex2(k,j,i) )
               + dt/dx2(j) * (Ex1(k,j+1,i) - Ex1(k,j,i) );
-  #endif
+  }
 
 #elif GEOMETRY == CYLINDRICAL
       rhsx1 = - dt/dx2(j) * (Ex3(k,j+1,i) - Ex3(k,j,i) );
-  #if DIMENSIONS >= 2
+  if(ndim >= 2) {
       rhsx2 = dt * (FABS(x1p(i)) * Ex3(k,j,i+1) - FABS(x1m(i)) * Ex3(k,j,i)) / FABS(x1(i)*dx1(i));
-  #endif
+  }
 
 #elif GEOMETRY == POLAR
-      rhsx1 = D_EXPAND( ZERO_F                                                      ,
-                       - dt/(FABS(x1m(i)) * dx2(j)) * (Ex3(k,j+1,i) - Ex3(k,j,i) )  ,
-                       + dt/dx3(k) * (Ex2(k+1,j,i) - Ex2(k,j,i) )                   );
+            rhsx1 = ZERO_F;
+      if(ndim >= 2) {
+        rhsx1 += - dt/(FABS(x1m(i)) * dx2(j)) * (Ex3(k,j+1,i) - Ex3(k,j,i) );
+      }
+      if(ndim == 3) {
+        rhsx1 += dt/dx3(k) * (Ex2(k+1,j,i) - Ex2(k,j,i) );
+      }
 
-  #if DIMENSIONS >= 2
-      rhsx2 =  D_EXPAND( dt/dx1(i) * (Ex3(k,j,i+1) - Ex3(k,j,i) )  ,
-                                                                   ,
-                        - dt/dx3(k) * (Ex1(k+1,j,i) - Ex1(k,j,i) ) );
-  #endif
-  #if DIMENSIONS == 3
+  if(ndim >= 2) {
+            rhsx2 = dt/dx1(i) * (Ex3(k,j,i+1) - Ex3(k,j,i) );
+      if(ndim == 3) {
+        rhsx2 += - dt/dx3(k) * (Ex1(k+1,j,i) - Ex1(k,j,i) );
+      }
+  }
+  if(ndim == 3) {
       rhsx3 = dt/(FABS(x1(i))) * (
                   -  (x1m(i+1)*Ex2(k,j,i+1) - x1m(i)*Ex2(k,j,i) ) / dx1(i)
                   +  (Ex1(k,j+1,i) - Ex1(k,j,i) ) / dx2(j) );
-  #endif
+  }
 
 #elif GEOMETRY == SPHERICAL
       real dV2  = dmu(j);
       real Ax2p = FABS(sinx2m(j+1));
       real Ax2m = FABS(sinx2m(j));
 
-      rhsx1 = D_EXPAND( ZERO_F                                                        ,
-                       - dt/(x1m(i)*dV2) * ( Ax2p*Ex3(k,j+1,i) - Ax2m*Ex3(k,j,i) )    ,
-                       + dt*dx2(j)/(x1m(i)*dV2*dx3(k)) * (Ex2(k+1,j,i) - Ex2(k,j,i) ) );
+            rhsx1 = ZERO_F;
+      if(ndim >= 2) {
+        rhsx1 += - dt/(x1m(i)*dV2) * ( Ax2p*Ex3(k,j+1,i) - Ax2m*Ex3(k,j,i) );
+      }
+      if(ndim == 3) {
+        rhsx1 += dt*dx2(j)/(x1m(i)*dV2*dx3(k)) * (Ex2(k+1,j,i) - Ex2(k,j,i) );
+      }
 
-  #if DIMENSIONS >= 2
+  if(ndim >= 2) {
       // If we include the axis, we symmetrize Ex on the axis. However, Ax2=0 on the axis
       // so rhs_x2 might become singular. We therefore enforce Ax2=1 on the axis, knowing
       // that the contribution to rhs_y of this term will be zero because Ex1(k+1)-Ex1(k)=0
       if(haveAxis) {
         if(FABS(Ax2m)<1e-12) Ax2m = ONE_F;
       }
-      rhsx2 =  D_EXPAND( dt/(x1(i)*dx1(i)) * (x1m(i+1)*Ex3(k,j,i+1) - x1m(i)*Ex3(k,j,i) )  ,
-                                                                                           ,
-                        - dt/(x1(i)*Ax2m*dx3(k)) * (Ex1(k+1,j,i) - Ex1(k,j,i) )            );
-  #endif
-  #if DIMENSIONS == 3
+            rhsx2 = dt/(x1(i)*dx1(i)) * (x1m(i+1)*Ex3(k,j,i+1) - x1m(i)*Ex3(k,j,i) );
+      if(ndim == 3) {
+        rhsx2 += - dt/(x1(i)*Ax2m*dx3(k)) * (Ex1(k+1,j,i) - Ex1(k,j,i) );
+      }
+  }
+  if(ndim == 3) {
       rhsx3 = - dt/(x1(i)*dx1(i)) * (x1m(i+1)*Ex2(k,j,i+1) - x1m(i)*Ex2(k,j,i) )
               + dt/(x1(i)*dx2(j)) * (Ex1(k,j+1,i) - Ex1(k,j,i) );
-  #endif
+  }
 #endif // GEOMETRY
 
       Vs(BX1s,k,j,i) = Vs(BX1s,k,j,i) + rhsx1;
 
-#if DIMENSIONS >= 2
+if(ndim >= 2) {
       Vs(BX2s,k,j,i) = Vs(BX2s,k,j,i) + rhsx2;
-#endif
-#if DIMENSIONS == 3
+}
+if(ndim == 3) {
       Vs(BX3s,k,j,i) = Vs(BX3s,k,j,i) + rhsx3;
-#endif
+}
   });
 }
   idfx::popRegion();

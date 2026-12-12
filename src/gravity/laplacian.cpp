@@ -25,6 +25,7 @@ Laplacian::Laplacian(DataBlock *datain, std::array<LaplacianBoundaryType,3> left
   idfx::pushRegion("Laplacian::Laplacian");
   // Save the parents data objects
   this->data = datain;
+  const int ndim = data->physics.ndim;
   this->havePreconditioner = havePreconditionnerIn;
 
   // init the grid elements using the parent datablock
@@ -58,7 +59,7 @@ Laplacian::Laplacian(DataBlock *datain, std::array<LaplacianBoundaryType,3> left
     }
 
   // Update internal boundaries in case of domain decomposition
-    for(int dir = 0 ; dir < DIMENSIONS ; dir++) {
+    for(int dir = 0 ; dir < ndim ; dir++) {
       if(data->mygrid->nproc[dir]>1) {
         if(this->data->lbound[dir]==internal ) {
           this->lbound[dir] = Laplacian::internalgrav;
@@ -115,6 +116,7 @@ Laplacian::Laplacian(DataBlock *datain, std::array<LaplacianBoundaryType,3> left
 }
 
 void Laplacian::InitInternalGrid() {
+  const int ndim = data->physics.ndim;
   idfx::pushRegion("Laplacian::InitInternalGrid");
   // Extend the grid so that the inner radius will be 1/10 of the initial inner radius
   GridHost gh(*data->mygrid);
@@ -136,9 +138,9 @@ void Laplacian::InitInternalGrid() {
                                           this->np_tot[JDIR],
                                           this->np_tot[IDIR]);
   for(int dir = 0 ; dir < 3 ; dir ++) {
-    this->A[dir] = IdefixArray3D<real>("SG_A", this->np_tot[KDIR]+KOFFSET,
-                                          this->np_tot[JDIR]+JOFFSET,
-                                          this->np_tot[IDIR]+IOFFSET);
+    this->A[dir] = IdefixArray3D<real>("SG_A", this->np_tot[KDIR]+dirOffset(KDIR,ndim),
+                                          this->np_tot[JDIR]+dirOffset(JDIR,ndim),
+                                          this->np_tot[IDIR]+dirOffset(IDIR,ndim));
   }
   // xl and xr are used only temporarily in this subroutine.
   auto x1l = IdefixArray1D<real>("SG_x1l", this->np_tot[IDIR]);
@@ -201,7 +203,13 @@ void Laplacian::InitInternalGrid() {
     KOKKOS_LAMBDA (int k, int j, int i) {
       real dVr = FABS(x1p(i)*x1p(i)*x1p(i) - x1m(i)*x1m(i)*x1m(i))/3.0;
       real dmu = FABS(cos(x2m(j)) - cos(x2p(j)));
-      dV(k,j,i) = D_EXPAND( dVr, *dmu, *dx3(k));
+      dV(k,j,i) = dVr;
+      if(ndim >= 2) {
+        dV(k,j,i) *= dmu;
+      }
+      if(ndim == 3) {
+        dV(k,j,i) *= dx3(k);
+      }
     }
   );
 
@@ -212,32 +220,62 @@ void Laplacian::InitInternalGrid() {
 
   // X1 direction
   int end = this->np_tot[IDIR];
-  idefix_for("AreaX1",0,this->np_tot[KDIR],0,this->np_tot[JDIR],0,this->np_tot[IDIR]+IOFFSET,
+  idefix_for("AreaX1",0,this->np_tot[KDIR],0,this->np_tot[JDIR],0,this->np_tot[IDIR]+dirOffset(IDIR,ndim),
     KOKKOS_LAMBDA (int k, int j, int i) {
       real dmu = FABS(cos(x2m(j)) - cos(x2p(j)));
       if(i == end) {
-        Ax1(k,j,i) = D_EXPAND(x1p(i-1)*x1p(i-1), *dmu, *dx3(k));
+        Ax1(k,j,i) = x1p(i-1)*x1p(i-1);
+        if(ndim >= 2) {
+          Ax1(k,j,i) *= dmu;
+        }
+        if(ndim == 3) {
+          Ax1(k,j,i) *= dx3(k);
+        }
       } else {
-        Ax1(k,j,i) = D_EXPAND(x1m(i)*x1m(i), *dmu, *dx3(k)); // r^2*dmu*dphi
+        Ax1(k,j,i) = x1m(i)*x1m(i);
+        if(ndim >= 2) {
+          Ax1(k,j,i) *= dmu;
+        }
+        if(ndim == 3) {
+          Ax1(k,j,i) *= dx3(k); // r^2*dmu*dphi
+        }
       }
     });
 
   // X2 direction
   end = this->np_tot[JDIR];
-  idefix_for("AreaX2",0,this->np_tot[KDIR],0,this->np_tot[JDIR]+JOFFSET,0,this->np_tot[IDIR],
+  idefix_for("AreaX2",0,this->np_tot[KDIR],0,this->np_tot[JDIR]+dirOffset(JDIR,ndim),0,this->np_tot[IDIR],
     KOKKOS_LAMBDA (int k, int j, int i) {
       if (j == end) {
-        Ax2(k,j,i) = D_EXPAND(x1(i)*dx1(i), *FABS(sin(x2p(j-1))), *dx3(k));
+        Ax2(k,j,i) = x1(i)*dx1(i);
+        if(ndim >= 2) {
+          Ax2(k,j,i) *= FABS(sin(x2p(j-1)));
+        }
+        if(ndim == 3) {
+          Ax2(k,j,i) *= dx3(k);
+        }
       } else {
-        Ax2(k,j,i) = D_EXPAND(x1(i)*dx1(i), *FABS(sin(x2m(j))), *dx3(k)); // = r*dr*sin(thp)*dphi
+        Ax2(k,j,i) = x1(i)*dx1(i);
+        if(ndim >= 2) {
+          Ax2(k,j,i) *= FABS(sin(x2m(j)));
+        }
+        if(ndim == 3) {
+          Ax2(k,j,i) *= dx3(k); // = r*dr*sin(thp)*dphi
+        }
       }
     });
 
   // X3 direction
   end = this->np_tot[KDIR];
-  idefix_for("AreaX3",0,this->np_tot[KDIR]+KOFFSET,0,this->np_tot[JDIR],0,this->np_tot[IDIR],
+  idefix_for("AreaX3",0,this->np_tot[KDIR]+dirOffset(KDIR,ndim),0,this->np_tot[JDIR],0,this->np_tot[IDIR],
     KOKKOS_LAMBDA (int k, int j, int i) {
-      Ax3(k,j,i) = D_EXPAND(x1(i)*dx1(i), *dx2(j), *ONE_F);   // = r*dr*dth
+      Ax3(k,j,i) = x1(i)*dx1(i);
+      if(ndim >= 2) {
+        Ax3(k,j,i) *= dx2(j);
+      }
+      if(ndim == 3) {
+        Ax3(k,j,i) *= ONE_F; // = r*dr*dth
+      }
     }
   );
 
@@ -245,6 +283,7 @@ void Laplacian::InitInternalGrid() {
 }
 
 void Laplacian::InitPreconditionner() {
+  const int ndim = data->physics.ndim;
   idfx::pushRegion("Laplacian::InitPreconditioner");
   IdefixArray3D<real> P = IdefixArray3D<real> ("Preconditionner", this->np_tot[KDIR],
                                                                   this->np_tot[JDIR],
@@ -274,7 +313,7 @@ void Laplacian::InitPreconditionner() {
   #endif
 
   // Loop on dimensions to get the diagonal elements
-  for(int dir = 0 ; dir < DIMENSIONS ; dir++) {
+  for(int dir = 0 ; dir < ndim ; dir++) {
     IdefixArray1D<real> dx = this->dx[dir];
     IdefixArray3D<real> Ax = this->A[dir];
     int ioffset = (dir == IDIR) ? 1 : 0;
@@ -329,6 +368,7 @@ void Laplacian::InitPreconditionner() {
 }
 
 void Laplacian::PreComputeLaplacian() {
+  const int ndim = data->physics.ndim;
   idfx::pushRegion("Laplacian::PreComputeLaplacian");
   // Precompute Laplacian Factor
 
@@ -337,19 +377,19 @@ void Laplacian::PreComputeLaplacian() {
                                                     this->np_tot[KDIR],
                                                     this->np_tot[JDIR],
                                                     this->np_tot[IDIR]);
-  #if DIMENSIONS > 1
+  if(ndim > 1) {
     this->Lx2 = IdefixArray4D<real>("SelfGravity_Lx2",2,
                                                       this->np_tot[KDIR],
                                                       this->np_tot[JDIR],
                                                       this->np_tot[IDIR]);
 
-    #if DIMENSIONS > 2
+    if(ndim > 2) {
       this->Lx3 = IdefixArray4D<real>("SelfGravity_Lx3",2,
                                                         this->np_tot[KDIR],
                                                         this->np_tot[JDIR],
                                                         this->np_tot[IDIR]);
-    #endif
-  #endif
+    }
+  }
 
 
   // Local copy of Laplacian arrays
@@ -374,9 +414,9 @@ void Laplacian::PreComputeLaplacian() {
   IdefixArray1D<real> sinth = this->sinx2;
   #endif
 
-  idefix_for("L_Factor",KOFFSET,this->np_tot[KDIR]-KOFFSET,
-                        JOFFSET,this->np_tot[JDIR]-JOFFSET,
-                        IOFFSET,this->np_tot[IDIR]-IOFFSET,
+  idefix_for("L_Factor",dirOffset(KDIR,ndim),this->np_tot[KDIR]-dirOffset(KDIR,ndim),
+                        dirOffset(JDIR,ndim),this->np_tot[JDIR]-dirOffset(JDIR,ndim),
+                        dirOffset(IDIR,ndim),this->np_tot[IDIR]-dirOffset(IDIR,ndim),
     KOKKOS_LAMBDA(int k, int j,int i) {
       [[maybe_unused]] real h1, h2, h3;
       #if GEOMETRY == CARTESIAN
@@ -401,28 +441,29 @@ void Laplacian::PreComputeLaplacian() {
         Lx1(0,k,j,i) /= P(k,j,i);
         Lx1(1,k,j,i) /= P(k,j,i);
       }
-      #if DIMENSIONS > 1
+      if(ndim > 1) {
         Lx2(0,k,j,i) = 2.0 * Ax2(k, j, i) / h2 / (dx2(j) + dx2(j-1)) / dV(k,j,i);
         Lx2(1,k,j,i) = 2.0 * Ax2(k, j+1, i) / h2 / (dx2(j+1) + dx2(j)) / dV(k,j,i);
         if(havePreconditioner) {
           Lx2(0,k,j,i) /= P(k,j,i);
           Lx2(1,k,j,i) /= P(k,j,i);
         }
-        #if DIMENSIONS > 2
+        if(ndim > 2) {
           Lx3(0,k,j,i) = 2.0 * Ax3(k, j, i) / h3 / (dx3(k) + dx3(k-1)) / dV(k,j,i);
           Lx3(1,k,j,i) = 2.0 * Ax3(k+1, j, i) / h3 / (dx3(k+1) + dx3(k)) / dV(k,j,i);
           if(havePreconditioner) {
             Lx3(0,k,j,i) /= P(k,j,i);
             Lx3(1,k,j,i) /= P(k,j,i);
           }
-        #endif
-      #endif
+        }
+      }
     });
   idfx::popRegion();
 }
 
 
 void Laplacian::operator()(IdefixArray3D<real> array, IdefixArray3D<real> laplacian) {
+  const int ndim = data->physics.ndim;
   idfx::pushRegion("Laplacian::ComputeLaplacian");
 
   int ibeg, iend, jbeg, jend, kbeg, kend;
@@ -433,12 +474,8 @@ void Laplacian::operator()(IdefixArray3D<real> array, IdefixArray3D<real> laplac
   kbeg = this->beg[KDIR];
   kend = this->end[KDIR];
   IdefixArray4D<real> Lx1 = this->Lx1;
-  #if DIMENSIONS > 1
-    IdefixArray4D<real> Lx2 = this->Lx2;
-    #if DIMENSIONS > 2
-      IdefixArray4D<real> Lx3 = this->Lx3;
-    #endif
-  #endif
+  IdefixArray4D<real> Lx2 = this->Lx2;
+  IdefixArray4D<real> Lx3 = this->Lx3;
 
   // Handling boundaries before laplacian calculation
   this->SetBoundaries(array);
@@ -448,18 +485,18 @@ void Laplacian::operator()(IdefixArray3D<real> array, IdefixArray3D<real> laplac
       real gc = 0;
       real Delta = 0;
       real Lm, Lr;
-      #if DIMENSIONS > 2
+      if(ndim > 2) {
       Lm = Lx3(0,k,j,i);
       Lr = Lx3(1,k,j,i);
       gc += Lm + Lr;
       Delta += array(k-1,j,i)*Lm + array(k+1,j,i)*Lr;
-      #endif
-      #if DIMENSIONS > 1
+      }
+      if(ndim > 1) {
         Lm = Lx2(0,k,j,i);
         Lr = Lx2(1,k,j,i);
         gc += Lm + Lr;
         Delta += array(k,j-1,i)*Lm + array(k,j+1,i)*Lr;
-      #endif
+      }
       Lm = Lx1(0,k,j,i);
       Lr = Lx1(1,k,j,i);
       gc += Lm + Lr;
@@ -475,6 +512,7 @@ void Laplacian::operator()(IdefixArray3D<real> array, IdefixArray3D<real> laplac
 
 void Laplacian::EnforceBoundary(int dir, BoundarySide side, LaplacianBoundaryType type,
                                   IdefixArray3D<real> &arr) {
+  const int ndim = data->physics.ndim;
   idfx::pushRegion("Laplacian::EnforceBoundary");
 
   IdefixArray3D<real> localVar = arr;
@@ -638,6 +676,7 @@ void Laplacian::EnrollUserDefBoundary(UserDefBoundaryFunc myFunc) {
 }
 
 void Laplacian::SetBoundaries(IdefixArray3D<real> &arr) {
+  const int ndim = data->physics.ndim;
   idfx::pushRegion("Laplacian::SetBoundaries");
 
   #ifdef WITH_MPI
@@ -646,7 +685,7 @@ void Laplacian::SetBoundaries(IdefixArray3D<real> &arr) {
                                                     this->np_tot[IDIR]);
   #endif
 
-  for(int dir = 0 ; dir < DIMENSIONS ; dir++) {
+  for(int dir = 0 ; dir < ndim ; dir++) {
     // MPI Exchange data when needed
     #ifdef WITH_MPI
     if(data->mygrid->nproc[dir]>1) {
@@ -672,6 +711,7 @@ void Laplacian::SetBoundaries(IdefixArray3D<real> &arr) {
 }
 
 real Laplacian::ComputeCFL() {
+  const int ndim = data->physics.ndim;
   idfx::pushRegion("Laplacian::ComputeCFL");
 
   int ibeg = this->beg[IDIR];
@@ -681,7 +721,8 @@ real Laplacian::ComputeCFL() {
   int kbeg = this->beg[KDIR];
   int kend = this->end[KDIR];
 
-  #if DIMENSIONS == 1
+  real dtmax;
+  if(ndim == 1) {
   IdefixArray1D<real> dx1 = this->dx[IDIR];
   real dx1min2;
 
@@ -699,9 +740,9 @@ real Laplacian::ComputeCFL() {
     MPI_Allreduce(MPI_IN_PLACE, &dx1min2, 1, realMPI, MPI_MIN, MPI_COMM_WORLD);
     #endif
 
-  real dtmax = 1. / 2. * dx1min2;
+  dtmax = 1. / 2. * dx1min2;
 
-  #elif DIMENSIONS == 2
+  } else if(ndim == 2) {
   IdefixArray1D<real> dx1 = this->dx[IDIR];
   IdefixArray1D<real> dx2 = this->dx[JDIR];
   real dx1min2, dx2min2;
@@ -737,9 +778,9 @@ real Laplacian::ComputeCFL() {
     MPI_Allreduce(MPI_IN_PLACE, &dx2min2, 1, realMPI, MPI_MIN, MPI_COMM_WORLD);
     #endif
 
-  real dtmax = 1. / 2. * 1. / ( 1. / dx1min2 + 1. / dx2min2);
+  dtmax = 1. / 2. * 1. / ( 1. / dx1min2 + 1. / dx2min2);
 
-  #else
+  } else {
   IdefixArray1D<real> dx1 = this->dx[IDIR];
   IdefixArray1D<real> dx2 = this->dx[JDIR];
   IdefixArray1D<real> dx3 = this->dx[KDIR];
@@ -793,8 +834,8 @@ real Laplacian::ComputeCFL() {
     MPI_Allreduce(MPI_IN_PLACE, &dx3min2, 1, realMPI, MPI_MIN, MPI_COMM_WORLD);
     #endif
 
-  real dtmax = 1. / 2. * 1. / ( 1. / dx1min2 + 1. / dx2min2 + 1. / dx3min2);
-  #endif
+  dtmax = 1. / 2. * 1. / ( 1. / dx1min2 + 1. / dx2min2 + 1. / dx3min2);
+  }
 
   idfx::popRegion();
 

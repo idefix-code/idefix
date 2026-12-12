@@ -45,10 +45,10 @@ int Fluid<Phys>::CheckNan()  {
   if(physics.mhd) {
     IdefixArray4D<real> Vs=this->Vs;
     idefix_reduce("checkNanVs",
-      0, DIMENSIONS,
-      data->beg[KDIR], data->end[KDIR]+KOFFSET,
-      data->beg[JDIR], data->end[JDIR]+JOFFSET,
-      data->beg[IDIR], data->end[IDIR]+IOFFSET,
+      0, physics.ndim,
+      data->beg[KDIR], data->end[KDIR]+dirOffset(KDIR,physics.ndim),
+      data->beg[JDIR], data->end[JDIR]+dirOffset(JDIR,physics.ndim),
+      data->beg[IDIR], data->end[IDIR]+dirOffset(IDIR,physics.ndim),
       KOKKOS_LAMBDA (int n, int k, int j, int i, int &nnan) {
         if(std::isnan(Vs(n,k,j,i))) nnan++;
       }, Kokkos::Sum<int>(nanVs) // reduction variable
@@ -107,10 +107,10 @@ int Fluid<Phys>::CheckNan()  {
       if(physics.mhd) {
         IdefixHostArray4D<real> VsHost = Kokkos::create_mirror_view(Kokkos::HostSpace(), this->Vs);
         Kokkos::deep_copy(VsHost,Vs);
-        for(int k = data->beg[KDIR] ; k < data->end[KDIR]+KOFFSET ; k++) {
-          for(int j = data->beg[JDIR] ; j < data->end[JDIR]+JOFFSET ; j++) {
-            for(int i = data->beg[IDIR] ; i < data->end[IDIR]+IOFFSET ; i++) {
-              for(int n = 0 ; n < DIMENSIONS ; n ++) {
+        for(int k = data->beg[KDIR] ; k < data->end[KDIR]+dirOffset(KDIR,physics.ndim) ; k++) {
+          for(int j = data->beg[JDIR] ; j < data->end[JDIR]+dirOffset(JDIR,physics.ndim) ; j++) {
+            for(int i = data->beg[IDIR] ; i < data->end[IDIR]+dirOffset(IDIR,physics.ndim) ; i++) {
+              for(int n = 0 ; n < physics.ndim ; n ++) {
                 if(std::isnan(VsHost(n,k,j,i)) && nerrormax>0) {
                   nerrormax--;
                   idfx::cout << "rank " << idfx::prank << ": Nan found  in variable "

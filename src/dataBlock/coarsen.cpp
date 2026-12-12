@@ -78,7 +78,7 @@ void DataBlock::CheckCoarseningLevels() {
   idfx::pushRegion("DataBlock::CheckCoarseningLevels()");
   // Check that the coarsening levels we have are valid
   // NB: this is a costly procedure, we can't repeat it at each loop!
-  for(int dir = 0 ; dir < DIMENSIONS ; dir++) {
+  for(int dir = 0 ; dir < mygrid->ndim ; dir++) {
     if(mygrid->coarseningDirection[dir]) {
       IdefixHostArray2D<int> arr = Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace(),
                                                                        coarseningLevel[dir]);

@@ -154,10 +154,10 @@ Axis::Axis(Boundary<Phys> *boundary) {
   Kokkos::deep_copy(symmetryVc, symmetryVcHost);
 
   if(physics.mhd) {
-    symmetryVs = IdefixArray1D<int>("Axis:SymmetryVs",DIMENSIONS);
+    symmetryVs = IdefixArray1D<int>("Axis:SymmetryVs",physics.ndim);
     IdefixArray1D<int>::host_mirror_type symmetryVsHost = Kokkos::create_mirror_view(symmetryVs);
     // Init the array
-    for(int nv = 0; nv < DIMENSIONS; nv++) {
+    for(int nv = 0; nv < physics.ndim; nv++) {
       symmetryVsHost(nv) = 1;
       if (nv == BX2s)
         symmetryVsHost(nv) = -1;

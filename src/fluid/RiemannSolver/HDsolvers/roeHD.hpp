@@ -39,6 +39,8 @@
 template <typename Phys>
 template<const int DIR, typename KP>
 void RiemannSolver<Phys>::RoeHD(IdefixArray4D<real> &Flux) {
+  [[maybe_unused]] const Physics &physics = this->physics;
+  const int ndim = physics.ndim;
   idfx::pushRegion("RiemannSolver::ROE_Solver");
 
   constexpr int ioffset = (DIR==IDIR) ? 1 : 0;
@@ -318,7 +320,7 @@ if constexpr(KP::haveEnergy) {
 #endif*/
 
       if (scrh > HALF_F && (vR[Xn] < vL[Xn])) {   /* -- tunable parameter -- */
-#if DIMENSIONS > 1
+if(ndim > 1) {
         real scrh1;
         real bmin, bmax;
         bmin = FMIN(ZERO_F, lambda[0]);
@@ -330,7 +332,7 @@ if constexpr(KP::haveEnergy) {
                   +   bmax*fluxL[nv] - bmin*fluxR[nv];
           Flux(nv,k,j,i) *= scrh1;
         }
-#endif
+}
       } else {
         /* -----------------------------------------------------------
                             compute Roe flux

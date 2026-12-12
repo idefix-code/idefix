@@ -73,9 +73,8 @@ Fargo::Fargo(Input &input, int nmax, DataBlock *data) {
   }
 
   #if GEOMETRY == CARTESIAN || GEOMETRY == POLAR
-    #if DIMENSIONS < 2
-      IDEFIX_ERROR("Fargo should be used with DIMENSIONS >= 2 in Cartesian or Polar geometries");
-    #endif
+    if(data->mygrid->ndim < 2)
+      IDEFIX_ERROR("Fargo should be used with at least 2 active dimensions in Cartesian or Polar geometries");
     // Check if there is a domain decomposition in the intended fargo direction
     if(data->mygrid->nproc[JDIR]>1) {
       haveDomainDecomposition = true;
@@ -91,9 +90,8 @@ Fargo::Fargo(Input &input, int nmax, DataBlock *data) {
       this->meanVelocity = IdefixArray2D<real>("FargoVelocity",data->np_tot[KDIR],
                                                              data->np_tot[IDIR]);
   #elif GEOMETRY == SPHERICAL
-    #if DIMENSIONS < 3
-      IDEFIX_ERROR("Fargo should be used with DIMENSIONS == 3 in Spherical geometry");
-    #endif
+    if(data->mygrid->ndim < 3)
+      IDEFIX_ERROR("Fargo should be used with 3 active dimensions in Spherical geometry");
     // Check if there is a domain decomposition in the intended fargo direction
     if(data->mygrid->nproc[KDIR]>1) {
       haveDomainDecomposition = true;
@@ -128,10 +126,10 @@ Fargo::Fargo(Input &input, int nmax, DataBlock *data) {
 
   if( data->physics.mhd) {
     if(haveDomainDecomposition) {
-      this->scrhVs = IdefixArray4D<real>("FargoVsScratchSpace",DIMENSIONS
-                                          ,end[KDIR]-beg[KDIR] + 2*nghost[KDIR]+KOFFSET
-                                          ,end[JDIR]-beg[JDIR] + 2*nghost[JDIR]+JOFFSET
-                                          ,end[IDIR]-beg[IDIR] + 2*nghost[IDIR]+IOFFSET);
+      this->scrhVs = IdefixArray4D<real>("FargoVsScratchSpace",data->physics.ndim
+                                          ,end[KDIR]-beg[KDIR] + 2*nghost[KDIR]+dirOffset(KDIR,data->physics.ndim)
+                                          ,end[JDIR]-beg[JDIR] + 2*nghost[JDIR]+dirOffset(JDIR,data->physics.ndim)
+                                          ,end[IDIR]-beg[IDIR] + 2*nghost[IDIR]+dirOffset(IDIR,data->physics.ndim));
 
 
     } else {

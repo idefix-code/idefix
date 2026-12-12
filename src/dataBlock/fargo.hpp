@@ -250,6 +250,7 @@ void Fargo::SubstractVelocityFluid(const real t, Fluid<Phys>* hydro) {
 
 template<typename Phys>
 void Fargo::StoreToScratch(Fluid<Phys>* hydro) {
+  const int ndim = data->physics.ndim;
   IdefixArray4D<real> Uc = hydro->Uc;
   IdefixArray4D<real> scrhUc = this->scrhUc;
   bool haveDomainDecomposition = this->haveDomainDecomposition;
@@ -283,10 +284,10 @@ void Fargo::StoreToScratch(Fluid<Phys>* hydro) {
       IdefixArray4D<real> Vs = hydro->Vs;
       IdefixArray4D<real> scrhVs = this->scrhVs;
       idefix_for("Fargo:StoreVs",
-              0,DIMENSIONS,
-              data->beg[KDIR],data->end[KDIR]+KOFFSET,
-              data->beg[JDIR],data->end[JDIR]+JOFFSET,
-              data->beg[IDIR],data->end[IDIR]+IOFFSET,
+              0,ndim,
+              data->beg[KDIR],data->end[KDIR]+dirOffset(KDIR,ndim),
+              data->beg[JDIR],data->end[JDIR]+dirOffset(JDIR,ndim),
+              data->beg[IDIR],data->end[IDIR]+dirOffset(IDIR,ndim),
               KOKKOS_LAMBDA(int n, int k, int j, int i) {
                   #if GEOMETRY==POLAR || GEOMETRY==CARTESIAN
                     scrhVs(n,k,j+maxShift,i) = Vs(n,k,j,i);
@@ -306,6 +307,7 @@ void Fargo::StoreToScratch(Fluid<Phys>* hydro) {
 template<typename Phys>
 void Fargo::ShiftFluid(const real t, const real dt, Fluid<Phys>* hydro) {
   idfx::pushRegion("Fargo::ShiftFluid");
+  const int ndim = data->physics.ndim;
 
   #if GEOMETRY == CYLINDRICAL
     IDEFIX_ERROR("Fargo is not compatible with cylindrical geometry "
@@ -447,9 +449,9 @@ void Fargo::ShiftFluid(const real t, const real dt, Fluid<Phys>* hydro) {
     #endif
 
     idefix_for("Fargo:ComputeEk",
-      data->beg[KDIR],data->end[KDIR]+KOFFSET,
-      data->beg[JDIR],data->end[JDIR]+JOFFSET,
-      data->beg[IDIR],data->end[IDIR]+IOFFSET,
+      data->beg[KDIR],data->end[KDIR]+dirOffset(KDIR,ndim),
+      data->beg[JDIR],data->end[JDIR]+dirOffset(JDIR,ndim),
+      data->beg[IDIR],data->end[IDIR]+dirOffset(IDIR,ndim),
       KOKKOS_LAMBDA(int k, int j, int i) {
         real w,dphi;
         int s;
@@ -570,14 +572,14 @@ void Fargo::ShiftFluid(const real t, const real dt, Fluid<Phys>* hydro) {
         ek(k,j,i) *= dphi;
       });
 
-  #if DIMENSIONS == 3
+  if(ndim == 3) {
     // In cartesian and polar coordinates, ei is actually -Ex
     IdefixArray3D<real> ei = ex;
 
     idefix_for("Fargo:ComputeEi",
-      data->beg[KDIR],data->end[KDIR]+KOFFSET,
-      data->beg[JDIR],data->end[JDIR]+JOFFSET,
-      data->beg[IDIR],data->end[IDIR]+IOFFSET,
+      data->beg[KDIR],data->end[KDIR]+dirOffset(KDIR,ndim),
+      data->beg[JDIR],data->end[JDIR]+dirOffset(JDIR,ndim),
+      data->beg[IDIR],data->end[IDIR]+dirOffset(IDIR,ndim),
       KOKKOS_LAMBDA(int k, int j, int i) {
         real w,dphi;
         int s;
@@ -698,15 +700,15 @@ void Fargo::ShiftFluid(const real t, const real dt, Fluid<Phys>* hydro) {
 
         ei(k,j,i) *= dphi;
       });
-  #endif
+  }
 
     // Update field components according to the computed EMFS
     #ifndef EVOLVE_VECTOR_POTENTIAL
       IdefixArray4D<real> Vs = hydro->Vs;
       idefix_for("Fargo::EvolvMagField",
-                data->beg[KDIR],data->end[KDIR]+KOFFSET,
-                data->beg[JDIR],data->end[JDIR]+JOFFSET,
-                data->beg[IDIR],data->end[IDIR]+IOFFSET,
+                data->beg[KDIR],data->end[KDIR]+dirOffset(KDIR,ndim),
+                data->beg[JDIR],data->end[JDIR]+dirOffset(JDIR,ndim),
+                data->beg[IDIR],data->end[IDIR]+dirOffset(IDIR,ndim),
         KOKKOS_LAMBDA (int k, int j, int i) {
     #if GEOMETRY == CARTESIAN || GEOMETRY == POLAR
           Vs(BX1s,k,j,i) += -  (ez(k,j+1,i) - ez(k,j,i) ) / dx2(j);
@@ -716,20 +718,21 @@ void Fargo::ShiftFluid(const real t, const real dt, Fluid<Phys>* hydro) {
     #endif
 
     #if GEOMETRY == CARTESIAN
-          Vs(BX2s,k,j,i) += D_EXPAND(    0.0                          ,
-                                + (ez(k,j,i+1) - ez(k,j,i)) / dx1(i)  ,
-                                + (ex(k+1,j,i) - ex(k,j,i)) / dx3(k)  );
+          real vs_add = (ez(k,j,i+1) - ez(k,j,i)) / dx1(i);
+          if(ndim == 3)
+            vs_add += (ex(k+1,j,i) - ex(k,j,i)) / dx3(k);
+          Vs(BX2s,k,j,i) += vs_add;
     #elif GEOMETRY == POLAR
-          Vs(BX2s,k,j,i) += D_EXPAND(    0.0                                          ,
-                                + (x1m(i+1) * ez(k,j,i+1) - x1m(i)*ez(k,j,i)) / dx1(i)  ,
-                                + x1(i) *  (ex(k+1,j,i) - ex(k,j,i)) / dx3(k)  );
+          real vs_add = (x1m(i+1) * ez(k,j,i+1) - x1m(i)*ez(k,j,i)) / dx1(i);
+          if(ndim == 3)
+            vs_add += x1(i) * (ex(k+1,j,i) - ex(k,j,i)) / dx3(k);
+          Vs(BX2s,k,j,i) += vs_add;
     #elif GEOMETRY == SPHERICAL
-        #if DIMENSIONS == 3
+        if(ndim == 3)
           Vs(BX2s,k,j,i) += - (ex(k+1,j,i) - ex(k,j,i)) / dx3(k);
-        #endif
     #endif // GEOMETRY
 
-    #if DIMENSIONS == 3
+    if(ndim == 3) {
       #if GEOMETRY == CARTESIAN || GEOMETRY == POLAR
         Vs(BX3s,k,j,i) -=  (ex(k,j+1,i) - ex(k,j,i) ) / dx2(j);
       #elif GEOMETRY == SPHERICAL
@@ -740,32 +743,30 @@ void Fargo::ShiftFluid(const real t, const real dt, Fluid<Phys>* hydro) {
         Vs(BX3s,k,j,i) += sinx2(j) * (A1p * ey(k,j,i+1) - A1m * ey(k,j,i))/(x1(i)*dx1(i))
                           + (A2p * ex(k,j+1,i) - A2m * ex(k,j,i))/dx2(j);
       #endif
-    #endif// DIMENSIONS
+    }
       });
 
     #else // EVOLVE_VECTOR_POTENTIAL
       // evolve field using vector potential
       IdefixArray4D<real> Ve = hydro->Ve;
       idefix_for("Fargo::EvolvMagField",
-                data->beg[KDIR],data->end[KDIR]+KOFFSET,
-                data->beg[JDIR],data->end[JDIR]+JOFFSET,
-                data->beg[IDIR],data->end[IDIR]+IOFFSET,
+                data->beg[KDIR],data->end[KDIR]+dirOffset(KDIR,ndim),
+                data->beg[JDIR],data->end[JDIR]+dirOffset(JDIR,ndim),
+                data->beg[IDIR],data->end[IDIR]+dirOffset(IDIR,ndim),
         KOKKOS_LAMBDA (int k, int j, int i) {
           #if GEOMETRY == CARTESIAN
-            #if DIMENSIONS == 3
+            if(ndim == 3)
               Ve(AX1e,k,j,i) += ex(k,j,i);
-            #endif
             Ve(AX3e,k,j,i) += - ez(k,j,i);
           #elif GEOMETRY == POLAR
-            #if DIMENSIONS == 3
+            if(ndim == 3)
               Ve(AX1e,k,j,i) += x1(i) * ex(k,j,i);
-            #endif
             Ve(AX3e,k,j,i) +=  - x1m(i) * ez(k,j,i);
           #elif GEOMETRY == SPHERICAL
-            #if DIMENSIONS == 3
+            if(ndim == 3) {
               Ve(AX1e,k,j,i) += - x1(i) * sinx2m(j) * ex(k,j,i);
               Ve(AX2e,k,j,i) +=   x1m(i) * sinx2(j) * ey(k,j,i);
-            #endif
+            }
           #endif
         });
 

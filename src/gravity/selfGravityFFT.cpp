@@ -28,7 +28,7 @@ void SelfGravityFFT::Init(Input &input, DataBlock *datain) {
   CheckCompatibility();
 
   // FFT path currently requires periodic BC in all active dimensions
-  for (int dir = 0; dir < DIMENSIONS; dir++) {
+  for (int dir = 0; dir < grid->ndim; dir++) {
     if(grid->lbound[dir] != periodic || grid->rbound[dir] != periodic) {
       IDEFIX_ERROR("[SelfGravityFFT]: FFT solver requires periodic boundary "
                     "conditions in all active dimensions.");
@@ -164,7 +164,7 @@ void SelfGravityFFT::SetBoundaries(IdefixArray3D<real> &arr) {
                                                     data->np_tot[IDIR]);
   #endif
 
-  for(int dir = 0 ; dir < DIMENSIONS ; dir++) {
+  for(int dir = 0 ; dir < data->mygrid->ndim ; dir++) {
     // MPI Exchange data when needed
     #ifdef WITH_MPI
     if(data->mygrid->nproc[dir]>1) {

@@ -24,6 +24,7 @@
 template<typename Phys>
 void ConstrainedTransport<Phys>::CalcNonidealEMF(real t) {
   [[maybe_unused]] const Physics &physics = this->physics;
+  const int ndim = physics.ndim;
   idfx::pushRegion("ConstrainedTransport::CalcNonidealEMF");
 
 if( physics.mhd) {
@@ -58,9 +59,9 @@ if( physics.mhd) {
   real xAConstant = hydro->xA;
 
   idefix_for("CalcNIEMF",
-             data->beg[KDIR],data->end[KDIR]+KOFFSET,
-             data->beg[JDIR],data->end[JDIR]+JOFFSET,
-             data->beg[IDIR],data->end[IDIR]+IOFFSET,
+             data->beg[KDIR],data->end[KDIR]+dirOffset(KDIR,ndim),
+             data->beg[JDIR],data->end[JDIR]+dirOffset(JDIR,ndim),
+             data->beg[IDIR],data->end[IDIR]+dirOffset(IDIR,ndim),
     KOKKOS_LAMBDA (int k, int j, int i) {
       real Bx1, Bx2, Bx3;
       real Jx1, Jx2, Jx3;
@@ -72,7 +73,7 @@ if( physics.mhd) {
       if(ambipolar == Constant)
         xA = xAConstant;
 
-  #if DIMENSIONS == 3
+  if(ndim == 3) {
       // -----------------------
       // X1 EMF Component
       // -----------------------
@@ -129,7 +130,7 @@ if( physics.mhd) {
 
         ey(k,j,i) += xA * (BdotB*Jx2 - JdotB * Bx2);
       }
-  #endif
+  }
       // -----------------------
       // X3 EMF Component
       // -----------------------
@@ -145,26 +146,26 @@ if( physics.mhd) {
       if(haveAmbipolar) {
         if(ambipolar == UserDefFunction) xA = AVERAGE_3D_XY(xAmbiArr,k,j,i);
         Bx1 = AVERAGE_4D_Y(Vs, BX1s, k, j, i);
-  #if DIMENSIONS >= 2
+  if(ndim >= 2) {
         Bx2 = AVERAGE_4D_X(Vs, BX2s, k, j, i);
-  #else
+  } else {
         Bx2 = AVERAGE_4D_XY(Vc, BX2, k, j, i);
-  #endif
+  }
 
-  #if DIMENSIONS == 3
+  if(ndim == 3) {
         Bx3 = AVERAGE_4D_XYZ(Vs, BX3s, k+1, j, i);
-  #else
+  } else {
         Bx3 = AVERAGE_4D_XY(Vc, BX3, k, j, i);
-  #endif
+  }
 
         // Jx3 is already defined above
-  #if DIMENSIONS == 3
+  if(ndim == 3) {
         Jx1 = AVERAGE_4D_XZ(J, IDIR, k+1, j, i);
         Jx2 = AVERAGE_4D_YZ(J, JDIR, k+1, j, i);
-  #else
+  } else {
         Jx1 = AVERAGE_4D_X(J, IDIR, k, j, i);
         Jx2 = AVERAGE_4D_Y(J, JDIR, k, j, i);
-  #endif
+  }
         real JdotB = (Jx1*Bx1 + Jx2*Bx2 + Jx3*Bx3);
         real BdotB = (Bx1*Bx1 + Bx2*Bx2 + Bx3*Bx3);
 

@@ -88,7 +88,7 @@ py::array_t<real, py::array::c_style> GatherIdefixArray(IdefixHostArray3D<real> 
 
         // Add back boundaries
         if(keepBoundaries) {
-          for(int dir = 0 ; dir < DIMENSIONS ; dir++) {
+          for(int dir = 0 ; dir < grid->ndim ; dir++) {
             if(dataHost.lbound[dir] != internal) {
               np_int[dir] += dataHost.nghost[dir];
               gbeg[dir] -= dataHost.nghost[dir];
@@ -142,7 +142,7 @@ py::array_t<real, py::array::c_style> GatherIdefixArray(IdefixHostArray3D<real> 
 
     // Add back boundaries
     if(keepBoundaries) {
-      for(int dir = 0 ; dir < DIMENSIONS ; dir++) {
+      for(int dir = 0 ; dir < grid->ndim ; dir++) {
         if(dataHost.lbound[dir] != internal) {
           np_int[dir] += dataHost.nghost[dir];
           gbeg[dir] -= dataHost.nghost[dir];
@@ -232,10 +232,9 @@ PYBIND11_EMBEDDED_MODULE(pydefix, m) {
     m.attr("BX1") = BX1;
     m.attr("BX2") = BX2;
     m.attr("BX3") = BX3;
-    D_EXPAND(
-      m.attr("BX1s") = BX1s; ,
-      m.attr("BX2s") = BX2s; ,
-      m.attr("BX3s") = BX3s; )
+    m.attr("BX1s") = BX1s;
+    m.attr("BX2s") = BX2s;
+    m.attr("BX3s") = BX3s;
     #ifdef EVOLVE_VECTOR_POTENTIAL
       m.attr("AX1e") = AX1e;
       m.attr("AX2e") = AX2e;

@@ -60,9 +60,7 @@ void UserdefBoundary(Hydro *hydro, int dir, BoundarySide side, real t) {
                         Vc(BX2,k,j,i) = Vc(BX2,k,j,ighost);
                         Vc(VX3,k,j,i) = Vc(VX3,k,j,ighost);
                         Vc(BX3,k,j,i) = Vc(BX3,k,j,ighost);
-                        D_EXPAND(                          ,
-                                    Vs(BX2s,k,j,i) = Vs(BX2s,k,j,ighost);  ,
-                                    Vs(BX3s,k,j,i) = Vs(BX3s,k,j,ighost); )
+                        if(data->physics.ndim>=2) { Vs(BX2s,k,j,i) = Vs(BX2s,k,j,ighost); } if(data->physics.ndim==3) { Vs(BX3s,k,j,i) = Vs(BX3s,k,j,ighost); }
         });
     }
     if( (dir==IDIR) && (side == right)) {
@@ -84,9 +82,7 @@ void UserdefBoundary(Hydro *hydro, int dir, BoundarySide side, real t) {
                                 Vc(BX2,k,j,i) = Vc(BX2,k,j,2*ighost-i+1);
                                 Vc(VX3,k,j,i) = Vc(VX3,k,j,2*ighost-i+1);
                                 Vc(BX3,k,j,i) = Vc(BX3,k,j,2*ighost-i+1);
-                                D_EXPAND(                          ,
-                                         Vs(BX2s,k,j,i) = Vs(BX2s,k,j,2*ighost-i+1);  ,
-                                         Vs(BX3s,k,j,i) = Vs(BX3s,k,j,2*ighost-i+1); )
+                                if(data->physics.ndim>=2) { Vs(BX2s,k,j,i) = Vs(BX2s,k,j,2*ighost-i+1); } if(data->physics.ndim==3) { Vs(BX3s,k,j,i) = Vs(BX3s,k,j,2*ighost-i+1); }
 
             });
         }
@@ -178,21 +174,19 @@ if(d.physics.haveEnergy) {
                 d.Vc(BX2,k,j,i) = B0*sin(theta);
                 d.Vc(BX3,k,j,i) = 0.0;
 
-                D_EXPAND( d.Vs(BX1s,k,j,i) = B0*cos(theta);  ,
-                          d.Vs(BX2s,k,j,i) = B0*sin(theta);  ,
-                          d.Vs(BX3s,k,j,i) = 0.0;              )
+                d.Vs(BX1s,k,j,i) = B0*cos(theta); if(data.physics.ndim>=2) { d.Vs(BX2s,k,j,i) = B0*sin(theta); } if(data.physics.ndim==3) { d.Vs(BX3s,k,j,i) = 0.0; }
 
                 // Init vector potential if we're requested so
                 #ifdef EVOLVE_VECTOR_POTENTIAL
-                  #if DIMENSIONS == 3
+                  if(data.physics.ndim == 3) {
                     real z = d.x[KDIR](k);
                     real y = d.x[JDIR](j);
                     d.Ve(AX1e,k,j,i) = B0*sin(theta)*z;
                     d.Ve(AX2e,k,j,i) = -B0*cos(theta)*z;
                     d.Ve(AX3e,k,j,i) = 0;
-                  #else
+                  } else {
                     IDEFIX_ERROR("Vector potential only valid in 3 dimensions for this setup");
-                  #endif
+                  }
                 #endif
 
 

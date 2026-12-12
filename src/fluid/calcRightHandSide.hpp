@@ -26,7 +26,10 @@ struct Fluid_CorrectFluxFunctor {
   //*****************************************************************
   // Functor constructor
   //*****************************************************************
+  Physics physics;
+
   explicit Fluid_CorrectFluxFunctor (Fluid<Phys> *hydro, real dt) {
+    physics = hydro->physics;
     Uc   = hydro->Uc;
     Vc   = hydro->Vc;
     Flux = hydro->FluxRiemann[dir];
@@ -90,13 +93,14 @@ struct Fluid_CorrectFluxFunctor {
   // Functor Operator
   //*****************************************************************
   KOKKOS_INLINE_FUNCTION void operator() (const int k, const int j,  const int i) const {
+      const int ndim = physics.ndim;
       // Add Fargo velocity to the fluxes
       if(haveFargo || haveRotation) {
         // Set mean advection direction
-        #if (GEOMETRY == CARTESIAN || GEOMETRY == POLAR) && DIMENSIONS >=2
-          const int meanDir = JDIR;
-        #elif GEOMETRY == SPHERICAL && DIMENSIONS == 3
-          const int meanDir = KDIR;
+        #if GEOMETRY == CARTESIAN || GEOMETRY == POLAR
+          const int meanDir = (ndim >= 2) ? JDIR : 0;
+        #elif GEOMETRY == SPHERICAL
+          const int meanDir = (ndim == 3) ? KDIR : 0;
         #else
           const int meanDir = 0;
         #endif
@@ -104,29 +108,34 @@ struct Fluid_CorrectFluxFunctor {
         // set mean advection velocity
         real meanV = ZERO_F;
         if constexpr(dir == IDIR) {
-          #if (GEOMETRY == CARTESIAN || GEOMETRY == POLAR) && DIMENSIONS >=2
-            if(haveFargo) {
-              if(fargoType==Fargo::userdef) {
-                meanV = HALF_F*(fargoVelocity(k,i-1)+fargoVelocity(k,i));
-              } else if(fargoType==Fargo::shearingbox) {
-                meanV = sbS * x1m(i);
+          #if GEOMETRY == CARTESIAN || GEOMETRY == POLAR
+            if(ndim >= 2) {
+              if(haveFargo) {
+                if(fargoType==Fargo::userdef) {
+                  meanV = HALF_F*(fargoVelocity(k,i-1)+fargoVelocity(k,i));
+                } else if(fargoType==Fargo::shearingbox) {
+                  meanV = sbS * x1m(i);
+                }
               }
+              #if GEOMETRY != CARTESIAN
+              if(haveRotation) {
+                meanV += x1m(i)*Omega;
+              }
+              #endif
             }
-            #if GEOMETRY != CARTESIAN
-            if(haveRotation) {
-              meanV += x1m(i)*Omega;
-            }
-            #endif
-          #elif GEOMETRY == SPHERICAL && DIMENSIONS == 3
-            if(haveFargo) {
-              meanV = HALF_F*(fargoVelocity(j,i-1)+fargoVelocity(j,i));
-            }
-            if(haveRotation) {
-              meanV += x1m(i)*sinx2(j)*Omega;
+          #elif GEOMETRY == SPHERICAL
+            if(ndim == 3) {
+              if(haveFargo) {
+                meanV = HALF_F*(fargoVelocity(j,i-1)+fargoVelocity(j,i));
+              }
+              if(haveRotation) {
+                meanV += x1m(i)*sinx2(j)*Omega;
+              }
             }
           #endif// GEOMETRY
         }
-        #if GEOMETRY == SPHERICAL && DIMENSIONS == 3
+        #if GEOMETRY == SPHERICAL
+          if(ndim == 3) {
           if constexpr (dir == JDIR) {
             if(haveFargo) {
               meanV = HALF_F*(fargoVelocity(j-1,i)+fargoVelocity(j,i));
@@ -135,7 +144,9 @@ struct Fluid_CorrectFluxFunctor {
               meanV += x1(i)*sinx2m(j)*Omega;
             }
           }
-        #elif (GEOMETRY == CARTESIAN || GEOMETRY == POLAR) && DIMENSIONS >=2
+          }
+        #elif GEOMETRY == CARTESIAN || GEOMETRY == POLAR
+          if(ndim >= 2) {
           if constexpr (dir == KDIR) {
             if(haveFargo) {
               if(fargoType==Fargo::userdef) {
@@ -144,6 +155,7 @@ struct Fluid_CorrectFluxFunctor {
                 meanV = sbS*x1(i);
               }
             }
+          }
           }
         #endif // GEOMETRY
 
@@ -207,7 +219,10 @@ struct Fluid_CalcRHSFunctor {
   //*****************************************************************
   // Functor constructor
   //*****************************************************************
+  Physics physics;
+
   explicit Fluid_CalcRHSFunctor (Fluid<Phys> *hydro, real dt) {
+    physics = hydro->physics;
     Uc   = hydro->Uc;
     Vc   = hydro->Vc;
     Flux = hydro->FluxRiemann[dir];
@@ -336,6 +351,7 @@ struct Fluid_CalcRHSFunctor {
   // Functor Operator
   //*****************************************************************
   KOKKOS_INLINE_FUNCTION void operator() (const int k, const int j,  const int i) const {
+    const int ndim = physics.ndim;
     const int ioffset = (dir==IDIR) ? 1 : 0;
     const int joffset = (dir==JDIR) ? 1 : 0;
     const int koffset = (dir==KDIR) ? 1 : 0;
@@ -381,26 +397,30 @@ struct Fluid_CalcRHSFunctor {
     if(haveFargo || haveRotation) {
       // fetch fargo velocity when required
       real meanV = ZERO_F;
-      #if (GEOMETRY == POLAR || GEOMETRY == CARTESIAN) && DIMENSIONS >=2
-        if((dir==IDIR || dir == KDIR) && haveFargo) {
-          if(fargoType==Fargo::userdef) {
-            meanV = fargoVelocity(k,i);
-          } else if(fargoType==Fargo::shearingbox) {
-            meanV = sbS * x1(i);
+      #if GEOMETRY == POLAR || GEOMETRY == CARTESIAN
+        const int meanDir = (ndim >= 2) ? JDIR : 0;
+        if(ndim >= 2) {
+          if((dir==IDIR || dir == KDIR) && haveFargo) {
+            if(fargoType==Fargo::userdef) {
+              meanV = fargoVelocity(k,i);
+            } else if(fargoType==Fargo::shearingbox) {
+              meanV = sbS * x1(i);
+            }
           }
-        }
-        #if GEOMETRY != CARTESIAN
+          #if GEOMETRY != CARTESIAN
           if((dir==IDIR) && haveRotation) {
             meanV += Omega*x1(i);
           }
-        #endif
-        const int meanDir = JDIR;
-      #elif GEOMETRY == SPHERICAL && DIMENSIONS ==3
-        if((dir==IDIR || dir == JDIR) && haveFargo) meanV = fargoVelocity(j,i);
-        if((dir==IDIR || dir == JDIR) && haveRotation) {
-          meanV += Omega*x1(i)*sinx2(j);
+          #endif
         }
-        const int meanDir = KDIR;
+      #elif GEOMETRY == SPHERICAL
+        const int meanDir = (ndim == 3) ? KDIR : 0;
+        if(ndim == 3) {
+          if((dir==IDIR || dir == JDIR) && haveFargo) meanV = fargoVelocity(j,i);
+          if((dir==IDIR || dir == JDIR) && haveRotation) {
+            meanV += Omega*x1(i)*sinx2(j);
+          }
+        }
       #else
         const int meanDir = 0;
       #endif
@@ -492,7 +512,7 @@ struct Fluid_CalcRHSFunctor {
       } // Pressure
 
       // Particular cases if we do not sweep all of the components
-      #if DIMENSIONS == 1
+      if(ndim == 1) {
         EXPAND(                                                           ,
                   rhs[MX2] += dt * Vc(RHO,k,j,i) * bodyForce(JDIR,k,j,i);   ,
                   rhs[MX3] += dt * Vc(RHO,k,j,i) * bodyForce(KDIR,k,j,i);    )
@@ -501,8 +521,8 @@ struct Fluid_CalcRHSFunctor {
                                     + Vc(RHO,k,j,i) * Vc(VX2,k,j,i) * bodyForce(JDIR,k,j,i)   ,
                                     + Vc(RHO,k,j,i) * Vc(VX3,k,j,i) * bodyForce(KDIR,k,j,i) ));
         }
-      #endif
-      #if DIMENSIONS == 2
+      }
+      if(ndim == 2) {
         // Only add this term once!
         if constexpr (dir==JDIR) {
           rhs[MX3] += dt * Vc(RHO,k,j,i) * bodyForce(KDIR,k,j,i);
@@ -510,7 +530,7 @@ struct Fluid_CalcRHSFunctor {
             rhs[ENG] += dt * Vc(RHO,k,j,i) * Vc(VX3,k,j,i) * bodyForce(KDIR,k,j,i);
           }
         }
-      #endif
+      }
     }
 
 
@@ -545,9 +565,9 @@ struct Fluid_CalcRHSFunctor {
     #pragma unroll
     for(int nv = 0 ; nv < NVAR_MAX ; nv++) {
       // Do not evolve the field components if they are computed by CT (i.e. if they are in Vs)
-      D_EXPAND( if(nv == BX1) { continue; }  ,
-                if(nv == BX2) { continue; }  ,
-                if(nv == BX3) { continue; }  )
+      if(nv == BX1) { continue; }
+      if(ndim>=2 && nv == BX2) { continue; }
+      if(ndim==3 && nv == BX3) { continue; }
 
 
       Uc(nv,k,j,i) = Uc(nv,k,j,i) + rhs[nv];

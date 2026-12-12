@@ -27,20 +27,19 @@ using SL = SlopeLimiter<>;
 
 template<typename Phys>
 void ConstrainedTransport<Phys>::CalcRiemannAverage() {
+  const int ndim = physics.ndim;
   idfx::pushRegion("ConstrainedTransport::calcRiemannAverage");
 
   // Corned EMFs
   IdefixArray3D<real> ez = this->ez;
-#if DIMENSIONS == 3
-  IdefixArray3D<real> ex = this->ex;
-  IdefixArray3D<real> ey = this->ey;
+IdefixArray3D<real> ex = this->ex;
+IdefixArray3D<real> ey = this->ey;
 
-  // Face-centered EMFs
-  IdefixArray3D<real> exj = this->exj;
-  IdefixArray3D<real> exk = this->exk;
-  IdefixArray3D<real> eyi = this->eyi;
-  IdefixArray3D<real> eyk = this->eyk;
-#endif
+// Face-centered EMFs
+IdefixArray3D<real> exj = this->exj;
+IdefixArray3D<real> exk = this->exk;
+IdefixArray3D<real> eyi = this->eyi;
+IdefixArray3D<real> eyk = this->eyk;
 
   // Face-centered EMFs
   IdefixArray3D<real> ezi = this->ezi;
@@ -50,34 +49,29 @@ void ConstrainedTransport<Phys>::CalcRiemannAverage() {
   IdefixArray3D<real> axR = this->axR;
   IdefixArray3D<real> ayL = this->ayL;
   IdefixArray3D<real> ayR = this->ayR;
-#if DIMENSIONS == 3
-  IdefixArray3D<real> azL = this->azL;
-  IdefixArray3D<real> azR = this->azR;
-#endif
+IdefixArray3D<real> azL = this->azL;
+IdefixArray3D<real> azR = this->azR;
 
   IdefixArray3D<real> dxL = this->dxL;
   IdefixArray3D<real> dxR = this->dxR;
   IdefixArray3D<real> dyL = this->dyL;
   IdefixArray3D<real> dyR = this->dyR;
-#if DIMENSIONS == 3
-  IdefixArray3D<real> dzL = this->dzL;
-  IdefixArray3D<real> dzR = this->dzR;
-#endif
+IdefixArray3D<real> dzL = this->dzL;
+IdefixArray3D<real> dzR = this->dzR;
 
   IdefixArray4D<real> Vs = hydro->Vs;
 
   idefix_for("CalcCenterEMF",
-             data->beg[KDIR],data->end[KDIR]+KOFFSET,
-             data->beg[JDIR],data->end[JDIR]+JOFFSET,
-             data->beg[IDIR],data->end[IDIR]+IOFFSET,
+             data->beg[KDIR],data->end[KDIR]+dirOffset(KDIR,ndim),
+             data->beg[JDIR],data->end[JDIR]+dirOffset(JDIR,ndim),
+             data->beg[IDIR],data->end[IDIR]+dirOffset(IDIR,ndim),
     KOKKOS_LAMBDA (int k, int j, int i) {
       // IDIR
-#if DIMENSIONS >= 2
       [[maybe_unused]] real phi, vL, vR, dv, bL, bR, db;
       [[maybe_unused]] real aL, aR, dL, dR;
 
       [[maybe_unused]] const int im = i-1, jm = j-1, km = k-1;
-
+if(ndim >= 2) {
       // EMF: Z component at (i-1/2, j-1/2, k)
       aL = HALF_F*(axL(k,jm,i) + axL(k,jm+1,i));
       aR = HALF_F*(axR(k,jm,i) + axR(k,jm+1,i));
@@ -135,9 +129,9 @@ void ConstrainedTransport<Phys>::CalcRiemannAverage() {
 
       phi = dR*bR - dL*bL;
       ez(k,j,i) = (aL*vL*bL + aR*vR*bR) + phi;
-#endif
+}
 
-#if DIMENSIONS == 3
+if(ndim == 3) {
       // EMF: Y component at (i-1/2, j, k-1/2)
       aL = HALF_F*(axL(km,j,i) + axL(km+1,j,i));
       aR = HALF_F*(axR(km,j,i) + axR(km+1,j,i));
@@ -194,11 +188,11 @@ void ConstrainedTransport<Phys>::CalcRiemannAverage() {
 
       phi = dR*bR - dL*bL;
       ey(k,j,i) = (aL*vL*bL + aR*vR*bR) - phi;
-#endif
+}
 
       // JDIR
-#if DIMENSIONS >= 2
-  #if DIMENSIONS == 3
+if(ndim >= 2) {
+  if(ndim == 3) {
       // EMF: X component at (i, j-1/2, k-1/2)
       aL = HALF_F*(ayL(km,j,i) + ayL(km+1,j,i));
       aR = HALF_F*(ayR(km,j,i) + ayR(km+1,j,i));
@@ -255,7 +249,7 @@ void ConstrainedTransport<Phys>::CalcRiemannAverage() {
 
       phi = dR*bR - dL*bL;
       ex(k,j,i) = (aL*vL*bL + aR*vR*bR) + phi;
-  #endif
+  }
 
       // EMF: Z component at (i-1/2, j-1/2, k)
       aL = HALF_F*(ayL(k,j,im) + ayL(k,j,im+1));
@@ -313,10 +307,10 @@ void ConstrainedTransport<Phys>::CalcRiemannAverage() {
 
       phi = dR*bR - dL*bL;
       ez(k,j,i) += (aL*vL*bL + aR*vR*bR) - phi;
-#endif
+}
 
       // KDIR
-#if DIMENSIONS == 3
+if(ndim == 3) {
       // EMF: Y component at (i-1/2, j, k-1/2)
       aL = HALF_F*(azL(k,j,im) + azL(k,j,im+1));
       aR = HALF_F*(azR(k,j,im) + azR(k,j,im+1));
@@ -430,7 +424,7 @@ void ConstrainedTransport<Phys>::CalcRiemannAverage() {
 
       phi = dR*bR - dL*bL;
       ex(k,j,i) += (aL*vL*bL + aR*vR*bR) - phi;
-#endif
+}
     }
   );
 

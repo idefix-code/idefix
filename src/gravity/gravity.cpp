@@ -243,6 +243,7 @@ void Gravity::AddCentralMassPotential() {
   IdefixArray3D<real> phiP = this->phiP;
   real mass = this->centralMass;
   real gravCst = this->gravCst;
+  const int ndim = data->physics.ndim;
   #if GEOMETRY == CARTESIAN
     IDEFIX_ERROR("Central mass potential is not defined in cartesian geometry");
   #endif
@@ -253,10 +254,16 @@ void Gravity::AddCentralMassPotential() {
               KOKKOS_LAMBDA(int k, int j, int i) {
                 real r;
                 #if GEOMETRY == POLAR
-                  r = D_EXPAND( x1(i)*x1(i),                , + x3(k)*x3(k));
+                                    r = x1(i)*x1(i);
+                  if(ndim == 3) {
+                    r += x3(k)*x3(k);
+                  }
                   r = sqrt(r);
                 #elif GEOMETRY == CYLINDRICAL
-                  r = D_EXPAND( x1(i)*x1(i), + x2(j)*x2(j)  ,              );
+                                    r = x1(i)*x1(i);
+                  if(ndim >= 2) {
+                    r += x2(j)*x2(j);
+                  }
                   r = sqrt(r);
                 #elif GEOMETRY == SPHERICAL
                   r = x1(i);

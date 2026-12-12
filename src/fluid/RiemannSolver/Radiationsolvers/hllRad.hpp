@@ -106,8 +106,8 @@ void RiemannSolver<Phys>::HllRad(IdefixArray4D<real> &Flux) {
       real cmax  = FMAX(FABS(SL), FABS(SR));
 
       // 3-- Compute the conservative variables: do this by extrapolation
-      K_PrimToCons<Phys>(uL, vL, NULL);
-      K_PrimToCons<Phys>(uR, vR, NULL);
+      K_PrimToCons<Phys, KernelPhysics<false,false,true>>(uL, vL, NULL);
+      K_PrimToCons<Phys, KernelPhysics<false,false,true>>(uR, vR, NULL);
 
       // 4-- Compute the left and right fluxes (wave speed is null)
       K_Flux<Phys,DIR>(fluxL, vL, uL, reduced_c, xiL);

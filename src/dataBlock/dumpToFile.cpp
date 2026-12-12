@@ -133,10 +133,10 @@ if( physics.mhd) {
   IdefixArray4D<real>::host_mirror_type locVs = Kokkos::create_mirror_view(Kokkos::HostSpace(),
                                                                      this->hydro->Vs);
   Kokkos::deep_copy(locVs,this->hydro->Vs);
-  dims[0] = this->np_tot[IDIR]+IOFFSET;
-  dims[1] = this->np_tot[JDIR]+JOFFSET;
-  dims[2] = this->np_tot[KDIR]+KOFFSET;
-  dims[3] = DIMENSIONS;
+  dims[0] = this->np_tot[IDIR]+dirOffset(IDIR,physics.ndim);
+  dims[1] = this->np_tot[JDIR]+dirOffset(JDIR,physics.ndim);
+  dims[2] = this->np_tot[KDIR]+dirOffset(KDIR,physics.ndim);
+  dims[3] = physics.ndim;
 
   std::snprintf(fieldName,NAMESIZE,"Vs");
 
@@ -153,14 +153,14 @@ if( physics.mhd) {
   Kokkos::deep_copy(locE,this->hydro->emf->ez);
   WriteVariable(fileHdl, 3, dims, fieldName, locE.data());
 
-  #if DIMENSIONS == 3
-  std::snprintf(fieldName,NAMESIZE,"Ex1");
-  Kokkos::deep_copy(locE,this->hydro->emf->ex);
-  WriteVariable(fileHdl, 3, dims, fieldName, locE.data());
-  std::snprintf(fieldName,NAMESIZE,"Ex2");
-  Kokkos::deep_copy(locE,this->hydro->emf->ey);
-  WriteVariable(fileHdl, 3, dims, fieldName, locE.data());
-  #endif
+  if(physics.ndim == 3) {
+    std::snprintf(fieldName,NAMESIZE,"Ex1");
+    Kokkos::deep_copy(locE,this->hydro->emf->ex);
+    WriteVariable(fileHdl, 3, dims, fieldName, locE.data());
+    std::snprintf(fieldName,NAMESIZE,"Ex2");
+    Kokkos::deep_copy(locE,this->hydro->emf->ey);
+    WriteVariable(fileHdl, 3, dims, fieldName, locE.data());
+  }
 
 
   if(hydro->haveCurrent) {

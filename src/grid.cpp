@@ -59,6 +59,20 @@ Grid::Grid(Input &input) {
   #if GEOMETRY != CARTESIAN
   isRegularCartesian = false;
   #endif
+  // Active dimensions are derived from which X?-grid entries are present:
+  // no X2-grid/X3-grid -> 1D, no X3-grid -> 2D, otherwise 3D
+  ndim = 1;
+  if(input.CheckEntry("Grid","X2-grid") > 0) ndim = 2;
+  if(input.CheckEntry("Grid","X3-grid") > 0) {
+    if(ndim < 2)
+      IDEFIX_ERROR("X3-grid is defined but X2-grid is not: X2-grid must be present in [Grid]");
+    ndim = 3;
+  }
+  #if GEOMETRY == CYLINDRICAL
+    if(ndim == 3)
+      IDEFIX_ERROR("CYLINDRICAL should only be used with 2 active dimensions. Use POLAR for 3D problems.");
+  #endif
+
   // Get grid size from input file, block [Grid]
   int npoints[3];
   for(int dir = 0 ; dir < 3 ; dir++) {
@@ -67,7 +81,7 @@ Grid::Grid(Input &input) {
     std::string label = std::string("X")+std::to_string(dir+1)+std::string("-grid");
 
 
-    if(dir<DIMENSIONS) {
+    if(dir<ndim) {
       #if ORDER < 4
         nghost[dir] = 2;
       #else
@@ -91,7 +105,7 @@ Grid::Grid(Input &input) {
   // Default boundary conditions on each axis
 
 
-  for(int dir = 0 ; dir < DIMENSIONS ; dir++) {
+  for(int dir = 0 ; dir < ndim ; dir++) {
     std::string label = std::string("X")+std::to_string(dir+1)+std::string("-beg");
     std::string boundary = input.Get<std::string>("Boundary",label,0);
 
@@ -171,17 +185,17 @@ Grid::Grid(Input &input) {
   // Check that number of procs > 1
   if(idfx::psize>1) {
     int ngridtot=1;
-    for(int dir=0 ; dir < DIMENSIONS; dir++) {
+    for(int dir=0 ; dir < ndim; dir++) {
       ngridtot *= np_int[dir];
     }
     // Check that the total grid dimension is effectively divisible by number of procs
     if(ngridtot % idfx::psize)
       IDEFIX_ERROR("Total grid size must be a multiple of the number of mpi process");
     // Check that dec option has been passed
-    if(input.CheckEntry("CommandLine","dec")  != DIMENSIONS) {
+    if(input.CheckEntry("CommandLine","dec")  != ndim) {
       // No command line decomposition, make auto-decomposition if possible
       // (only when nproc and dimensions are powers of 2, and in 1D)
-      if(DIMENSIONS == 1) {
+      if(ndim == 1) {
         nproc[0] = idfx::psize;
       } else {
         if(!isPow2(idfx::psize))
@@ -201,7 +215,7 @@ Grid::Grid(Input &input) {
     } else {
       // Manual domain decomposition (with -dec option)
       int ntot=1;
-      for(int dir=0 ; dir < DIMENSIONS; dir++) {
+      for(int dir=0 ; dir < ndim; dir++) {
         nproc[dir] = input.Get<int>("CommandLine","dec",dir);
         // Check that the dimension is effectively divisible by number of procs along each direction
         if(np_int[dir] % nproc[dir])
@@ -213,9 +227,9 @@ Grid::Grid(Input &input) {
         std::stringstream msg;
         msg << "The number of MPI process (" << idfx::psize
             << ") does not match your domain decomposition (";
-        for(int dir=0 ; dir < DIMENSIONS; dir++) {
+        for(int dir=0 ; dir < ndim; dir++) {
           msg << nproc[dir];
-          if(dir<DIMENSIONS-1) msg << ", ";
+          if(dir<ndim-1) msg << ", ";
         }
         msg << ").";
         IDEFIX_ERROR(msg);
@@ -224,7 +238,7 @@ Grid::Grid(Input &input) {
   }
 
   // Add periodicity indications
-  for(int dir=0 ; dir < DIMENSIONS; dir++) {
+  for(int dir=0 ; dir < ndim; dir++) {
     if(rbound[dir] == periodic || rbound[dir] == shearingbox) period[dir] = 1;
   }
 
@@ -339,7 +353,7 @@ Grid& Grid::operator=(const Grid& grid) {
 
 void Grid::ShowConfig() {
   idfx::cout << "Grid: full grid size is " << std::endl;
-  for(int dir = 0 ; dir < DIMENSIONS ; dir++) {
+  for(int dir = 0 ; dir < ndim ; dir++) {
     std::string lboundString, rboundString;
       switch(lbound[dir]) {
         case outflow:
@@ -403,7 +417,7 @@ void Grid::ShowConfig() {
   }
   #ifdef WITH_MPI
     idfx::cout << "Grid: MPI domain decomposition is (";
-    for(int dir = 0 ; dir < DIMENSIONS ; dir++) {
+    for(int dir = 0 ; dir < ndim ; dir++) {
       idfx::cout << " " << nproc[dir] << " ";
     }
     idfx::cout << ")" << std::endl;

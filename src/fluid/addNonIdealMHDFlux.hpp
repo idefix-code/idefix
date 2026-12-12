@@ -23,6 +23,7 @@ template<typename Phys>
 template <int dir>
 void Fluid<Phys>::AddNonIdealMHDFlux(const real t) {
   [[maybe_unused]] const Physics &physics = this->physics;
+  const int ndim = physics.ndim;
   idfx::pushRegion("Fluid::addNonIdealMHDFlux");
 
   if(physics.mhd) {
@@ -99,16 +100,16 @@ void Fluid<Phys>::AddNonIdealMHDFlux(const real t) {
         int ip1;  // Offset indieces
         [[maybe_unused]] int jp1, kp1;
         ip1=i+1;
-  #if DIMENSIONS >=2
+  if(ndim >= 2) {
         jp1 = j+1;
-  #else
+  } else {
         jp1=j;
-  #endif
-  #if DIMENSIONS == 3
+  }
+  if(ndim == 3) {
         kp1 = k+1;
-  #else
+  } else {
         kp1 = k;
-  #endif
+  }
 
 
         Jx1=Jx2=Jx3=ZERO_F;
@@ -133,12 +134,12 @@ void Fluid<Phys>::AddNonIdealMHDFlux(const real t) {
               eta = AVERAGE_3D_X(etaArr,k,j,i);
 
             // Do not update BX2 if BX2s is defined
-            #if DIMENSIONS < 2
+            if(ndim < 2) {
               Flux(BX2,k,j,i) += - eta * Jx3;
-            #endif
-            #if DIMENSIONS < 3
+            }
+            if(ndim < 3) {
               Flux(BX3,k,j,i) +=   eta * Jx2;
-            #endif
+            }
 
             if( physics.haveEnergy) {
               Flux(ENG,k,j,i) += EXPAND( ZERO_F            ,
@@ -160,12 +161,12 @@ void Fluid<Phys>::AddNonIdealMHDFlux(const real t) {
               real JdotB = Jx1 * Bx1 + Jx2 * Bx2 + Jx3 * Bx3;
               Fx2 += xA * JdotB * Bx3;
               Fx3 += -xA * JdotB * Bx2;
-            #if DIMENSIONS < 2
+            if(ndim < 2) {
               Flux(BX2,k,j,i) += Fx2;
-            #endif
-            #if DIMENSIONS < 3
+            }
+            if(ndim < 3) {
               Flux(BX3,k,j,i) += Fx3;
-            #endif
+            }
 
             if( physics.haveEnergy) {
               Flux(ENG,k,j,i) += EXPAND( ZERO_F      ,
@@ -192,13 +193,13 @@ void Fluid<Phys>::AddNonIdealMHDFlux(const real t) {
               eta = AVERAGE_3D_Y(etaArr,k,j,i);
 
             // This term is always overwritten by CT, since this sweep is performed whenver
-            // DIMENSIONS>=2
-            //#if DIMENSIONS == 1
+            // ndim>=2
+            //#if ndim == 1
             //  Flux(BX1,k,j,i) += eta * Jx3;
             //#endif
-            #if DIMENSIONS < 3
+            if(ndim < 3) {
               Flux(BX3,k,j,i) += - eta * Jx1;
-            #endif
+            }
 
             if( physics.haveEnergy) {
               Flux(ENG,k,j,i) += EXPAND( Bx1 * eta * Jx3   ,
@@ -222,13 +223,13 @@ void Fluid<Phys>::AddNonIdealMHDFlux(const real t) {
               Fx3 += xA * JdotB * Bx1;
 
             // This term is always overwritten by CT, since this sweep is performed whenver
-            // DIMENSIONS>=2
-            //#if DIMENSIONS == 1
+            // ndim>=2
+            //#if ndim == 1
             //  Flux(BX1,k,j,i) += Fx1;
             //#endif
-            #if DIMENSIONS < 3
+            if(ndim < 3) {
               Flux(BX3,k,j,i) += Fx3;
-            #endif
+            }
 
             if( physics.haveEnergy) {
               Flux(ENG,k,j,i) += EXPAND( + Bx1 * Fx1  ,

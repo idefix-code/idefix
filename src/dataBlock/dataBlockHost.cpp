@@ -119,10 +119,9 @@ void DataBlockHost::InitPhysics() {
       Ve = Kokkos::create_mirror_view(Kokkos::HostSpace(), data->hydro->Ve);
     #endif
 
-    D_EXPAND( Ex3 = Kokkos::create_mirror_view(Kokkos::HostSpace(), data->hydro->emf->ez);  ,
-                                                               ,
-              Ex1 = Kokkos::create_mirror_view(Kokkos::HostSpace(), data->hydro->emf->ex);
-              Ex2 = Kokkos::create_mirror_view(Kokkos::HostSpace(), data->hydro->emf->ey);  )
+    Ex3 = Kokkos::create_mirror_view(Kokkos::HostSpace(), data->hydro->emf->ez);
+    Ex1 = Kokkos::create_mirror_view(Kokkos::HostSpace(), data->hydro->emf->ex);
+    Ex2 = Kokkos::create_mirror_view(Kokkos::HostSpace(), data->hydro->emf->ey);
   }
   if(haveDust) {
     dustVc = std::vector<IdefixHostArray4D<real>>(data->dust.size());
@@ -150,10 +149,9 @@ void DataBlockHost::SyncToDevice() {
         Kokkos::deep_copy(data->hydro->Ve,Ve);
       #endif
 
-      D_EXPAND( Kokkos::deep_copy(data->hydro->emf->ez,Ex3);  ,
-                                                      ,
-                Kokkos::deep_copy(data->hydro->emf->ex,Ex1);
-                Kokkos::deep_copy(data->hydro->emf->ey,Ex2);  )
+      Kokkos::deep_copy(data->hydro->emf->ez,Ex3);
+      Kokkos::deep_copy(data->hydro->emf->ex,Ex1);
+      Kokkos::deep_copy(data->hydro->emf->ey,Ex2);
     }
   }
   if(haveDust) {
@@ -197,10 +195,9 @@ void DataBlockHost::SyncFromDevice() {
       #ifdef EVOLVE_VECTOR_POTENTIAL
         Kokkos::deep_copy(Ve,data->hydro->Ve);
       #endif
-      D_EXPAND( Kokkos::deep_copy(Ex3,data->hydro->emf->ez);  ,
-                                                      ,
-                Kokkos::deep_copy(Ex1,data->hydro->emf->ex);
-                Kokkos::deep_copy(Ex2,data->hydro->emf->ey);  )
+      Kokkos::deep_copy(Ex3,data->hydro->emf->ez);
+      Kokkos::deep_copy(Ex1,data->hydro->emf->ex);
+      Kokkos::deep_copy(Ex2,data->hydro->emf->ey);
     }
 
     Kokkos::deep_copy(Uc,data->hydro->Uc);
@@ -241,61 +238,68 @@ void DataBlockHost::MakeVsFromAmag(IdefixHostArray4D<real> &Ain) {
   IdefixHostArray1D<real> x2 = this->x[JDIR];
 
 if( data->physics.mhd) {
-  for(int k = data->beg[KDIR] ; k < data->end[KDIR] + KOFFSET ; k++) {
-    for(int j = data->beg[JDIR] ; j < data->end[JDIR] + JOFFSET ; j++) {
-      for(int i = data->beg[IDIR] ; i < data->end[IDIR] + IOFFSET; i++) {
+  for(int k = data->beg[KDIR] ; k < data->end[KDIR] + dirOffset(KDIR,physics.ndim) ; k++) {
+    for(int j = data->beg[JDIR] ; j < data->end[JDIR] + dirOffset(JDIR,physics.ndim) ; j++) {
+      for(int i = data->beg[IDIR] ; i < data->end[IDIR] + dirOffset(IDIR,physics.ndim); i++) {
   #if GEOMETRY == CARTESIAN
-        Vs(BX1s,k,j,i) = D_EXPAND( ZERO_F                                               ,
-                                   + 1/dx2(j) * (Ain(KDIR,k,j+1,i) - Ain(KDIR,k,j,i) )  ,
-                                   - 1/dx3(k) * (Ain(JDIR,k+1,j,i) - Ain(JDIR,k,j,i) )  );
-    #if DIMENSIONS >= 2
-        Vs(BX2s,k,j,i) = D_EXPAND( - 1/dx1(i) * (Ain(KDIR,k,j,i+1) - Ain(KDIR,k,j,i) )  ,
-                                                                                        ,
-                                   + 1/dx3(k) * (Ain(IDIR,k+1,j,i) - Ain(IDIR,k,j,i) )  );
-    #endif
-    #if DIMENSIONS == 3
+        Vs(BX1s,k,j,i) = ZERO_F;
+        if(physics.ndim >= 2)
+          Vs(BX1s,k,j,i) += 1/dx2(j) * (Ain(KDIR,k,j+1,i) - Ain(KDIR,k,j,i) );
+        if(physics.ndim == 3)
+          Vs(BX1s,k,j,i) += - 1/dx3(k) * (Ain(JDIR,k+1,j,i) - Ain(JDIR,k,j,i) );
+    if(physics.ndim >= 2) {
+        Vs(BX2s,k,j,i) = - 1/dx1(i) * (Ain(KDIR,k,j,i+1) - Ain(KDIR,k,j,i) );
+        if(physics.ndim == 3)
+          Vs(BX2s,k,j,i) += 1/dx3(k) * (Ain(IDIR,k+1,j,i) - Ain(IDIR,k,j,i) );
+    }
+    if(physics.ndim == 3) {
         Vs(BX3s,k,j,i) = 1/dx1(i) * (Ain(JDIR,k,j,i+1) - Ain(JDIR,k,j,i) )
                          - 1/dx2(j) * (Ain(IDIR,k,j+1,i) - Ain(IDIR,k,j,i) );
-    #endif
+    }
   #endif
   #if GEOMETRY == CYLINDRICAL
         IDEFIX_ERROR("Not yet defined");
   #endif
   #if GEOMETRY == POLAR
-        Vs(BX1s,k,j,i) = D_EXPAND( ZERO_F                                                       ,
-                                   + 1/(x1m(i)*dx2(j)) * (Ain(KDIR,k,j+1,i) - Ain(KDIR,k,j,i) ) ,
-                                   - 1/dx3(k) * (Ain(JDIR,k+1,j,i) - Ain(JDIR,k,j,i) )          );
+        Vs(BX1s,k,j,i) = ZERO_F;
+        if(physics.ndim >= 2)
+          Vs(BX1s,k,j,i) += 1/(x1m(i)*dx2(j)) * (Ain(KDIR,k,j+1,i) - Ain(KDIR,k,j,i) );
+        if(physics.ndim == 3)
+          Vs(BX1s,k,j,i) += - 1/dx3(k) * (Ain(JDIR,k+1,j,i) - Ain(JDIR,k,j,i) );
 
-        Vs(BX2s,k,j,i) = D_EXPAND( - 1/dx1(i) * (Ain(KDIR,k,j,i+1) - Ain(KDIR,k,j,i) )  ,
-                                                                                        ,
-                                   + 1/dx3(k) * (Ain(IDIR,k+1,j,i) - Ain(IDIR,k,j,i) )  );
+    if(physics.ndim >= 2) {
+        Vs(BX2s,k,j,i) = - 1/dx1(i) * (Ain(KDIR,k,j,i+1) - Ain(KDIR,k,j,i) );
+        if(physics.ndim == 3)
+          Vs(BX2s,k,j,i) += 1/dx3(k) * (Ain(IDIR,k+1,j,i) - Ain(IDIR,k,j,i) );
+    }
 
-    #if DIMENSIONS == 3
+    if(physics.ndim == 3) {
         Vs(BX3s,k,j,i) = 1/(x1(i)*dx1(i)) * (x1m(i+1)*Ain(JDIR,k,j,i+1) - x1m(i)*Ain(JDIR,k,j,i) )
                          - 1/(x1(i)*dx2(j)) * (Ain(IDIR,k,j+1,i) - Ain(IDIR,k,j,i) );
-    #endif
+    }
   #endif
   #if GEOMETRY == SPHERICAL
-        Vs(BX1s,k,j,i) = D_EXPAND( ZERO_F                                                ,
-                                   + 1/(x1m(i)*(cos(x2m(j))
-                                   - cos(x2m(j+1)))) * (sin(x2m(j+1))*Ain(KDIR,k,j+1,i)
-                                   - sin(x2m(j))*Ain(KDIR,k,j,i) )                       ,
-                                   - dx2(j)/(x1m(i)*((cos(x2m(j))- cos(x2m(j+1))))*dx3(k))
-                                   * (Ain(JDIR,k+1,j,i) - Ain(JDIR,k,j,i) )                       );
+        Vs(BX1s,k,j,i) = ZERO_F;
+        if(physics.ndim >= 2)
+          Vs(BX1s,k,j,i) += 1/(x1m(i)*(cos(x2m(j)) - cos(x2m(j+1))))
+                           * (sin(x2m(j+1))*Ain(KDIR,k,j+1,i) - sin(x2m(j))*Ain(KDIR,k,j,i) );
+        if(physics.ndim == 3)
+          Vs(BX1s,k,j,i) += - dx2(j)/(x1m(i)*((cos(x2m(j))- cos(x2m(j+1))))*dx3(k))
+                           * (Ain(JDIR,k+1,j,i) - Ain(JDIR,k,j,i) );
 
         real Ax2m = fabs(sin(x2m(j)));
         // Regularisation along the axis
         if(FABS(Ax2m)<1e-12) Ax2m = ONE_F;
-        Vs(BX2s,k,j,i) = D_EXPAND( - 1/(x1(i)*dx1(i)) * (x1m(i+1)*Ain(KDIR,k,j,i+1)
-                                   - x1m(i)*Ain(KDIR,k,j,i) )                           ,
-                                                                                        ,
-                                   + 1/(x1(i)*Ax2m*dx3(k)) * (Ain(IDIR,k+1,j,i)
-                                   - Ain(IDIR,k,j,i) )                                  );
+    if(physics.ndim >= 2) {
+        Vs(BX2s,k,j,i) = - 1/(x1(i)*dx1(i)) * (x1m(i+1)*Ain(KDIR,k,j,i+1) - x1m(i)*Ain(KDIR,k,j,i) );
+        if(physics.ndim == 3)
+          Vs(BX2s,k,j,i) += 1/(x1(i)*Ax2m*dx3(k)) * (Ain(IDIR,k+1,j,i) - Ain(IDIR,k,j,i) );
+    }
 
-    #if DIMENSIONS == 3
+    if(physics.ndim == 3) {
         Vs(BX3s,k,j,i) = 1/(x1(i)*dx1(i)) * (x1m(i+1)*Ain(JDIR,k,j,i+1) - x1m(i)*Ain(JDIR,k,j,i) )
                         - 1/(x1(i)*dx2(j)) * (Ain(IDIR,k,j+1,i) - Ain(IDIR,k,j,i) );
-    #endif
+    }
   #endif
       }
     }

@@ -50,22 +50,25 @@ class RiemannSolver {
   void ShowConfig();
 
   // Riemann Solvers
-  template<const int>
+  // Gas solvers are templated on the compile-time KernelPhysics flags (dispatched
+  // once on the host in CalcFlux from the runtime Physics), so that physics branches
+  // inside the kernels are resolved at compile time (see ADR 0003).
+  template<const int, typename KP>
     void HlldMHD(IdefixArray4D<real> &);
-  template<const int>
+  template<const int, typename KP>
     void HllMHD(IdefixArray4D<real> &);
-  template<const int>
+  template<const int, typename KP>
     void RoeMHD(IdefixArray4D<real> &);
-  template<const int>
+  template<const int, typename KP>
     void TvdlfMHD(IdefixArray4D<real> &);
 
-  template<const int>
+  template<const int, typename KP>
     void HllcHD(IdefixArray4D<real> &);
-  template<const int>
+  template<const int, typename KP>
     void HllHD(IdefixArray4D<real> &);
-  template<const int>
+  template<const int, typename KP>
     void RoeHD(IdefixArray4D<real> &);
-  template<const int>
+  template<const int, typename KP>
     void TvdlfHD(IdefixArray4D<real> &);
 
   template<const int>

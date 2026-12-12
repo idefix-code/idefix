@@ -20,16 +20,13 @@
 #include "dataBlock.hpp"
 #include "gravity.hpp"
 
-template<typename Phys, int dir>
+template<typename Phys, int dir, typename KP>
 struct Fluid_CorrectFluxFunctor {
   // Correct the flux to take into account non-cartesian geometries and Fargo
   //*****************************************************************
   // Functor constructor
   //*****************************************************************
-  Physics physics;
-
   explicit Fluid_CorrectFluxFunctor (Fluid<Phys> *hydro, real dt) {
-    physics = hydro->physics;
     Uc   = hydro->Uc;
     Vc   = hydro->Vc;
     Flux = hydro->FluxRiemann[dir];
@@ -152,7 +149,7 @@ struct Fluid_CorrectFluxFunctor {
 
         // Should do nothing along meanV direction, automatically satisfied
         // since in that case meanV=0
-        if(physics.haveEnergy) {
+        if constexpr(KP::haveEnergy) {
           // Mignone (2012): second and third term of rhs of (25)
           Flux(ENG,k,j,i) += meanV * (HALF_F*meanV*Flux(RHO,k,j,i) + Flux(MX1+meanDir,k,j,i));
         }
@@ -165,14 +162,15 @@ struct Fluid_CorrectFluxFunctor {
       //////////////////////////////////////////////
 
       real Ax[NVAR_MAX]; // corrected Area
-      for(int nv = 0 ; nv < physics.nvar ; nv++) Ax[nv] = A(k,j,i);
+      #pragma unroll
+      for(int nv = 0 ; nv < NVAR_MAX ; nv++) Ax[nv] = A(k,j,i);
 
       // Curvature terms
       #if    GEOMETRY == POLAR || GEOMETRY == CYLINDRICAL
         if constexpr (dir==IDIR) {
           // Conserve angular momentum, hence flux is R*Bphi
           Ax[iMPHI] *= FABS(x1m(i));
-          if(physics.mhd) {
+          if constexpr(KP::mhd) {
             Ax[iBPHI] = 1.0;    // corrected Flux is simply Bphi
           }
         }
@@ -181,21 +179,22 @@ struct Fluid_CorrectFluxFunctor {
       #if GEOMETRY == SPHERICAL
         if constexpr(dir==IDIR) {
           Ax[iMPHI] *= FABS(x1m(i));
-          if(physics.mhd) {
+          if constexpr(KP::mhd) {
             EXPAND(                                            ,
                 Ax[iBTH]  = x1m(i);  ,
                 Ax[iBPHI]  = x1m(i); )
           }// physics.mhd
         } else if constexpr (dir==JDIR) {
               Ax[iMPHI] *= FABS(sinx2m(j));
-              if(physics.mhd) {
+              if constexpr(KP::mhd) {
                 Ax[iBPHI] = 1.0; // corrected Flux is simply Bphi
               }
         }
       #endif // GEOMETRY == SPHERICAL
 
       // Finally correct the flux
-      for(int nv = 0 ; nv < physics.nvar ; nv++) {
+      #pragma unroll
+      for(int nv = 0 ; nv < NVAR_MAX ; nv++) {
         Flux(nv,k,j,i) = Flux(nv,k,j,i) * Ax[nv];
       }
     }
@@ -203,15 +202,12 @@ struct Fluid_CorrectFluxFunctor {
 
 
 
-template<typename Phys, int dir>
+template<typename Phys, int dir, typename KP>
 struct Fluid_CalcRHSFunctor {
   //*****************************************************************
   // Functor constructor
   //*****************************************************************
-  Physics physics;
-
   explicit Fluid_CalcRHSFunctor (Fluid<Phys> *hydro, real dt) {
-    physics = hydro->physics;
     Uc   = hydro->Uc;
     Vc   = hydro->Vc;
     Flux = hydro->FluxRiemann[dir];
@@ -357,7 +353,7 @@ struct Fluid_CalcRHSFunctor {
         #ifdef iMPHI
           rhs[iMPHI] = rhs[iMPHI] / x1(i);
         #endif
-        if(physics.mhd) {
+        if constexpr(KP::mhd) {
           #if (GEOMETRY == POLAR || GEOMETRY == CYLINDRICAL) &&  (defined iBPHI)
             rhs[iBPHI] = - dt / dx(i) * (Flux(iBPHI, k, j, i+1) - Flux(iBPHI, k, j, i) );
 
@@ -371,7 +367,7 @@ struct Fluid_CalcRHSFunctor {
       } else if constexpr(dir==JDIR) {
         #if GEOMETRY == SPHERICAL
           rhs[iMPHI] /= FABS(sinx2(j));
-          if(physics.mhd) {
+          if constexpr(KP::mhd) {
             rhs[iBPHI] = -dt / (x1(i)*dx(j)) * (Flux(iBPHI, k, j+1, i) - Flux(iBPHI, k, j, i));
           } // MHD
         #endif // GEOMETRY
@@ -411,7 +407,7 @@ struct Fluid_CalcRHSFunctor {
       // NB: MX1+meanDir = iMPHI
       // Mignone+2012, rhs of eq. 24, last term
       rhs[MX1+meanDir] -= meanV*rhs[RHO];
-      if(physics.haveEnergy) {
+      if constexpr(KP::haveEnergy) {
         // Mignone+2012, rhs of eq.25, 4th and 5th term. NB: rhs[MX1+meanDir] is alreay the
         // divergence of the *total* Momentum Flux F_my+w F_rho
         rhs[ENG] -= meanV * ( HALF_F*meanV*rhs[RHO] + rhs[MX1+meanDir]);
@@ -470,7 +466,7 @@ struct Fluid_CalcRHSFunctor {
       }
       rhs[MX1+dir] += dt * Vc(RHO,k,j,i) * dphi /dl;
 
-      if(physics.haveEnergy) {
+      if constexpr(KP::haveEnergy) {
         // Add gravitational force work as a source term
         // This is equivalent to rho * v . nabla(phi)
         // (note that Flux has already been multiplied by A)
@@ -489,7 +485,7 @@ struct Fluid_CalcRHSFunctor {
         }
       #endif
       rhs[MX1+dir] += dt * Vc(RHO,k,j,i) * bf;
-      if(physics.haveEnergy) {
+      if constexpr(KP::haveEnergy) {
         //  rho * v . f, where rhov is taken as a  volume average of Flux(RHO)
         rhs[ENG] += HALF_F * dtdV * dl *
                       (Flux(RHO,k,j,i) + Flux(RHO, k+koffset, j+joffset, i+ioffset)) * bf;
@@ -500,7 +496,7 @@ struct Fluid_CalcRHSFunctor {
         EXPAND(                                                           ,
                   rhs[MX2] += dt * Vc(RHO,k,j,i) * bodyForce(JDIR,k,j,i);   ,
                   rhs[MX3] += dt * Vc(RHO,k,j,i) * bodyForce(KDIR,k,j,i);    )
-        if(physics.haveEnergy) {
+        if constexpr(KP::haveEnergy) {
           rhs[ENG] += dt * (EXPAND( ZERO_F                                              ,
                                     + Vc(RHO,k,j,i) * Vc(VX2,k,j,i) * bodyForce(JDIR,k,j,i)   ,
                                     + Vc(RHO,k,j,i) * Vc(VX3,k,j,i) * bodyForce(KDIR,k,j,i) ));
@@ -510,7 +506,7 @@ struct Fluid_CalcRHSFunctor {
         // Only add this term once!
         if constexpr (dir==JDIR) {
           rhs[MX3] += dt * Vc(RHO,k,j,i) * bodyForce(KDIR,k,j,i);
-          if(physics.haveEnergy) {
+          if constexpr(KP::haveEnergy) {
             rhs[ENG] += dt * Vc(RHO,k,j,i) * Vc(VX3,k,j,i) * bodyForce(KDIR,k,j,i);
           }
         }
@@ -572,7 +568,28 @@ void Fluid<Phys>::CalcRightHandSide(real t, real dt) {
     data->fargo->GetFargoVelocity(t);
   }
 
-  auto fluxCorrection = Fluid_CorrectFluxFunctor<Phys,dir>(this,dt);
+  const Physics &physics = this->physics;
+  // Dispatch once on the host: the functors are templated on KernelPhysics so that
+  // physics branches are compile-time (if constexpr) inside the device kernels.
+  if constexpr(Phys::dust) {
+    CalcRightHandSideKernels<dir, KernelPhysics<false,false,false>>(t, dt);
+  } else if(physics.mhd) {
+    if(physics.haveEnergy) CalcRightHandSideKernels<dir, KernelPhysics<true,true,false>>(t, dt);
+    else                    CalcRightHandSideKernels<dir, KernelPhysics<true,false,true>>(t, dt);
+  } else {
+    if(physics.haveEnergy) CalcRightHandSideKernels<dir, KernelPhysics<false,true,false>>(t, dt);
+    else                    CalcRightHandSideKernels<dir, KernelPhysics<false,false,true>>(t, dt);
+  }
+
+  idfx::popRegion();
+}
+
+// RHS kernels (flux correction + conserved update), templated on the compile-time
+// physics flags
+template<typename Phys>
+template<int dir, typename KP>
+void Fluid<Phys>::CalcRightHandSideKernels(real t, real dt) {
+  auto fluxCorrection = Fluid_CorrectFluxFunctor<Phys,dir,KP>(this,dt);
 
   /////////////////////////////////////////////////////////////////////////////
   // Flux correction (for fargo/non-cartesian geometry)
@@ -590,7 +607,7 @@ void Fluid<Phys>::CalcRightHandSide(real t, real dt) {
   // If user has requested specific flux functions for the boundaries, here they come
   if(boundary->haveFluxBoundary) boundary->EnforceFluxBoundaries(dir,t);
 
-  auto calcRHS = Fluid_CalcRHSFunctor<Phys,dir>(this,dt);
+  auto calcRHS = Fluid_CalcRHSFunctor<Phys,dir,KP>(this,dt);
   /////////////////////////////////////////////////////////////////////////////
   // Final conserved quantity budget from fluxes divergence
   /////////////////////////////////////////////////////////////////////////////
@@ -599,8 +616,6 @@ void Fluid<Phys>::CalcRightHandSide(real t, real dt) {
              data->beg[JDIR],data->end[JDIR],
              data->beg[IDIR],data->end[IDIR],
               calcRHS);
-
-
-  idfx::popRegion();
 }
+
 #endif // FLUID_CALCRIGHTHANDSIDE_HPP_

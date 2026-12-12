@@ -25,9 +25,8 @@
 
 // Compute Riemann fluxes from states using HLL solver
 template <typename Phys>
-template<const int DIR>
+template<const int DIR, typename KP>
 void RiemannSolver<Phys>::HllHD(IdefixArray4D<real> &Flux) {
-  [[maybe_unused]] const Physics &physics = this->physics;
   idfx::pushRegion("RiemannSolver::HLL_Solver");
 
   constexpr int ioffset = (DIR==IDIR) ? 1 : 0;
@@ -48,6 +47,12 @@ void RiemannSolver<Phys>::HllHD(IdefixArray4D<real> &Flux) {
              data->beg[JDIR],data->end[JDIR]+joffset,
              data->beg[IDIR],data->end[IDIR]+ioffset,
     KOKKOS_LAMBDA (int k, int j, int i) {
+      // Hoisted capture: NVCC extended lambdas cannot first-capture a variable
+      // inside a constexpr-if branch; eosP is used unconditionally here.
+      [[maybe_unused]] const EquationOfState *eosP = &eos;
+      // Unconditional use: NVCC extended lambdas cannot first-capture a variable
+      // inside a constexpr-if branch (the offsets are used there for GetWaveSpeed)
+      [[maybe_unused]] const int offsetsDummy = ioffset + joffset + koffset;
       // Init the directions (should be in the kernel for proper optimisation by the compilers)
       constexpr int Xn = DIR+MX1;
 
@@ -70,12 +75,12 @@ void RiemannSolver<Phys>::HllHD(IdefixArray4D<real> &Flux) {
       extrapol.ExtrapolatePrimVar(i, j, k, vL, vR);
 
       // 2-- Get the wave speed
-      if( physics.haveEnergy) {
-        cL = std::sqrt(eos.GetGamma(vL[PRS],vL[RHO])*(vL[PRS]/vL[RHO]));
-        cR = std::sqrt(eos.GetGamma(vR[PRS],vR[RHO])*(vR[PRS]/vR[RHO]));
+      if constexpr(KP::haveEnergy) {
+        cL = std::sqrt(eosP->GetGamma(vL[PRS],vL[RHO])*(vL[PRS]/vL[RHO]));
+        cR = std::sqrt(eosP->GetGamma(vR[PRS],vR[RHO])*(vR[PRS]/vR[RHO]));
       } else {
-        cL = HALF_F*(eos.GetWaveSpeed(k,j,i)
-                    +eos.GetWaveSpeed(k-koffset,j-joffset,i-ioffset));
+        cL = HALF_F*(eosP->GetWaveSpeed(k,j,i)
+                    +eosP->GetWaveSpeed(k-koffset,j-joffset,i-ioffset));
         cR = cL;
       }
 
@@ -92,12 +97,12 @@ void RiemannSolver<Phys>::HllHD(IdefixArray4D<real> &Flux) {
       cmax  = FMAX(FABS(SL), FABS(SR));
 
       // 2-- Compute the conservative variables: do this by extrapolation
-      K_PrimToCons<Phys>(uL, vL, &eos, physics);
-      K_PrimToCons<Phys>(uR, vR, &eos, physics);
+      K_PrimToCons<Phys,KP>(uL, vL, eosP);
+      K_PrimToCons<Phys,KP>(uR, vR, eosP);
 
       // 3-- Compute the left and right fluxes
-      K_Flux<Phys,DIR>(fluxL, vL, uL, cL*cL, physics);
-      K_Flux<Phys,DIR>(fluxR, vR, uR, cR*cR, physics);
+      K_Flux<Phys,DIR,KP>(fluxL, vL, uL, cL*cL);
+      K_Flux<Phys,DIR,KP>(fluxR, vR, uR, cR*cR);
 
       // 5-- Compute the flux from the left and right states
       if (SL > 0) {

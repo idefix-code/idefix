@@ -45,31 +45,24 @@ void RiemannSolver<Phys>::CalcFlux(IdefixArray4D<real> &flux) {
     }
   }
 
+  // Dispatch once on the host: the kernels are templated on KernelPhysics so that
+  // physics branches are compile-time (if constexpr) inside the device kernels.
   if(physics.mhd) {
-    switch (mySolver) {
-      case TVDLF_MHD:
-        TvdlfMHD<dir>(flux);
-        break;
-      case HLL_MHD:
-        HllMHD<dir>(flux);
-        break;
-      case HLLD_MHD:
-        HlldMHD<dir>(flux);
-        break;
-      case ROE_MHD:
-        RoeMHD<dir>(flux);
-        break;
-      default:
-        break;
-    }
-  } else {
-    if constexpr(Phys::dust) {
+    if(physics.haveEnergy) {
       switch (mySolver) {
-        case HLL_DUST:
-          HllDust<dir>(flux);
+        case TVDLF_MHD:
+          TvdlfMHD<dir, KernelPhysics<true,true,false>>(flux);
           break;
-        default: // do nothing
-          IDEFIX_ERROR("Internal error: Unknown solver");
+        case HLL_MHD:
+          HllMHD<dir, KernelPhysics<true,true,false>>(flux);
+          break;
+        case HLLD_MHD:
+          HlldMHD<dir, KernelPhysics<true,true,false>>(flux);
+          break;
+        case ROE_MHD:
+          RoeMHD<dir, KernelPhysics<true,true,false>>(flux);
+          break;
+        default:
           break;
       }
     } else if constexpr(Phys::radiation) {
@@ -88,23 +81,71 @@ void RiemannSolver<Phys>::CalcFlux(IdefixArray4D<real> &flux) {
           break;
       }
     } else {
-      // Default hydro solvers
       switch (mySolver) {
-        case TVDLF:
-          TvdlfHD<dir>(flux);
+        case TVDLF_MHD:
+          TvdlfMHD<dir, KernelPhysics<true,false,true>>(flux);
           break;
-        case HLL:
-          HllHD<dir>(flux);
+        case HLL_MHD:
+          HllMHD<dir, KernelPhysics<true,false,true>>(flux);
           break;
-        case HLLC:
-          HllcHD<dir>(flux);
+        case HLLD_MHD:
+          HlldMHD<dir, KernelPhysics<true,false,true>>(flux);
           break;
-        case ROE:
-          RoeHD<dir>(flux);
+        case ROE_MHD:
+          RoeMHD<dir, KernelPhysics<true,false,true>>(flux);
+          break;
+        default:
+          break;
+      }
+    }
+  } else {
+    if constexpr(Phys::dust) {
+      switch (mySolver) {
+        case HLL_DUST:
+          HllDust<dir>(flux);
           break;
         default: // do nothing
           IDEFIX_ERROR("Internal error: Unknown solver");
           break;
+      }
+    } else {
+      // Default hydro solvers
+      if(physics.haveEnergy) {
+        switch (mySolver) {
+          case TVDLF:
+            TvdlfHD<dir, KernelPhysics<false,true,false>>(flux);
+            break;
+          case HLL:
+            HllHD<dir, KernelPhysics<false,true,false>>(flux);
+            break;
+          case HLLC:
+            HllcHD<dir, KernelPhysics<false,true,false>>(flux);
+            break;
+          case ROE:
+            RoeHD<dir, KernelPhysics<false,true,false>>(flux);
+            break;
+          default: // do nothing
+            IDEFIX_ERROR("Internal error: Unknown solver");
+            break;
+        }
+      } else {
+        switch (mySolver) {
+          case TVDLF:
+            TvdlfHD<dir, KernelPhysics<false,false,true>>(flux);
+            break;
+          case HLL:
+            HllHD<dir, KernelPhysics<false,false,true>>(flux);
+            break;
+          case HLLC:
+            HllcHD<dir, KernelPhysics<false,false,true>>(flux);
+            break;
+          case ROE:
+            RoeHD<dir, KernelPhysics<false,false,true>>(flux);
+            break;
+          default: // do nothing
+            IDEFIX_ERROR("Internal error: Unknown solver");
+            break;
+        }
       }
     }// Dust
   }

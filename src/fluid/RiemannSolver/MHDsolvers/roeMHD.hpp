@@ -46,9 +46,8 @@
 
 // Compute Riemann fluxes from states using ROE solver
 template <typename Phys>
-template<const int DIR>
+template<const int DIR, typename KP>
 void RiemannSolver<Phys>::RoeMHD(IdefixArray4D<real> &Flux) {
-  [[maybe_unused]] const Physics &physics = this->physics;
   idfx::pushRegion("RiemannSolver::ROE_MHD");
 
   using EMF = ConstrainedTransport<Phys>;
@@ -178,6 +177,12 @@ void RiemannSolver<Phys>::RoeMHD(IdefixArray4D<real> &Flux) {
              data->beg[JDIR]-jextend,data->end[JDIR]+joffset+jextend,
              data->beg[IDIR]-iextend,data->end[IDIR]+ioffset+iextend,
     KOKKOS_LAMBDA (int k, int j, int i) {
+      // Hoisted capture: NVCC extended lambdas cannot first-capture a variable
+      // inside a constexpr-if branch; eosP is used unconditionally here.
+      [[maybe_unused]] const EquationOfState *eosP = &eos;
+      // Unconditional use: NVCC extended lambdas cannot first-capture a variable
+      // inside a constexpr-if branch (the offsets are used there for GetWaveSpeed)
+      [[maybe_unused]] const int offsetsDummy = ioffset + joffset + koffset;
       // Init the directions (should be in the kernel for proper optimisation by the compilers)
       EXPAND( const int Xn = DIR+MX1;                    ,
               const int Xt = (DIR == IDIR ? MX2 : MX1);  ,
@@ -216,20 +221,20 @@ void RiemannSolver<Phys>::RoeMHD(IdefixArray4D<real> &Flux) {
       }
 
       // 2-- Compute the conservative variables
-      K_PrimToCons<Phys>(uL, vL, &eos, physics);
-      K_PrimToCons<Phys>(uR, vR, &eos, physics);
+      K_PrimToCons<Phys,KP>(uL, vL, eosP);
+      K_PrimToCons<Phys,KP>(uR, vR, eosP);
 
       // --- Compute the square of the sound speed
       real a, a2, a2L, a2R;
       real gamma;
-      if( physics.haveEnergy) {
+      if constexpr(KP::haveEnergy) {
         // These are actually not used, but are initialised to avoid warnings
         a2L = ONE_F;
         a2R = ONE_F;
-        gamma = eos.GetGamma(0.5*(vL[RHO]+vR[RHO]),0.5*(vL[PRS]+vR[PRS]));
+        gamma = eosP->GetGamma(0.5*(vL[RHO]+vR[RHO]),0.5*(vL[PRS]+vR[PRS]));
       } else {
-        a2L = HALF_F*(eos.GetWaveSpeed(k,j,i)
-                    +eos.GetWaveSpeed(k-koffset,j-joffset,i-ioffset));
+        a2L = HALF_F*(eosP->GetWaveSpeed(k,j,i)
+                    +eosP->GetWaveSpeed(k-koffset,j-joffset,i-ioffset));
         a2L = a2L*a2L;
         a2R = a2L;
       }
@@ -241,8 +246,8 @@ void RiemannSolver<Phys>::RoeMHD(IdefixArray4D<real> &Flux) {
         fluxR[nv] = uR[nv];
         dU[nv] = uR[nv] - uL[nv];
       }
-      K_Flux<Phys,DIR>(fluxL, vL, fluxL, a2L, physics);
-      K_Flux<Phys,DIR>(fluxR, vR, fluxR, a2R, physics);
+      K_Flux<Phys,DIR,KP>(fluxL, vL, fluxL, a2L);
+      K_Flux<Phys,DIR,KP>(fluxR, vR, fluxR, a2R);
 
       // 5. Set eigenvectors components Rc = 0 initially
 #pragma unroll
@@ -302,7 +307,7 @@ void RiemannSolver<Phys>::RoeMHD(IdefixArray4D<real> &Flux) {
       [[maybe_unused]] real Bmag2L, Bmag2R, pL, pR;
       Bmag2L = EXPAND(vL[BX1]*vL[BX1] , + vL[BX2]*vL[BX2], + vL[BX3]*vL[BX3]);
       Bmag2R = EXPAND(vR[BX1]*vR[BX1] , + vR[BX2]*vR[BX2], + vR[BX3]*vR[BX3]);
-if( physics.haveEnergy) {
+if constexpr(KP::haveEnergy) {
       pL  = vL[PRS] + HALF_F*Bmag2L;
       pR  = vR[PRS] + HALF_F*Bmag2R;
 } else {
@@ -312,7 +317,7 @@ if( physics.haveEnergy) {
 
       // 6d. Compute enthalpy and sound speed.
 real vel2, HL, HR, H, Hgas, vdm, BdB;
-if( physics.haveEnergy) {
+if constexpr(KP::haveEnergy) {
       vdm = EXPAND(u*dU[Xn],  + v*dU[Xt],  + w*dU[Xb]);
       BdB = EXPAND(Bx*dU[BXn], + By*dU[BXt], + Bz*dU[BXb]);
 
@@ -429,7 +434,7 @@ if( physics.haveEnergy) {
               Rc[BXt][kk] = alpha_s*a*beta_y/sqrt_rho;  ,
               Rc[BXb][kk] = alpha_s*a*beta_z/sqrt_rho;  )
 
-if( physics.haveEnergy) {
+if constexpr(KP::haveEnergy) {
       beta_v  = EXPAND(0.0, + beta_y*v,       + beta_z*w);
       Rc[ENG][kk] =   alpha_f*(Hgas - u*cf) + scrh*beta_v
                   + alpha_s*a*Btmag/sqrt_rho;
@@ -456,7 +461,7 @@ if( physics.haveEnergy) {
               Rc[BXt][kk] = Rc[BXt][KFASTM];  ,
               Rc[BXb][kk] = Rc[BXb][KFASTM];  )
 
-if( physics.haveEnergy) {
+if constexpr(KP::haveEnergy) {
       Rc[ENG][kk] =   alpha_f*(Hgas + u*cf) - scrh*beta_v
                   + alpha_s*a*Btmag/sqrt_rho;
 
@@ -471,7 +476,7 @@ if( physics.haveEnergy) {
 
       // Entropy wave:  u
 
-if( physics.haveEnergy) {
+if constexpr(KP::haveEnergy) {
       kk = KENTRP;
       lambda[kk] = u;
 
@@ -522,7 +527,7 @@ if( physics.haveEnergy) {
               Rc[BXt][kk] = - alpha_f*a*beta_y/sqrt_rho;  ,
               Rc[BXb][kk] = - alpha_f*a*beta_z/sqrt_rho;  )
 
-  if( physics.haveEnergy) {
+  if constexpr(KP::haveEnergy) {
       Rc[ENG][kk] =   alpha_s*(Hgas - u*cs) - scrh*beta_v
                   - alpha_f*a*Btmag/sqrt_rho;
 
@@ -548,7 +553,7 @@ if( physics.haveEnergy) {
               Rc[BXt][kk] = Rc[BXt][KSLOWM];  ,
               Rc[BXb][kk] = Rc[BXb][KSLOWM];  )
 
-  if( physics.haveEnergy) {
+  if constexpr(KP::haveEnergy) {
       Rc[ENG][kk] =   alpha_s*(Hgas + u*cs) + scrh*beta_v
                   - alpha_f*a*Btmag/sqrt_rho;
 
@@ -570,7 +575,7 @@ if( physics.haveEnergy) {
       Rc[Xb][kk] = + rho*beta_y;
       Rc[BXt][kk] = - sBx*sqrt_rho*beta_z;
       Rc[BXb][kk] =   sBx*sqrt_rho*beta_y;
-  if( physics.haveEnergy) {
+  if constexpr(KP::haveEnergy) {
       Rc[ENG][kk] = - rho*(v*beta_z - w*beta_y);
   }
 
@@ -588,7 +593,7 @@ if( physics.haveEnergy) {
       Rc[Xb][kk] = - Rc[Xb][KALFVM];
       Rc[BXt][kk] =   Rc[BXt][KALFVM];
       Rc[BXb][kk] =   Rc[BXb][KALFVM];
-  if( physics.haveEnergy) {
+  if constexpr(KP::haveEnergy) {
       Rc[ENG][kk] = - Rc[ENG][KALFVM];
   }
 
@@ -642,14 +647,14 @@ if( physics.haveEnergy) {
       // 7-- Store the flux in the emf components
       if (emfAverage==EMF::arithmetic
                 || emfAverage==EMF::uct0) {
-        K_StoreEMF<DIR>(i,j,k,st,sb,Flux,Et,Eb, physics);
+        K_StoreEMF<DIR,KP>(i,j,k,st,sb,Flux,Et,Eb);
       } else if (emfAverage==EMF::uct_contact) {
-        K_StoreContact<DIR>(i,j,k,st,sb,Flux,Et,Eb,SV, physics);
+        K_StoreContact<DIR,KP>(i,j,k,st,sb,Flux,Et,Eb,SV);
       } else if (emfAverage==EMF::uct_hll) {
-        K_StoreHLL<DIR>(i,j,k,st,sb,sl,sr,vL,vR,Et,Eb,aL,aR,dL,dR, physics);
+        K_StoreHLL<DIR,KP>(i,j,k,st,sb,sl,sr,vL,vR,Et,Eb,aL,aR,dL,dR);
       } else if (emfAverage==EMF::uct_hlld) {
-        K_StoreHLLD<DIR>(i,j,k,st,sb,a2L,sl,sr,
-                         vL,vR,uL,uR,Et,Eb,aL,aR,dL,dR, physics);
+        K_StoreHLLD<DIR,KP>(i,j,k,st,sb,a2L,sl,sr,
+                         vL,vR,uL,uR,Et,Eb,aL,aR,dL,dR);
       }
   });
 

@@ -68,6 +68,13 @@ class Fluid {
   template <int> void CalcParabolicFlux(const real);
   template <int> void AddNonIdealMHDFlux(const real);
   template <int> void CalcRightHandSide(real, real );
+
+  // Kernel launches templated on the compile-time physics flags (KernelPhysics):
+  // the public functions above dispatch once on the runtime Physics into these,
+  // so that physics branches are compile-time (if constexpr) inside the kernels.
+  template <typename KP> void ConvertConsToPrimKernel();
+  template <typename KP> void ConvertPrimToConsKernel();
+  template <int dir, typename KP> void CalcRightHandSideKernels(real, real );
   void CalcCurrent();
   void AddSourceTerms(real, real );
   void CoarsenFlow(IdefixArray4D<real>&);
@@ -235,10 +242,10 @@ class Fluid {
   template <typename P>
   friend struct Fluid_AddSourceTermsFunctor;
 
-  template <typename P, int dir>
+  template <typename P, int dir, typename KP>
   friend struct Fluid_CorrectFluxFunctor;
 
-  template <typename P, int dir>
+  template <typename P, int dir, typename KP>
   friend struct Fluid_CalcRHSFunctor;
 
   template<typename P>

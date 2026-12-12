@@ -25,7 +25,6 @@
 template <typename Phys>
 template<const int DIR>
 void RiemannSolver<Phys>::HllDust(IdefixArray4D<real> &Flux) {
-  [[maybe_unused]] const Physics &physics = this->physics;
   idfx::pushRegion("RiemannSolver::HLL_Dust");
 
   constexpr int ioffset = (DIR==IDIR) ? 1 : 0;
@@ -73,12 +72,12 @@ void RiemannSolver<Phys>::HllDust(IdefixArray4D<real> &Flux) {
       real cmax  = FMAX(FABS(SL), FABS(SR));
 
       // 3-- Compute the conservative variables: do this by extrapolation
-      K_PrimToCons<Phys>(uL, vL, NULL, physics); // Set gamma to 0 implicitly
-      K_PrimToCons<Phys>(uR, vR, NULL, physics);
+      K_PrimToCons<Phys, KernelPhysics<false,false,false>>(uL, vL, NULL); // Set gamma to 0 implicitly
+      K_PrimToCons<Phys, KernelPhysics<false,false,false>>(uR, vR, NULL);
 
       // 4-- Compute the left and right fluxes (wave speed is null)
-      K_Flux<Phys,DIR>(fluxL, vL, uL, 0, physics);
-      K_Flux<Phys,DIR>(fluxR, vR, uR, 0, physics);
+      K_Flux<Phys,DIR, KernelPhysics<false,false,false>>(fluxL, vL, uL, 0);
+      K_Flux<Phys,DIR, KernelPhysics<false,false,false>>(fluxR, vR, uR, 0);
 
       // 5-- Compute the flux from the left and right states
       if (SL > 0) {

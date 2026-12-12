@@ -32,10 +32,9 @@
  *
  *  This routine computes the MHD out of V and U variables and stores it in F
  ********************************************************************************************/
-template<typename Phys, int DIR>
+template<typename Phys, int DIR, typename KP>
 KOKKOS_INLINE_FUNCTION void K_Flux(real *KOKKOS_RESTRICT F, const real *KOKKOS_RESTRICT V,
-                                   const real *KOKKOS_RESTRICT U, real Cs2Iso,
-                                   const Physics &physics) {
+                                   const real *KOKKOS_RESTRICT U, real Cs2Iso) {
   constexpr int Xn = DIR+MX1;
   [[maybe_unused]] constexpr int BXn = DIR+BX1;
 
@@ -43,7 +42,7 @@ KOKKOS_INLINE_FUNCTION void K_Flux(real *KOKKOS_RESTRICT F, const real *KOKKOS_R
   F[RHO] = U[Xn];
 
   // Momentum flux
-  if(physics.mhd) {
+  if constexpr(KP::mhd) {
     EXPAND( F[MX1] = U[MX1]*V[Xn] - V[BXn]*V[BX1]; ,
             F[MX2] = U[MX2]*V[Xn] - V[BXn]*V[BX2]; ,
             F[MX3] = U[MX3]*V[Xn] - V[BXn]*V[BX3];)
@@ -54,7 +53,7 @@ KOKKOS_INLINE_FUNCTION void K_Flux(real *KOKKOS_RESTRICT F, const real *KOKKOS_R
   }
 
   // Magnetic flux
-  if(physics.mhd) {
+  if constexpr(KP::mhd) {
     EXPAND(                                                 ,
             constexpr int Xt = (DIR == IDIR ? MX2 : MX1);  ,
             constexpr int Xb = (DIR == KDIR ? MX2 : MX3);  )
@@ -68,32 +67,32 @@ KOKKOS_INLINE_FUNCTION void K_Flux(real *KOKKOS_RESTRICT F, const real *KOKKOS_R
             F[BXb] = V[Xn]*V[BXb] - V[BXn]*V[Xb]; )
   }
 
-  if(physics.haveEnergy || physics.isothermal) {
+  if constexpr(KP::haveEnergy || KP::isothermal) {
     // Pressure-related term
     real ptot;
-    if(physics.mhd) {
+    if constexpr(KP::mhd) {
       ////////////////
       // MHD VERSION
       ///////////////
       real Bmag2 = EXPAND(V[BX1]*V[BX1] , + V[BX2]*V[BX2], + V[BX3]*V[BX3]);
-      if(physics.haveEnergy) {
+      if constexpr(KP::haveEnergy) {
         ptot  = V[PRS] + HALF_F*Bmag2;
         // Energy flux
         F[ENG]   = (U[ENG] + ptot)*V[Xn] - V[BXn] * (EXPAND( V[VX1]*V[BX1]   ,
                                                       + V[VX2]*V[BX2]  ,
                                                       + V[VX3]*V[BX3]  ));
 
-      } else if(physics.isothermal) {
+      } else if constexpr(KP::isothermal) {
         ptot  = Cs2Iso * V[RHO] + HALF_F*Bmag2;
       }
     } else {
       ////////////////
       // Hydro VERSION
       ///////////////
-      if(physics.haveEnergy) {
+      if constexpr(KP::haveEnergy) {
         ptot = V[PRS];
         F[ENG]  = (U[ENG] + ptot)*V[Xn];
-      } else if(physics.isothermal) {
+      } else if constexpr(KP::isothermal) {
         ptot  = Cs2Iso * V[RHO];
       }
     }

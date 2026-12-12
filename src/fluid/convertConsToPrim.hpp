@@ -20,13 +20,12 @@
 #include "tracer.hpp"
 #include "lim_fluxRad.hpp"
 
-template <typename Phys>
-KOKKOS_INLINE_FUNCTION void K_ConsToPrim(real Vc[], real Uc[], const EquationOfState *eos,
-                                         const Physics &physics) {
+template <typename Phys, typename KP>
+KOKKOS_INLINE_FUNCTION void K_ConsToPrim(real Vc[], real Uc[], const EquationOfState *eos) {
   Vc[RHO] = Uc[RHO];
 
-  if(physics.radiation) {
-      //Check radiation energy posivity
+  if constexpr(Phys::radiation) {
+      //Check radiation energy positivity
       #ifdef SMALL_ER
       if(Uc[ER]<= ZERO_F) {
         Uc[ER] = SMALL_ER;
@@ -45,22 +44,26 @@ KOKKOS_INLINE_FUNCTION void K_ConsToPrim(real Vc[], real Uc[], const EquationOfS
               Vc[VX3] = Uc[MX3]/Uc[RHO];  )
   }
 
-  if(physics.mhd) {
+  if constexpr(KP::mhd) {
     EXPAND( Vc[BX1] = Uc[BX1];  ,
             Vc[BX2] = Uc[BX2];  ,
             Vc[BX3] = Uc[BX3];  )
   }
 
 
-  if(physics.haveEnergy) {
+  if constexpr(KP::haveEnergy) {
     real kin = HALF_F / Uc[RHO] * (EXPAND( Uc[MX1]*Uc[MX1]   ,
                                     + Uc[MX2]*Uc[MX2]  ,
                                     + Uc[MX3]*Uc[MX3]  ));
 
-    if(physics.mhd) {
+    if constexpr(KP::mhd) {
       real mag = HALF_F * (EXPAND( Uc[BX1]*Uc[BX1]   ,
                           + Uc[BX2]*Uc[BX2]  ,
                           + Uc[BX3]*Uc[BX3]  ));
+
+      if (Uc[ENG]<=0.) {
+        Kokkos::abort("ENG=0 in ConsToPrim");
+      }
 
       Vc[PRS] = eos->GetPressure(Uc[ENG] - kin - mag, Uc[RHO]);
 
@@ -76,15 +79,13 @@ KOKKOS_INLINE_FUNCTION void K_ConsToPrim(real Vc[], real Uc[], const EquationOfS
       }
 
     } else { // Hydro case
+      if (Uc[ENG]<=0.) {
+        Kokkos::abort("ENG=0 in ConsToPrim");
+      }
+
       Vc[PRS] = eos->GetPressure(Uc[ENG] - kin, Uc[RHO]);
       // Check pressure positivity
       if(Vc[PRS]<= ZERO_F) {
-        if (Uc[ENG]<=0.) {
-          //std::printf("Uc[ENG]=%e kin=%e VX1=%e VX2=%e VX3=%e RHO=%e PRS=%e\n",
-          //            Uc[ENG],kin,Vc[VX1],Vc[VX2],Vc[VX3],Vc[RHO],Vc[PRS]);
-          //throw std::runtime_error(std::string("ENG=0 in ConsToPrim"));
-          Kokkos::abort("ENG=0 in ConsToPrim");
-        }
         #ifdef SMALL_PRESSURE_TEMPERATURE
           Vc[PRS] = SMALL_PRESSURE_TEMPERATURE*Vc[RHO];
         #else
@@ -97,9 +98,8 @@ KOKKOS_INLINE_FUNCTION void K_ConsToPrim(real Vc[], real Uc[], const EquationOfS
   } // Have Energy
 }
 
-template <typename Phys>
-KOKKOS_INLINE_FUNCTION void K_PrimToCons(real Uc[], real Vc[], const EquationOfState *eos,
-                                         const Physics &physics) {
+template <typename Phys, typename KP>
+KOKKOS_INLINE_FUNCTION void K_PrimToCons(real Uc[], real Vc[], const EquationOfState *eos) {
   Uc[RHO] = Vc[RHO];
 
   if constexpr(Phys::radiation) {
@@ -114,15 +114,15 @@ KOKKOS_INLINE_FUNCTION void K_PrimToCons(real Uc[], real Vc[], const EquationOfS
               Uc[MX3] = Vc[VX3]*Vc[RHO];  )
   }
 
-  if(physics.mhd) {
+  if constexpr(KP::mhd) {
     EXPAND( Uc[BX1] = Vc[BX1];  ,
             Uc[BX2] = Vc[BX2];  ,
             Uc[BX3] = Vc[BX3];  )
   }
 
 
-  if(physics.haveEnergy) {
-    if(physics.mhd) {
+  if constexpr(KP::haveEnergy) {
+    if constexpr(KP::mhd) {
       Uc[ENG] = eos->GetInternalEnergy(Vc[PRS],Vc[RHO])
                 + HALF_F * Vc[RHO] * (EXPAND( Vc[VX1]*Vc[VX1]  ,
                                             + Vc[VX2]*Vc[VX2]  ,
@@ -143,21 +143,44 @@ KOKKOS_INLINE_FUNCTION void K_PrimToCons(real Uc[], real Vc[], const EquationOfS
 // Convect Conservative to Primitive variable
 template<typename Phys>
 void Fluid<Phys>::ConvertConsToPrim() {
-  [[maybe_unused]] const Physics &physics = this->physics;
+  const Physics &physics = this->physics;
   idfx::pushRegion("Fluid_"+prefix+"::ConvertConsToPrim");
-
-  IdefixArray4D<real> Vc = this->Vc;
-  IdefixArray4D<real> Uc = this->Uc;
-  EquationOfState eos;
-  if(physics.hasEos) {
-    eos = *(this->eos.get());
-  }
 
   if(physics.mhd) {
     #ifdef EVOLVE_VECTOR_POTENTIAL
       emf->ComputeMagFieldFromA(Ve,Vs);
     #endif
     boundary->ReconstructVcField(Uc);
+  }
+
+  // Dispatch once on the host: the kernel is templated on KernelPhysics so that
+  // physics branches are resolved at compile time inside the device kernel.
+  if constexpr(Phys::dust) {
+    ConvertConsToPrimKernel<KernelPhysics<false,false,false>>();
+  } else if(physics.mhd) {
+    if(physics.haveEnergy) ConvertConsToPrimKernel<KernelPhysics<true,true,false>>();
+    else                    ConvertConsToPrimKernel<KernelPhysics<true,false,true>>();
+  } else {
+    if(physics.haveEnergy) ConvertConsToPrimKernel<KernelPhysics<false,true,false>>();
+    else                    ConvertConsToPrimKernel<KernelPhysics<false,false,true>>();
+  }
+
+  if(haveTracer) {
+    tracer->ConvertConsToPrim();
+  }
+
+  idfx::popRegion();
+}
+
+// ConsToPrim kernel, templated on the compile-time physics flags
+template<typename Phys>
+template<typename KP>
+void Fluid<Phys>::ConvertConsToPrimKernel() {
+  IdefixArray4D<real> Vc = this->Vc;
+  IdefixArray4D<real> Uc = this->Uc;
+  EquationOfState eos;
+  if(this->physics.hasEos) {
+    eos = *(this->eos.get());
   }
 
   idefix_for("ConsToPrim",
@@ -173,31 +196,47 @@ void Fluid<Phys>::ConvertConsToPrim() {
         U[nv] = Uc(nv,k,j,i);
       }
 
-      K_ConsToPrim<Phys>(V,U,&eos,physics);
+      K_ConsToPrim<Phys,KP>(V,U,&eos);
 
 #pragma unroll
       for(int nv = 0 ; nv<NVAR_MAX; nv++) {
         Vc(nv,k,j,i) = V[nv];
       }
   });
-
-  if(haveTracer) {
-    tracer->ConvertConsToPrim();
-  }
-
-  idfx::popRegion();
 }
 
 // Convert Primitive to conservative variables
 template<typename Phys>
 void Fluid<Phys>::ConvertPrimToCons() {
-  [[maybe_unused]] const Physics &physics = this->physics;
-  idfx::pushRegion("Fluid_"+prefix+"::ConvertPrimToCons");
+  const Physics &physics = this->physics;
+  idfx::pushRegion("Fluid::ConvertPrimToCons");
 
+  // Dispatch once on the host (see ConvertConsToPrim)
+  if constexpr(Phys::dust) {
+    ConvertPrimToConsKernel<KernelPhysics<false,false,false>>();
+  } else if(physics.mhd) {
+    if(physics.haveEnergy) ConvertPrimToConsKernel<KernelPhysics<true,true,false>>();
+    else                    ConvertPrimToConsKernel<KernelPhysics<true,false,true>>();
+  } else {
+    if(physics.haveEnergy) ConvertPrimToConsKernel<KernelPhysics<false,true,false>>();
+    else                    ConvertPrimToConsKernel<KernelPhysics<false,false,true>>();
+  }
+
+  if(haveTracer) {
+    tracer->ConvertPrimToCons();
+  }
+
+  idfx::popRegion();
+}
+
+// PrimToCons kernel, templated on the compile-time physics flags
+template<typename Phys>
+template<typename KP>
+void Fluid<Phys>::ConvertPrimToConsKernel() {
   IdefixArray4D<real> Vc = this->Vc;
   IdefixArray4D<real> Uc = this->Uc;
   EquationOfState eos;
-  if(physics.hasEos) {
+  if(this->physics.hasEos) {
     eos = *(this->eos.get());
   }
 
@@ -214,19 +253,13 @@ void Fluid<Phys>::ConvertPrimToCons() {
         V[nv] = Vc(nv,k,j,i);
       }
 
-      K_PrimToCons<Phys>(U,V,&eos,physics);
+      K_PrimToCons<Phys,KP>(U,V,&eos);
 
 #pragma unroll
       for(int nv = 0 ; nv<NVAR_MAX; nv++) {
         Uc(nv,k,j,i) = U[nv];
       }
   });
-
-  if(haveTracer) {
-    tracer->ConvertPrimToCons();
-  }
-
-  idfx::popRegion();
 }
 
 #endif //FLUID_CONVERTCONSTOPRIM_HPP_

@@ -19,12 +19,12 @@
 #include "idefix.hpp"
 #include "fluid.hpp"
 
-template <const int DIR>
+template <const int DIR, typename KP>
 KOKKOS_FORCEINLINE_FUNCTION void K_StoreEMF( const int i, const int j, const int k,
                                         const real st, const real sb,
                                         const IdefixArray4D<real> &Flux,
                                         const IdefixArray3D<real> &Et,
-                                        const IdefixArray3D<real> &Eb , const Physics &physics) {
+                                        const IdefixArray3D<real> &Eb) {
   EXPAND(                                           ,
                          constexpr int BXt = (DIR == IDIR ? BX2 : BX1);  ,
         [[maybe_unused]] constexpr int BXb = (DIR == KDIR ? BX2 : BX3);   )
@@ -34,14 +34,14 @@ KOKKOS_FORCEINLINE_FUNCTION void K_StoreEMF( const int i, const int j, const int
               Eb(k,j,i) = sb*Flux(BXb,k,j,i);  )
 }
 
-template <const int DIR>
+template <const int DIR, typename KP>
 KOKKOS_FORCEINLINE_FUNCTION void K_StoreContact( const int i, const int j, const int k,
                                         const real st, const real sb,
                                         const IdefixArray4D<real> &Flux,
                                         const IdefixArray3D<real> &Et,
                                         const IdefixArray3D<real> &Eb,
-                                        const IdefixArray3D<real> &SV, const Physics &physics) {
-  K_StoreEMF<DIR>(i,j,k,st,sb,Flux,Et,Eb, physics);
+                                        const IdefixArray3D<real> &SV) {
+  K_StoreEMF<DIR,KP>(i,j,k,st,sb,Flux,Et,Eb);
   real s = HALF_F;
   if (Flux(RHO,k,j,i) >  eps_UCT_CONTACT) s =  ONE_F;
   if (Flux(RHO,k,j,i) < -eps_UCT_CONTACT) s = ZERO_F;
@@ -49,7 +49,7 @@ KOKKOS_FORCEINLINE_FUNCTION void K_StoreContact( const int i, const int j, const
   SV(k,j,i) = s;
 }
 
-template <const int DIR>
+template <const int DIR, typename KP>
 KOKKOS_FORCEINLINE_FUNCTION void K_StoreHLL( const int i, const int j, const int k,
                                         const real st, const real sb,
                                         const real sl, const real sr,
@@ -59,7 +59,7 @@ KOKKOS_FORCEINLINE_FUNCTION void K_StoreHLL( const int i, const int j, const int
                                         const IdefixArray3D<real> &aL,
                                         const IdefixArray3D<real> &aR,
                                         const IdefixArray3D<real> &dL,
-                                        const IdefixArray3D<real> &dR, const Physics &physics) {
+                                        const IdefixArray3D<real> &dR) {
   EXPAND(                                          ,
         [[maybe_unused]] constexpr int Xt = (DIR == IDIR ? MX2 : MX1);  ,
         [[maybe_unused]] constexpr int Xb = (DIR == KDIR ? MX2 : MX3);  )
@@ -80,7 +80,7 @@ KOKKOS_FORCEINLINE_FUNCTION void K_StoreHLL( const int i, const int j, const int
   dL(k,j,i) =  dR(k,j,i);
 }
 
-template <const int DIR>
+template <const int DIR, typename KP>
 KOKKOS_FORCEINLINE_FUNCTION void K_StoreHLLD( const int i, const int j, const int k,
                                         const real st, const real sb,
                                         const real c2Iso,
@@ -92,14 +92,14 @@ KOKKOS_FORCEINLINE_FUNCTION void K_StoreHLLD( const int i, const int j, const in
                                         const IdefixArray3D<real> &aL,
                                         const IdefixArray3D<real> &aR,
                                         const IdefixArray3D<real> &dL,
-                                        const IdefixArray3D<real> &dR, const Physics &physics) {
+                                        const IdefixArray3D<real> &dR) {
   EXPAND(                const int Xn = DIR+MX1;                    ,
                          const int Xt = (DIR == IDIR ? MX2 : MX1);  ,
         [[maybe_unused]] const int Xb = (DIR == KDIR ? MX2 : MX3);  )
   // Compute magnetic pressure
   [[maybe_unused]] real ptR, ptL;
 
-  if( physics.haveEnergy) {
+  if constexpr(KP::haveEnergy) {
     ptL  = vL[PRS] + HALF_F* ( EXPAND(vL[BX1]*vL[BX1]     ,
                                       + vL[BX2]*vL[BX2]   ,
                                       + vL[BX3]*vL[BX3])  );
@@ -129,7 +129,7 @@ KOKKOS_FORCEINLINE_FUNCTION void K_StoreHLLD( const int i, const int j, const in
 
 real sqrL, sqrR, usLRHO, usRRHO;
 real scrh;
-if( physics.haveEnergy) {
+if constexpr(KP::haveEnergy) {
   // Recompute speeds
   scrh  = ONE_F/(duR*uR[RHO] - duL*uL[RHO]);
   Sc = (duR*uR[Xn] - duL*uL[Xn] - ptR + ptL)*scrh;

@@ -26,9 +26,8 @@
 
 // Compute Riemann fluxes from states using HLL solver
 template <typename Phys>
-template<const int DIR>
+template<const int DIR, typename KP>
 void RiemannSolver<Phys>::HllMHD(IdefixArray4D<real> &Flux) {
-  [[maybe_unused]] const Physics &physics = this->physics;
   idfx::pushRegion("RiemannSolver::HLL_MHD");
 
   using EMF = ConstrainedTransport<Phys>;
@@ -169,6 +168,12 @@ void RiemannSolver<Phys>::HllMHD(IdefixArray4D<real> &Flux) {
              data->beg[JDIR]-jextend,data->end[JDIR]+joffset+jextend,
              data->beg[IDIR]-iextend,data->end[IDIR]+ioffset+iextend,
     KOKKOS_LAMBDA (int k, int j, int i) {
+      // Hoisted capture: NVCC extended lambdas cannot first-capture a variable
+      // inside a constexpr-if branch; eosP is used unconditionally here.
+      [[maybe_unused]] const EquationOfState *eosP = &eos;
+      // Unconditional use: NVCC extended lambdas cannot first-capture a variable
+      // inside a constexpr-if branch (the offsets are used there for GetWaveSpeed)
+      [[maybe_unused]] const int offsetsDummy = ioffset + joffset + koffset;
       // Init the directions (should be in the kernel for proper optimisation by the compilers)
       const int Xn = DIR+MX1;
       EXPAND( const int BXn = DIR+BX1;                    ,
@@ -201,12 +206,12 @@ void RiemannSolver<Phys>::HllMHD(IdefixArray4D<real> &Flux) {
       real gpr, b1, b2, b3, Btmag2, Bmag2;
       real xH;
 real gamma;
-if( physics.haveEnergy) {
-      gamma = eos.GetGamma(0.5*(vL[PRS]+vR[PRS]),0.5*(vL[RHO]+vR[RHO]));
+if constexpr(KP::haveEnergy) {
+      gamma = eosP->GetGamma(0.5*(vL[PRS]+vR[PRS]),0.5*(vL[RHO]+vR[RHO]));
       gpr = gamma*vL[PRS];
 } else {
-      c2Iso = HALF_F*(eos.GetWaveSpeed(k,j,i)
-                    +eos.GetWaveSpeed(k-koffset,j-joffset,i-ioffset));
+      c2Iso = HALF_F*(eosP->GetWaveSpeed(k,j,i)
+                    +eosP->GetWaveSpeed(k-koffset,j-joffset,i-ioffset));
       c2Iso *= c2Iso;
 
       gpr = c2Iso*vL[RHO];
@@ -225,7 +230,7 @@ if( physics.haveEnergy) {
       cL = gpr + Bmag2 + std::sqrt(cL*cL + FOUR_F*gpr*Btmag2);
       cL = std::sqrt(HALF_F*cL/vL[RHO]);
 
-if( physics.haveEnergy) {
+if constexpr(KP::haveEnergy) {
       gpr = gamma*vR[PRS];
 } else {
       gpr = c2Iso*vR[RHO];
@@ -291,8 +296,8 @@ if( physics.haveEnergy) {
       cmax = FMAX(FABS(SLb), FABS(SRb));
 
       // 2-- Compute the conservative variables
-      K_PrimToCons<Phys>(uL, vL, &eos, physics);
-      K_PrimToCons<Phys>(uR, vR, &eos, physics);
+      K_PrimToCons<Phys,KP>(uL, vL, eosP);
+      K_PrimToCons<Phys,KP>(uR, vR, eosP);
 
 
 
@@ -305,8 +310,8 @@ if( physics.haveEnergy) {
 
 
       // 3-- Compute the left and right fluxes
-      K_Flux<Phys,DIR>(fluxL, vL, fluxL, c2Iso, physics);
-      K_Flux<Phys,DIR>(fluxR, vR, fluxR, c2Iso, physics);
+      K_Flux<Phys,DIR,KP>(fluxL, vL, fluxL, c2Iso);
+      K_Flux<Phys,DIR,KP>(fluxR, vR, fluxR, c2Iso);
 
       // 4-- Compute the Hall flux
       if(haveHall) {
@@ -362,7 +367,7 @@ if( physics.haveEnergy) {
           fluxR[BX2] += -xH* (   - Jx2*uR[BX3] );
         }
 
-        if( physics.haveEnergy) {
+        if constexpr(KP::haveEnergy) {
           real JB = EXPAND(uL[BX1]*Jx1,  +uL[BX2]*Jx2, +uL[BX3]*Jx3 );
           real b2 = HALF_F*(EXPAND(uL[BX1]*uL[BX1], +uL[BX2]*uL[BX2], +uL[BX3]*uL[BX3]));
           if(DIR == IDIR) fluxL[ENG] += -xH* (Jx1*b2 - JB*uL[BX1]);
@@ -404,7 +409,7 @@ if( physics.haveEnergy) {
         for (int nv = BX1 ; nv < BX1+3; nv++) {
           Flux(nv,k,j,i) = fluxL[nv];
         }
-        if(physics.haveEnergy) {
+        if constexpr(KP::haveEnergy) {
           Flux(ENG,k,j,i) = fluxL[ENG];
         }
       } else if (SRb < 0) {
@@ -412,7 +417,7 @@ if( physics.haveEnergy) {
         for (int nv = BX1 ; nv < BX1+3; nv++) {
           Flux(nv,k,j,i) = fluxR[nv];
         }
-        if(physics.haveEnergy) {
+        if constexpr(KP::haveEnergy) {
           Flux(ENG,k,j,i) = fluxR[ENG];
         }
       } else {
@@ -421,7 +426,7 @@ if( physics.haveEnergy) {
           Flux(nv,k,j,i) = SLb*SRb*uR[nv] - SLb*SRb*uL[nv] + SRb*fluxL[nv] - SLb*fluxR[nv];
           Flux(nv,k,j,i) *= (1.0 / (SRb - SLb));
         }
-        if(physics.haveEnergy) {
+        if constexpr(KP::haveEnergy) {
           Flux(ENG,k,j,i) = SLb*SRb*uR[ENG] - SLb*SRb*uL[ENG] + SRb*fluxL[ENG] - SLb*fluxR[ENG];
           Flux(ENG,k,j,i) *= (1.0 / (SRb - SLb));
         }
@@ -434,15 +439,15 @@ if( physics.haveEnergy) {
       // 7-- Store the flux in the emf components
       if (emfAverage==EMF::arithmetic
                 || emfAverage==EMF::uct0) {
-        K_StoreEMF<DIR>(i,j,k,st,sb,Flux,Et,Eb, physics);
+        K_StoreEMF<DIR,KP>(i,j,k,st,sb,Flux,Et,Eb);
       } else if (emfAverage==EMF::uct_contact) {
-        K_StoreContact<DIR>(i,j,k,st,sb,Flux,Et,Eb,SV, physics);
+        K_StoreContact<DIR,KP>(i,j,k,st,sb,Flux,Et,Eb,SV);
       } else if (emfAverage==EMF::uct_hll) {
-        K_StoreHLL<DIR>(i,j,k,st,sb,sl,sr,vL,vR,Et,Eb,aL,aR,dL,dR, physics);
+        K_StoreHLL<DIR,KP>(i,j,k,st,sb,sl,sr,vL,vR,Et,Eb,aL,aR,dL,dR);
       }
       /* else if (emfAverage==EMF::uct_hlld) {
         // We do not have the Alfven speed in the HLL solver
-        K_StoreHLLD<DIR>(i,j,k,st,sb,c2Iso,SLb,SRb,vL,vR,uL,uR,Et,Eb,aL,aR,dL,dR, physics);
+        K_StoreHLLD<DIR,KP>(i,j,k,st,sb,c2Iso,SLb,SRb,vL,vR,uL,uR,Et,Eb,aL,aR,dL,dR);
       }*/
   });
 

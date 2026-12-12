@@ -42,6 +42,19 @@ struct Physics {
 /// ([Hydro] mhd and [Hydro] eos entries). Defined in physics.cpp.
 Physics ParsePhysics(Input &input);
 
+/// Compile-time mirror of the runtime Physics flags.
+/// Hot device kernels (Riemann solvers, flux helpers, RHS functors) are templated
+/// on this type so that physics branches are resolved at compile time (if constexpr)
+/// instead of generating dual-path kernels (see ADR 0003: template dispatch is
+/// reserved for profiled hotspots). The runtime Physics object is dispatched once
+/// on the host into one of these instantiations per kernel launch.
+template <bool MHD, bool HAVE_ENERGY, bool ISOTHERMAL>
+struct KernelPhysics {
+  static constexpr bool mhd{MHD};
+  static constexpr bool haveEnergy{HAVE_ENERGY};
+  static constexpr bool isothermal{ISOTHERMAL};
+};
+
 // Physics traits: only the compile-time gas/dust distinction remains here.
 // Everything else (mhd, energy, eos, nvar) is runtime (see struct Physics above).
 struct DefaultPhysics {

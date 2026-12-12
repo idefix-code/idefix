@@ -37,9 +37,8 @@
 
 // Compute Riemann fluxes from states using ROE solver
 template <typename Phys>
-template<const int DIR>
+template<const int DIR, typename KP>
 void RiemannSolver<Phys>::RoeHD(IdefixArray4D<real> &Flux) {
-  [[maybe_unused]] const Physics &physics = this->physics;
   idfx::pushRegion("RiemannSolver::ROE_Solver");
 
   constexpr int ioffset = (DIR==IDIR) ? 1 : 0;
@@ -59,6 +58,12 @@ void RiemannSolver<Phys>::RoeHD(IdefixArray4D<real> &Flux) {
              data->beg[JDIR],data->end[JDIR]+joffset,
              data->beg[IDIR],data->end[IDIR]+ioffset,
     KOKKOS_LAMBDA (int k, int j, int i) {
+      // Hoisted capture: NVCC extended lambdas cannot first-capture a variable
+      // inside a constexpr-if branch; eosP is used unconditionally here.
+      [[maybe_unused]] const EquationOfState *eosP = &eos;
+      // Unconditional use: NVCC extended lambdas cannot first-capture a variable
+      // inside a constexpr-if branch (the offsets are used there for GetWaveSpeed)
+      [[maybe_unused]] const int offsetsDummy = ioffset + joffset + koffset;
       // Init the directions (should be in the kernel for proper optimisation by the compilers)
       EXPAND( const int Xn = DIR+MX1;                    ,
               const int Xt = (DIR == IDIR ? MX2 : MX1);  ,
@@ -89,12 +94,12 @@ void RiemannSolver<Phys>::RoeHD(IdefixArray4D<real> &Flux) {
 
       // --- Compute the square of the sound speed
       real a, a2, a2L, a2R, h, vel2;
-if( physics.haveEnergy) {
-      a2L = std::sqrt(eos.GetGamma(vL[PRS],vL[RHO])*(vL[PRS]/vL[RHO]));
-      a2R = std::sqrt(eos.GetGamma(vR[PRS],vR[RHO])*(vR[PRS]/vR[RHO]));
+if constexpr(KP::haveEnergy) {
+      a2L = std::sqrt(eosP->GetGamma(vL[PRS],vL[RHO])*(vL[PRS]/vL[RHO]));
+      a2R = std::sqrt(eosP->GetGamma(vR[PRS],vR[RHO])*(vR[PRS]/vR[RHO]));
 } else {
-      a2L = HALF_F*(eos.GetWaveSpeed(k,j,i)
-                    +eos.GetWaveSpeed(k-koffset,j-joffset,i-ioffset));
+      a2L = HALF_F*(eosP->GetWaveSpeed(k,j,i)
+                    +eosP->GetWaveSpeed(k-koffset,j-joffset,i-ioffset));
       a2R = a2L;
 }
       // Take the square
@@ -102,18 +107,18 @@ if( physics.haveEnergy) {
       a2R = a2R*a2R;
 
       // 2-- Compute the conservative variables
-      K_PrimToCons<Phys>(uL, vL, &eos, physics);
-      K_PrimToCons<Phys>(uR, vR, &eos, physics);
+      K_PrimToCons<Phys,KP>(uL, vL, eosP);
+      K_PrimToCons<Phys,KP>(uR, vR, eosP);
 
       // 3-- Compute the left and right fluxes
-      K_Flux<Phys,DIR>(fluxL, vL, uL, a2L, physics);
-      K_Flux<Phys,DIR>(fluxR, vR, uR, a2R, physics);
+      K_Flux<Phys,DIR,KP>(fluxL, vL, uL, a2L);
+      K_Flux<Phys,DIR,KP>(fluxR, vR, uR, a2R);
 
       // Compute gamma of this interface
       // todo(glesur): check that it's not the internal energy that should be used there instead
       real gamma, gamma_m1;
-      if( physics.haveEnergy) {
-      gamma = eos.GetGamma(0.5*(vL[PRS]+vR[PRS]), 0.5*(vL[RHO]+vR[RHO]));
+      if constexpr(KP::haveEnergy) {
+      gamma = eosP->GetGamma(0.5*(vL[PRS]+vR[PRS]), 0.5*(vL[RHO]+vR[RHO]));
       gamma_m1 = gamma-1;
       }
 
@@ -130,7 +135,7 @@ if( physics.haveEnergy) {
       um[VX3] = s*vL[VX3] + c*vR[VX3];)
 
   real gmm1_inv;
-  if( physics.haveEnergy) {
+  if constexpr(KP::haveEnergy) {
       vel2 = EXPAND(um[VX1]*um[VX1], + um[VX2]*um[VX2], + um[VX3]*um[VX3]);
 
       real hl, hr;
@@ -166,7 +171,7 @@ if( physics.haveEnergy) {
       for(int nv = 0 ; nv < NVAR_MAX; nv++) {
         um[nv] = HALF_F*(vR[nv]+vL[nv]);
       }
-  if( physics.haveEnergy) {
+  if constexpr(KP::haveEnergy) {
       a2   = gamma*um[PRS]/um[RHO];
       a    = std::sqrt(a2);
 
@@ -199,7 +204,7 @@ if( physics.haveEnergy) {
 
       // nn         = 0;
       lambda[I0] = um[Xn] - a;
-if( physics.haveEnergy) {
+if constexpr(KP::haveEnergy) {
       eta[I0] = HALF_F/a2*(dv[PRS] - dv[Xn]*um[RHO]*a);
 } else {
       eta[I0] = HALF_F*(dv[RHO] - um[RHO]*dv[Xn]/a);
@@ -210,7 +215,7 @@ if( physics.haveEnergy) {
       EXPAND(Rc[Xn][I0] = um[Xn] - a;   ,
       Rc[Xt][I0] = um[Xt];       ,
       Rc[Xb][I0] = um[Xb];  )
-if( physics.haveEnergy) {
+if constexpr(KP::haveEnergy) {
       Rc[ENG][I0] = h - um[Xn]*a;
 }
 
@@ -218,7 +223,7 @@ if( physics.haveEnergy) {
 
       // nn         = 1;
       lambda[I1] = um[Xn] + a;
-if( physics.haveEnergy) {
+if constexpr(KP::haveEnergy) {
       eta[I1]    = HALF_F/a2*(dv[PRS] + dv[Xn]*um[RHO]*a);
 } else {
       eta[I1] = HALF_F*(dv[RHO] + um[RHO]*dv[Xn]/a);
@@ -228,11 +233,11 @@ if( physics.haveEnergy) {
       EXPAND(Rc[Xn][I1] = um[Xn] + a;   ,
       Rc[Xt][I1] = um[Xt];       ,
       Rc[Xb][I1] = um[Xb];)
-if( physics.haveEnergy) {
+if constexpr(KP::haveEnergy) {
       Rc[ENG][I1] = h + um[Xn]*a;
 }
 
-if( physics.haveEnergy) {
+if constexpr(KP::haveEnergy) {
       /*  ----  (u)  ----  */
 
       // nn         = 2;
@@ -257,7 +262,7 @@ if( physics.haveEnergy) {
       lambda[I2] = um[Xn];
       eta[I2]    = um[RHO]*dv[Xt];
       Rc[Xt][I2] = ONE_F;
-  if( physics.haveEnergy) {
+  if constexpr(KP::haveEnergy) {
       Rc[ENG][I2] = um[Xt];
   }
 
@@ -267,7 +272,7 @@ if( physics.haveEnergy) {
       lambda[I3] = um[Xn];
       eta[I3]    = um[RHO]*dv[Xb];
       Rc[Xb][I3] = ONE_F;
-  if( physics.haveEnergy) {
+  if constexpr(KP::haveEnergy) {
       Rc[ENG][I3] = um[Xb];
   }
 
@@ -284,7 +289,7 @@ if( physics.haveEnergy) {
       --------------------------------------------- */
 
       real scrh;
-if( physics.haveEnergy) {
+if constexpr(KP::haveEnergy) {
       scrh  = FABS(vL[PRS] - vR[PRS]);
       scrh /= FMIN(vL[PRS],vR[PRS]);
 } else {

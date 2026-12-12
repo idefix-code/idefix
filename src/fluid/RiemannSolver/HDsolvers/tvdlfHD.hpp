@@ -25,9 +25,8 @@
 
 // Compute Riemann fluxes from states using TVDLF solver
 template <typename Phys>
-template<const int DIR>
+template<const int DIR, typename KP>
 void RiemannSolver<Phys>::TvdlfHD(IdefixArray4D<real> &Flux) {
-  [[maybe_unused]] const Physics &physics = this->physics;
   idfx::pushRegion("RiemannSolver::TVDLF_Solver");
 
   constexpr int ioffset = (DIR==IDIR) ? 1 : 0;
@@ -49,6 +48,12 @@ void RiemannSolver<Phys>::TvdlfHD(IdefixArray4D<real> &Flux) {
              data->beg[JDIR],data->end[JDIR]+joffset,
              data->beg[IDIR],data->end[IDIR]+ioffset,
     KOKKOS_LAMBDA (int k, int j, int i) {
+      // Hoisted capture: NVCC extended lambdas cannot first-capture a variable
+      // inside a constexpr-if branch; eosP is used unconditionally here.
+      [[maybe_unused]] const EquationOfState *eosP = &eos;
+      // Unconditional use: NVCC extended lambdas cannot first-capture a variable
+      // inside a constexpr-if branch (the offsets are used there for GetWaveSpeed)
+      [[maybe_unused]] const int offsetsDummy = ioffset + joffset + koffset;
       // Init the directions (should be in the kernel for proper optimisation by the compilers)
       constexpr int Xn = DIR+MX1;
 
@@ -77,22 +82,22 @@ void RiemannSolver<Phys>::TvdlfHD(IdefixArray4D<real> &Flux) {
       }
 
       // 2-- Get the wave speed
-if( physics.haveEnergy) {
-      cRL = std::sqrt(eos.GetGamma(vRL[PRS],vRL[RHO])*(vRL[PRS]/vRL[RHO]));
+if constexpr(KP::haveEnergy) {
+      cRL = std::sqrt(eosP->GetGamma(vRL[PRS],vRL[RHO])*(vRL[PRS]/vRL[RHO]));
 } else {
-      cRL = HALF_F*(eos.GetWaveSpeed(k,j,i)
-                   +eos.GetWaveSpeed(k-koffset,j-joffset,i-ioffset));
+      cRL = HALF_F*(eosP->GetWaveSpeed(k,j,i)
+                   +eosP->GetWaveSpeed(k-koffset,j-joffset,i-ioffset));
 }
       cmax = FMAX(FABS(vRL[Xn]+cRL),FABS(vRL[Xn]-cRL));
 
 
       // 3-- Compute the conservative variables
-      K_PrimToCons<Phys>(uL, vL, &eos, physics);
-      K_PrimToCons<Phys>(uR, vR, &eos, physics);
+      K_PrimToCons<Phys,KP>(uL, vL, eosP);
+      K_PrimToCons<Phys,KP>(uR, vR, eosP);
 
       // 4-- Compute the left and right fluxes
-      K_Flux<Phys,DIR>(fluxL, vL, uL, cRL*cRL, physics);
-      K_Flux<Phys,DIR>(fluxR, vR, uR, cRL*cRL, physics);
+      K_Flux<Phys,DIR,KP>(fluxL, vL, uL, cRL*cRL);
+      K_Flux<Phys,DIR,KP>(fluxR, vR, uR, cRL*cRL);
 
       // 5-- Compute the flux from the left and right states
 #pragma unroll

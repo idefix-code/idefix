@@ -26,9 +26,8 @@
 
 // Compute Riemann fluxes from states using TVDLF solver
 template <typename Phys>
-template<const int DIR>
+template<const int DIR, typename KP>
 void RiemannSolver<Phys>::TvdlfMHD(IdefixArray4D<real> &Flux) {
-  [[maybe_unused]] const Physics &physics = this->physics;
   idfx::pushRegion("RiemannSolver::TVDLF_MHD");
 
   using EMF = ConstrainedTransport<Phys>;
@@ -153,6 +152,12 @@ void RiemannSolver<Phys>::TvdlfMHD(IdefixArray4D<real> &Flux) {
              data->beg[JDIR]-jextend,data->end[JDIR]+joffset+jextend,
              data->beg[IDIR]-iextend,data->end[IDIR]+ioffset+iextend,
     KOKKOS_LAMBDA (int k, int j, int i) {
+      // Hoisted capture: NVCC extended lambdas cannot first-capture a variable
+      // inside a constexpr-if branch; eosP is used unconditionally here.
+      [[maybe_unused]] const EquationOfState *eosP = &eos;
+      // Unconditional use: NVCC extended lambdas cannot first-capture a variable
+      // inside a constexpr-if branch (the offsets are used there for GetWaveSpeed)
+      [[maybe_unused]] const int offsetsDummy = ioffset + joffset + koffset;
       // Init the directions (should be in the kernel for proper optimisation by the compilers)
       const int Xn = DIR+MX1;
       EXPAND( const int BXn = DIR+BX1;                    ,
@@ -187,12 +192,12 @@ void RiemannSolver<Phys>::TvdlfMHD(IdefixArray4D<real> &Flux) {
       c2Iso = ZERO_F;
 
 real gamma;
-if( physics.haveEnergy) {
-      gamma = eos.GetGamma(v[PRS],v[RHO]);
+if constexpr(KP::haveEnergy) {
+      gamma = eosP->GetGamma(v[PRS],v[RHO]);
       gpr=gamma*v[PRS];
 } else {
-      c2Iso = HALF_F*(eos.GetWaveSpeed(k,j,i)
-                    +eos.GetWaveSpeed(k-koffset,j-joffset,i-ioffset));
+      c2Iso = HALF_F*(eosP->GetWaveSpeed(k,j,i)
+                    +eosP->GetWaveSpeed(k-koffset,j-joffset,i-ioffset));
       c2Iso *= c2Iso;
 
       gpr = c2Iso*v[RHO];
@@ -215,12 +220,12 @@ if( physics.haveEnergy) {
 
 
       // 2-- Compute the conservative variables
-      K_PrimToCons<Phys>(uL, vL, &eos, physics);
-      K_PrimToCons<Phys>(uR, vR, &eos, physics);
+      K_PrimToCons<Phys,KP>(uL, vL, eosP);
+      K_PrimToCons<Phys,KP>(uR, vR, eosP);
 
       // 3-- Compute the left and right fluxes
-      K_Flux<Phys,DIR>(fluxL, vL, uL, c2Iso, physics);
-      K_Flux<Phys,DIR>(fluxR, vR, uR, c2Iso, physics);
+      K_Flux<Phys,DIR,KP>(fluxL, vL, uL, c2Iso);
+      K_Flux<Phys,DIR,KP>(fluxR, vR, uR, c2Iso);
 
 
       // 5-- Compute the flux from the left and right states
@@ -235,15 +240,15 @@ if( physics.haveEnergy) {
       // 7-- Store the flux in the emf components
       if (emfAverage==EMF::arithmetic
                 || emfAverage==EMF::uct0) {
-        K_StoreEMF<DIR>(i,j,k,st,sb,Flux,Et,Eb, physics);
+        K_StoreEMF<DIR,KP>(i,j,k,st,sb,Flux,Et,Eb);
       } else if (emfAverage==EMF::uct_contact) {
-        K_StoreContact<DIR>(i,j,k,st,sb,Flux,Et,Eb,SV, physics);
+        K_StoreContact<DIR,KP>(i,j,k,st,sb,Flux,Et,Eb,SV);
       } else if (emfAverage==EMF::uct_hll) {
-        K_StoreHLL<DIR>(i,j,k,st,sb,sl,sr,vL,vR,Et,Eb,aL,aR,dL,dR, physics);
+        K_StoreHLL<DIR,KP>(i,j,k,st,sb,sl,sr,vL,vR,Et,Eb,aL,aR,dL,dR);
       }
       /*else if (emfAverage==EMF::uct_hlld) {
         // We do not have the Alfven speed in the HLL solver
-        K_StoreHLLD<DIR>(i,j,k,st,sb,c2Iso,sl,sr,vL,vR,uL,uR,Et,Eb,aL,aR,dL,dR, physics);
+        K_StoreHLLD<DIR,KP>(i,j,k,st,sb,c2Iso,sl,sr,vL,vR,uL,uR,Et,Eb,aL,aR,dL,dR);
       } */
   });
 

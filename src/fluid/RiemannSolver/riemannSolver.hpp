@@ -214,7 +214,16 @@ RiemannSolver<Phys>::RiemannSolver(Input &input, Fluid<Phys>* hydro) : Vc{hydro-
   }
 
   // Shock flattening
-  this->haveShockFlattening = input.CheckEntry(std::string(Phys::prefix),"shockFlattening")>=0;
+  // The flattening criterion is built from the velocity divergence and the gas pressure gradient,
+  // neither of which exists for a radiation fluid, so it is disabled there even when requested.
+  bool const shockFlatteningRequested =
+      input.CheckEntry(std::string(Phys::prefix),"shockFlattening")>=0;
+  this->haveShockFlattening = shockFlatteningRequested && !Phys::radiation;
+  if constexpr(Phys::radiation) {
+    if(shockFlatteningRequested) {
+      IDEFIX_WARNING("shockFlattening is not supported for radiation fluids: ignoring it.");
+    }
+  }
   // Init shock flattening
   if(haveShockFlattening) {
     this->shockFlattening = std::make_unique<ShockFlattening<Phys>>(

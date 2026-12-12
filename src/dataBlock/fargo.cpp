@@ -27,6 +27,7 @@
 Fargo::Fargo(Input &input, int nmax, DataBlock *data) {
   idfx::pushRegion("Fargo::Init");
   this->data = data;
+  const Geometry geometry = data->physics.geometry;
 
   // A bit of arithmetic to get the sizes of the working array
   this->nghost = data->nghost;
@@ -36,16 +37,16 @@ Fargo::Fargo(Input &input, int nmax, DataBlock *data) {
   if(input.CheckBlock("Fargo")) {
     std::string opType = input.Get<std::string>("Fargo","velocity",0);
     if(opType.compare("userdef")==0) {
-       #if GEOMETRY != SPHERICAL && GEOMETRY != POLAR
+       if(geometry != Geometry::Spherical && geometry != Geometry::Polar) {
         IDEFIX_ERROR("Fargo+userdef is only compatible with SPHERICAL and POLAR geometries");
-      #endif
+      }
       this->type=userdef;
     } else if(opType.compare("shearingbox")==0) {
       this->type=shearingbox;
-      #if GEOMETRY != CARTESIAN
+      if(geometry != Geometry::Cartesian) {
         // Actually, this has never really been tested, so assumes it doesn't work...
         IDEFIX_ERROR("Fargo+shearingbox is only compatible with cartesian geometry");
-      #endif
+      }
     } else {
       IDEFIX_ERROR("Unknown fargo velocity in the input file. "
       "Only userdef and shearingbox are allowed");
@@ -59,9 +60,9 @@ Fargo::Fargo(Input &input, int nmax, DataBlock *data) {
         this->type=userdef;
       } else if(opType.compare("shearingbox")==0) {
         this->type=shearingbox;
-        #if GEOMETRY != CARTESIAN
+        if(geometry != Geometry::Cartesian) {
           IDEFIX_ERROR("Fargo+shearingbox only compatible with cartesian geometry");
-        #endif
+        }
       } else {
         IDEFIX_ERROR("Unknown fargo option in the input file. "
         "Only userdef and shearingbox are allowed");
@@ -72,7 +73,7 @@ Fargo::Fargo(Input &input, int nmax, DataBlock *data) {
     }
   }
 
-  #if GEOMETRY == CARTESIAN || GEOMETRY == POLAR
+  if(geometry == Geometry::Cartesian || geometry == Geometry::Polar) {
     if(data->mygrid->ndim < 2)
       IDEFIX_ERROR("Fargo should be used with at least 2 active dimensions in Cartesian or Polar geometries");
     // Check if there is a domain decomposition in the intended fargo direction
@@ -89,7 +90,7 @@ Fargo::Fargo(Input &input, int nmax, DataBlock *data) {
     if(this->type==userdef)
       this->meanVelocity = IdefixArray2D<real>("FargoVelocity",data->np_tot[KDIR],
                                                              data->np_tot[IDIR]);
-  #elif GEOMETRY == SPHERICAL
+  } else if(geometry == Geometry::Spherical) {
     if(data->mygrid->ndim < 3)
       IDEFIX_ERROR("Fargo should be used with 3 active dimensions in Spherical geometry");
     // Check if there is a domain decomposition in the intended fargo direction
@@ -105,9 +106,9 @@ Fargo::Fargo(Input &input, int nmax, DataBlock *data) {
     }
     this->meanVelocity = IdefixArray2D<real>("FargoVelocity",data->np_tot[JDIR],
                                                              data->np_tot[IDIR]);
-  #else
-    IDEFIX_ERROR("Fargo is not compatible with the GEOMETRY you intend to use");
-  #endif
+  } else {
+    IDEFIX_ERROR("Fargo is not compatible with cylindrical geometry (2D axisymmetric)");
+  }
 
 
   // Initialise our scratch space
@@ -144,11 +145,14 @@ Fargo::Fargo(Input &input, int nmax, DataBlock *data) {
       for(int i=0 ; i < nvar ; i++) {
         vars.push_back(i);
       }
-      #if GEOMETRY == CARTESIAN || GEOMETRY == POLAR
-        const int dirShift = JDIR;
-      #elif GEOMETRY == SPHERICAL
-        const int dirShift = KDIR;
-      #endif
+      int dirShift;
+      if(geometry == Geometry::Cartesian || geometry == Geometry::Polar) {
+        dirShift = JDIR;
+      } else if(geometry == Geometry::Spherical) {
+        dirShift = KDIR;
+      } else {
+        dirShift = JDIR;  // unreachable (cylindrical rejected above), but initialize
+      }
       if( data->physics.mhd) {
         this->mpiExchanger.Init(data->mygrid, dirShift, vars, this->nghost, data->np_int, true);
       } else {
@@ -195,6 +199,7 @@ void Fargo::EnrollVelocity(FargoVelocityFunc myFunc) {
 
 // This function fetches Fargo velocity when required
 void Fargo::GetFargoVelocity(real t) {
+  const Geometry geometry = data->physics.geometry;
   idfx::pushRegion("Fargo::GetFargoVelocity");
   if(type != userdef)
     IDEFIX_ERROR("Fargo::GetFargoVelocity should not be called when fargo != userdef");
@@ -214,6 +219,7 @@ void Fargo::GetFargoVelocity(real t) {
 // This function checks that the velocity provided does not lead to an azimuthal displacement
 // larger than the one allowed
 void Fargo::CheckMaxDisplacement() {
+  const Geometry geometry = data->physics.geometry;
     IdefixArray2D<real> meanV = this->meanVelocity;
     int ibeg, iend, jbeg, jend;
     IdefixArray1D<real> xi;
@@ -224,7 +230,7 @@ void Fargo::CheckMaxDisplacement() {
     real invDt = 0;
 
     // Get domain size
-    #if GEOMETRY == CARTESIAN || GEOMETRY == POLAR
+    if(geometry == Geometry::Cartesian || geometry == Geometry::Polar) {
       ibeg = data->beg[IDIR];
       iend = data->end[IDIR];
       jbeg = data->beg[KDIR];
@@ -232,7 +238,7 @@ void Fargo::CheckMaxDisplacement() {
       xi = data->x[IDIR];
       xj = data->x[KDIR];
       dxk = data->dx[JDIR];
-    #elif GEOMETRY == SPHERICAL
+    } else if(geometry == Geometry::Spherical) {
       ibeg = data->beg[IDIR];
       iend = data->end[IDIR];
       jbeg = data->beg[JDIR];
@@ -240,23 +246,23 @@ void Fargo::CheckMaxDisplacement() {
       xi = data->x[IDIR];
       xj = data->x[JDIR];
       dxk = data->dx[KDIR];
-    #endif
+    }
 
 
     idefix_reduce("CheckMaxDt", jbeg, jend, ibeg, iend,
       KOKKOS_LAMBDA(int j, int i, real &invDtLoc) {
         real w,dphi;
-        #if GEOMETRY == CARTESIAN
+        if(geometry == Geometry::Cartesian) {
           if(fargoType==userdef) {
             w = meanV(j,i);
           } else if(fargoType==shearingbox) {
             w = sbS*xi(i);
           }
-        #elif GEOMETRY == POLAR
+        } else if(geometry == Geometry::Polar) {
           w = meanV(j,i)/xi(i);
-        #elif GEOMETRY == SPHERICAL
+        } else if(geometry == Geometry::Spherical) {
           w = meanV(j,i)/(xi(i)*sin(xj(j)));
-        #endif
+        }
         dphi = dxk(0);  // dphi is supposedly constant when using fargo.
         invDtLoc = FMAX(invDtLoc, FABS(w/dphi));
       },

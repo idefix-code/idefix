@@ -53,6 +53,7 @@ GridHost::GridHost(Grid &grid) {
 }
 
 void GridHost::MakeGrid(Input &input) {
+  const Geometry geometry = grid->geometry;
   idfx::pushRegion("GridHost::MakeGrid");
 
   real xstart[3];
@@ -212,10 +213,10 @@ void GridHost::MakeGrid(Input &input) {
       // dir >= ndim: Init simple uniform grid
       for(int i = 0 ; i < np_tot[dir] ; i++) {
         // Initialize to default values
-        #if GEOMETRY != SPHERICAL
+        if(geometry != Geometry::Spherical) {
           xstart[dir] = -0.5;
           xend[dir] = 0.5;
-        #elif GEOMETRY == SPHERICAL
+        } else if(geometry == Geometry::Spherical) {
           if(dir == JDIR) {
             xstart[dir] = 0;
             xend[dir] = M_PI;
@@ -224,7 +225,7 @@ void GridHost::MakeGrid(Input &input) {
             xstart[dir] = -0.5;
             xend[dir] = 0.5;
           }
-        #endif
+        }
         this->xbeg[dir] = xstart[dir];
         this->xend[dir] = xend[dir];
         dx[dir](i) = xend[dir] - xstart[dir];
@@ -237,9 +238,9 @@ void GridHost::MakeGrid(Input &input) {
 
   // Check that axis treatment is compatible with the domain
 if(haveAxis) {
-  #if GEOMETRY != SPHERICAL
+  if(geometry != Geometry::Spherical) {
     IDEFIX_ERROR("Axis boundaries only compatible with Spherical boundary conditions");
-  #endif
+  }
   if(grid->ndim < 2)
     IDEFIX_ERROR("Axis Boundaries requires at least two active dimensions");
   #ifdef SINGLE_PRECISION

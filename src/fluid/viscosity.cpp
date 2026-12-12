@@ -55,7 +55,8 @@
 
 void Viscosity::InitArrays() {
   // Allocate and fill arrays when needed
-  #if GEOMETRY != CARTESIAN
+  const Geometry geometry = data->physics.geometry;
+  if(geometry != Geometry::Cartesian) {
     one_dmu = IdefixArray1D<real>("Viscosity_1dmu", data->np_tot[JDIR]);
     IdefixArray1D<real> dmu = one_dmu;
     IdefixArray1D<real> th = data->x[JDIR];
@@ -65,7 +66,7 @@ void Viscosity::InitArrays() {
                      -(1.0-cos(th(j-1))) * (sin(th(j-1)) > 0.0 ? 1.0:-1.0));
         dmu(j) = 1.0/scrch;
       });
-  #endif
+  }
   viscSrc = IdefixArray4D<real>("Viscosity_source", 3, data->np_tot[KDIR],
                                                                 data->np_tot[JDIR],
                                                                 data->np_tot[IDIR]);
@@ -108,6 +109,7 @@ void Viscosity::EnrollViscousDiffusivity(ViscousDiffusivityFunc myFunc) {
 void Viscosity::AddViscousFlux(int dir, const real t, const IdefixArray4D<real> &Flux) {
   [[maybe_unused]] const Physics &physics = this->physics;
   const int ndim = physics.ndim;   // captured by value in the kernels below
+  const Geometry geometry = physics.geometry;
   idfx::pushRegion("Viscosity::AddViscousFlux");
   IdefixArray4D<real> Vc = this->Vc;
   IdefixArray4D<real> viscSrc = this->viscSrc;
@@ -130,12 +132,11 @@ void Viscosity::AddViscousFlux(int dir, const real t, const IdefixArray4D<real> 
   [[maybe_unused]] Fargo::FargoType fargoType;
   bool haveFargo = false;
 
-  #if GEOMETRY == SPHERICAL
+  // Spherical-geometry helper arrays (only used in spherical geometry)
   IdefixArray1D<real> sinx2 = this->data->sinx2;
   IdefixArray1D<real> tanx2 = this->data->tanx2;
   IdefixArray1D<real> sinx2m = this->data->sinx2m;
   IdefixArray1D<real> tanx2m = this->data->tanx2m;
-  #endif
 
   // Coarsening parameters
   bool haveGridCoarsening = data->haveGridCoarsening != GridCoarsening::disabled;
@@ -256,7 +257,7 @@ void Viscosity::AddViscousFlux(int dir, const real t, const IdefixArray4D<real> 
           }
         }
 
-        #if GEOMETRY == CARTESIAN
+        if(geometry == Geometry::Cartesian) {
                     divV = dVxi;
           if(ndim >= 2) {
             divV += dVyj;
@@ -270,8 +271,8 @@ void Viscosity::AddViscousFlux(int dir, const real t, const IdefixArray4D<real> 
           tau_xz = eta1*(dVxk + dVzi);
 
         // No source term in cartesian geometry
-        #endif // GEOMETRY == CARTESIAN
-        #if GEOMETRY == CYLINDRICAL
+        }
+        if(geometry == Geometry::Cylindrical) {
           real one_dVr = x1(i)*FABS(x1(i))-x1(i-1)*FABS(x1(i-1));
           real drrVr = (Vc(VX1,k,j,i)*x1(i)- Vc(VX1,k,j,i-1)*FABS(x1(i-1)))*one_dVr;
                     divV = drrVr;
@@ -301,10 +302,8 @@ void Viscosity::AddViscousFlux(int dir, const real t, const IdefixArray4D<real> 
           EXPAND( viscSrc(IDIR,k,j,i) =  -tau_zz/x1(i);  ,
                   viscSrc(JDIR,k,j,i) = ZERO_F;          ,
                   viscSrc(KDIR,k,j,i) = ZERO_F;          )
-
-
-        #endif // GEOMETRY == CYLINDRICAL
-        #if GEOMETRY == POLAR
+        }
+        if(geometry == Geometry::Polar) {
           real vx1i = 0.5*(Vc(VX1,k,j,i-1)+Vc(VX1,k,j,i));
           real vx2i = 0.5*(Vc(VX2,k,j,i-1)+Vc(VX2,k,j,i));
 
@@ -344,8 +343,8 @@ void Viscosity::AddViscousFlux(int dir, const real t, const IdefixArray4D<real> 
           EXPAND( viscSrc(IDIR,k,j,i) =  -tau_yy/x1(i);  ,
                   viscSrc(JDIR,k,j,i) = ZERO_F;          ,
                   viscSrc(KDIR,k,j,i) = ZERO_F;          )
-        #endif // GEOMETRY == POLAR
-        #if GEOMETRY == SPHERICAL
+        }
+        if(geometry == Geometry::Spherical) {
           real tan_1 = tanx2(j);
           real s_1 = sinx2(j);
 
@@ -409,8 +408,7 @@ void Viscosity::AddViscousFlux(int dir, const real t, const IdefixArray4D<real> 
           EXPAND( viscSrc(IDIR,k,j,i) =  -(tau_yy + tau_zz)/x1(i);  ,
                   viscSrc(JDIR,k,j,i) = ZERO_F;          ,
                   viscSrc(KDIR,k,j,i) = ZERO_F;          )
-
-        #endif // GEOMETRY == SPHERICAL
+        }
 
         // Update flux with the stress tensor
         EXPAND( Flux(MX1, k, j, i) -= tau_xx; ,
@@ -426,7 +424,7 @@ void Viscosity::AddViscousFlux(int dir, const real t, const IdefixArray4D<real> 
             // fetch fargo velocity when required and substract from vxj since
             // energy equation is computed for the deviations
             [[maybe_unused]] real meanV = 0.0;
-            #if GEOMETRY == POLAR || GEOMETRY == CARTESIAN
+            if(geometry == Geometry::Polar || geometry == Geometry::Cartesian) {
 if(ndim >= 2) {
               if(fargoType==Fargo::userdef) {
                 meanV = HALF_F*(fargoVelocity(k,i-1)+fargoVelocity(k,i));
@@ -435,12 +433,12 @@ if(ndim >= 2) {
               }
               vx2 = vx2 - meanV;
             }
-#elif GEOMETRY == SPHERICAL
+} else if(geometry == Geometry::Spherical) {
 if(ndim == 3) {
               meanV = fargoVelocity(j,i);
               vx3 = vx3 - meanV;
             }
-#endif
+}
           }
 
           Flux(ENG, k, j, i) -= EXPAND(   vx1*tau_xx  ,
@@ -528,7 +526,7 @@ if(ndim == 3) {
         dVzk = D_DZ_J(Vc,VX3)/dx3;
       }
 
-      #if GEOMETRY == CARTESIAN
+      if(geometry == Geometry::Cartesian) {
                 divV = dVxi;
         if(ndim >= 2) {
           divV += dVyj;
@@ -540,9 +538,9 @@ if(ndim == 3) {
         tau_xy = eta1*(dVxj+dVyi);
         tau_yy = 2.0*eta1*dVyj + (eta2 - (2.0/3.0)*eta1)*divV;
         tau_yz = eta1*(dVzj + dVyk);
-      #endif // GEOMETRY == CARTESIAN
+      }
 
-      #if GEOMETRY == CYLINDRICAL
+      if(geometry == Geometry::Cylindrical) {
         real vx1i = 0.5*(Vc(VX1,k,j-1,i)+Vc(VX1,k,j,i));
 
                 divV = vx1i/x1(i) + dVxi;
@@ -563,9 +561,9 @@ if(ndim == 3) {
         EXPAND( viscSrc(IDIR,k,j,i) = ZERO_F;  ,
                 viscSrc(JDIR,k,j,i) = ZERO_F;  ,
                 viscSrc(KDIR,k,j,i) = ZERO_F;  )
-      #endif // GEOMETRY == CYLINDRICAL
+      }
 
-      #if GEOMETRY == POLAR
+      if(geometry == Geometry::Polar) {
         real vx1i = 0.5*(Vc(VX1,k,j-1,i)+Vc(VX1,k,j,i));
         real vx2i = 0.5*(Vc(VX2,k,j-1,i)+Vc(VX2,k,j,i));
 
@@ -585,9 +583,9 @@ if(ndim == 3) {
         EXPAND( viscSrc(IDIR,k,j,i) = ZERO_F;  ,
                 viscSrc(JDIR,k,j,i) = ZERO_F;  ,
                 viscSrc(KDIR,k,j,i) = ZERO_F;  )
-      #endif
+      }
 
-      #if GEOMETRY == SPHERICAL
+      if(geometry == Geometry::Spherical) {
         real tan_1 = tanx2m(j);
         real s_1 = sinx2m(j);
 
@@ -670,9 +668,7 @@ if(ndim == 3) {
 
         // New tau_xy, this time face-centered
         tau_xy = eta1*(dVxj/x1(i)+dVyi - vx2i/x1(i));
-
-
-      #endif
+      }
       // Update flux with the stress tensor
       EXPAND( Flux(MX1, k, j, i) -= tau_xy; ,
               Flux(MX2, k, j, i) -= tau_yy; ,
@@ -687,7 +683,7 @@ if(ndim == 3) {
             // fetch fargo velocity when required and substract from vxj since
             // energy equation is computed for the deviations
             [[maybe_unused]] real meanV = 0.0;
-            #if GEOMETRY == POLAR || GEOMETRY == CARTESIAN
+            if(geometry == Geometry::Polar || geometry == Geometry::Cartesian) {
 if(ndim >= 2) {
               if(fargoType==Fargo::userdef) {
                 meanV = fargoVelocity(k,i);
@@ -696,12 +692,12 @@ if(ndim >= 2) {
               }
               vx2 = vx2 - meanV;
             }
-#elif GEOMETRY == SPHERICAL
+} else if(geometry == Geometry::Spherical) {
 if(ndim == 3) {
               meanV = HALF_F*(fargoVelocity(j,i)+fargoVelocity(j-1,i));
               vx3 = vx3 - meanV;
             }
-#endif
+}
           }
 
           Flux(ENG, k, j, i) -= EXPAND(   vx1*tau_xy  ,
@@ -785,15 +781,15 @@ if(ndim == 3) {
       dVyk = D_DZ_K(Vc,VX2)/dx3;
       dVzk = D_DZ_K(Vc,VX3)/dx3;
 
-      #if GEOMETRY == CARTESIAN
+      if(geometry == Geometry::Cartesian) {
         divV = dVxi + dVyj + dVzk;
 
         tau_xz = eta1*(dVxk+dVzi);
         tau_yz = eta1*(dVyk+dVzj);
         tau_zz = 2.0*eta1*dVzk + (eta2 - (2.0/3.0)*eta1)*divV;
-      #endif // GEOMETRY == CARTESIAN
+      }
 
-      #if GEOMETRY == POLAR
+      if(geometry == Geometry::Polar) {
         real vx1i = 0.5*(Vc(VX1,k-1,j,i)+Vc(VX1,k,j,i));
 
         divV = vx1i/x1(i) + dVxi + dVyj/x1(i) + dVzk;
@@ -805,10 +801,9 @@ if(ndim == 3) {
         viscSrc(IDIR,k,j,i) = ZERO_F;
         viscSrc(JDIR,k,j,i) = ZERO_F;
         viscSrc(KDIR,k,j,i) = ZERO_F;
+      }
 
-      #endif // GEOMETRY == POLAR
-
-      #if GEOMETRY == SPHERICAL
+      if(geometry == Geometry::Spherical) {
         real tan_1 = tanx2(j);
         real s_1 = sinx2(j);
 
@@ -840,8 +835,7 @@ if(ndim == 3) {
         viscSrc(IDIR,k,j,i) = ZERO_F;
         viscSrc(JDIR,k,j,i) = ZERO_F;
         viscSrc(KDIR,k,j,i) = ZERO_F;
-
-      #endif //GEOMETRY == SPHERICAL
+      }
 
       // Update flux with the stress tensor
       EXPAND( Flux(MX1, k, j, i) -= tau_xz; ,
@@ -857,7 +851,7 @@ if(ndim == 3) {
             // fetch fargo velocity when required and substract from vxj since
             // energy equation is computed for the deviations
             [[maybe_unused]] real meanV = 0.0;
-            #if GEOMETRY == POLAR || GEOMETRY == CARTESIAN
+            if(geometry == Geometry::Polar || geometry == Geometry::Cartesian) {
 if(ndim >= 2) {
               if(fargoType==Fargo::userdef) {
                 meanV = HALF_F*(fargoVelocity(k-1,i)+fargoVelocity(k,i));
@@ -866,12 +860,12 @@ if(ndim >= 2) {
               }
               vx2 = vx2 - meanV;
             }
-#elif GEOMETRY == SPHERICAL
+} else if(geometry == Geometry::Spherical) {
 if(ndim == 3) {
               meanV = fargoVelocity(j,i);
               vx3 = vx3 - meanV;
             }
-#endif
+}
           }
 
           Flux(ENG, k, j, i) -= EXPAND(   vx1*tau_xz  ,

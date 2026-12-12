@@ -30,6 +30,7 @@ template<const int DIR, typename KP>
 void RiemannSolver<Phys>::HllMHD(IdefixArray4D<real> &Flux) {
   [[maybe_unused]] const Physics &physics = this->physics;
   const int ndim = physics.ndim;
+  const Geometry geometry = physics.geometry;
   idfx::pushRegion("RiemannSolver::HLL_MHD");
 
   using EMF = ConstrainedTransport<Phys>;
@@ -254,12 +255,12 @@ if constexpr(KP::haveEnergy) {
 
         const int ig = ioffset*i + joffset*j + koffset*k;
         real dl = dx(ig);
-        #if GEOMETRY == POLAR
+        if(geometry == Geometry::Polar) {
             if(DIR==JDIR) dl = dl*x1(i);
-        #elif GEOMETRY == SPHERICAL
+        } else if(geometry == Geometry::Spherical) {
             if(DIR==JDIR) dl = dl*rt(i);
             if(DIR==KDIR) dl = dl*rt(i)*dmu(j)/dx2(j);
-        #endif
+        }
 
         real cw = FABS(xH) * std::sqrt(Bmag2) / dl;
 

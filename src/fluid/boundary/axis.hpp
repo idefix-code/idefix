@@ -101,6 +101,7 @@ class Axis {
 template<typename Phys>
 Axis::Axis(Boundary<Phys> *boundary) {
   physics = boundary->fluid->physics;
+  const Geometry geometry = physics.geometry;
   Vc = boundary->Vc;
   Vs = boundary->Vs;
   J = boundary->fluid->J;
@@ -111,9 +112,9 @@ Axis::Axis(Boundary<Phys> *boundary) {
   haveCurrent = boundary->fluid->haveCurrent;
 
 
-  #if GEOMETRY != SPHERICAL
+  if(geometry != Geometry::Spherical) {
     IDEFIX_ERROR("Axis boundary conditions are only designed to handle spherical geometry");
-  #endif
+  }
 
 
   if(fabs((data->mygrid->xend[KDIR] - data->mygrid->xbeg[KDIR] -2.0*M_PI)) < 1e-10) {

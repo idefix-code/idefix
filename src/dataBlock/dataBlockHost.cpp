@@ -228,6 +228,7 @@ void DataBlockHost::SyncFromDevice() {
 }
 
 void DataBlockHost::MakeVsFromAmag(IdefixHostArray4D<real> &Ain) {
+  const Geometry geometry = data->physics.geometry;
   IdefixHostArray1D<real> dx1 = this->dx[IDIR];
   IdefixHostArray1D<real> dx2 = this->dx[JDIR];
   IdefixHostArray1D<real> dx3 = this->dx[KDIR];
@@ -241,7 +242,7 @@ if( data->physics.mhd) {
   for(int k = data->beg[KDIR] ; k < data->end[KDIR] + dirOffset(KDIR,physics.ndim) ; k++) {
     for(int j = data->beg[JDIR] ; j < data->end[JDIR] + dirOffset(JDIR,physics.ndim) ; j++) {
       for(int i = data->beg[IDIR] ; i < data->end[IDIR] + dirOffset(IDIR,physics.ndim); i++) {
-  #if GEOMETRY == CARTESIAN
+  if(geometry == Geometry::Cartesian) {
         Vs(BX1s,k,j,i) = ZERO_F;
         if(physics.ndim >= 2)
           Vs(BX1s,k,j,i) += 1/dx2(j) * (Ain(KDIR,k,j+1,i) - Ain(KDIR,k,j,i) );
@@ -256,11 +257,11 @@ if( data->physics.mhd) {
         Vs(BX3s,k,j,i) = 1/dx1(i) * (Ain(JDIR,k,j,i+1) - Ain(JDIR,k,j,i) )
                          - 1/dx2(j) * (Ain(IDIR,k,j+1,i) - Ain(IDIR,k,j,i) );
     }
-  #endif
-  #if GEOMETRY == CYLINDRICAL
+  }
+  if(geometry == Geometry::Cylindrical) {
         IDEFIX_ERROR("Not yet defined");
-  #endif
-  #if GEOMETRY == POLAR
+  }
+  if(geometry == Geometry::Polar) {
         Vs(BX1s,k,j,i) = ZERO_F;
         if(physics.ndim >= 2)
           Vs(BX1s,k,j,i) += 1/(x1m(i)*dx2(j)) * (Ain(KDIR,k,j+1,i) - Ain(KDIR,k,j,i) );
@@ -277,8 +278,8 @@ if( data->physics.mhd) {
         Vs(BX3s,k,j,i) = 1/(x1(i)*dx1(i)) * (x1m(i+1)*Ain(JDIR,k,j,i+1) - x1m(i)*Ain(JDIR,k,j,i) )
                          - 1/(x1(i)*dx2(j)) * (Ain(IDIR,k,j+1,i) - Ain(IDIR,k,j,i) );
     }
-  #endif
-  #if GEOMETRY == SPHERICAL
+  }
+  if(geometry == Geometry::Spherical) {
         Vs(BX1s,k,j,i) = ZERO_F;
         if(physics.ndim >= 2)
           Vs(BX1s,k,j,i) += 1/(x1m(i)*(cos(x2m(j)) - cos(x2m(j+1))))
@@ -300,7 +301,7 @@ if( data->physics.mhd) {
         Vs(BX3s,k,j,i) = 1/(x1(i)*dx1(i)) * (x1m(i+1)*Ain(JDIR,k,j,i+1) - x1m(i)*Ain(JDIR,k,j,i) )
                         - 1/(x1(i)*dx2(j)) * (Ain(IDIR,k,j+1,i) - Ain(IDIR,k,j,i) );
     }
-  #endif
+  }
       }
     }
   }

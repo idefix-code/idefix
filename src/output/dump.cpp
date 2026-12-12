@@ -185,6 +185,7 @@ void Dump::Init(DataBlock *datain) {
   #endif
 
   // Register variables that are needed in restart dumps
+  this->geometry = static_cast<int>(data->physics.geometry);
   this->RegisterVariable(&dumpFileNumber, "dumpFileNumber");
   this->RegisterVariable(&geometry, "geometry");
   this->RegisterVariable(periodicity, "periodicity", 3);
@@ -817,6 +818,17 @@ bool Dump::Read(Output& output, int readNumber ) {
   #endif
 
   idfx::cout << "done in " << timer.seconds() << " s." << std::endl;
+
+  // The dump's recorded geometry must match the current runtime configuration
+  if(this->geometry != static_cast<int>(data->physics.geometry)) {
+    std::stringstream msg;
+    msg << "Restart dump was written with geometry " << this->geometry
+        << " but the current run uses geometry "
+        << static_cast<int>(data->physics.geometry)
+        << " ([Grid] geometry in the input file)." << std::endl;
+    IDEFIX_ERROR(msg);
+  }
+
   idfx::cout << "Restarting from t=" << data->t << "." << std::endl;
 
   idfx::popRegion();

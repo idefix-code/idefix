@@ -24,6 +24,7 @@
 template<typename Phys>
 void ConstrainedTransport<Phys>::EvolveVectorPotential(real dt, IdefixArray4D<real> &Vein) {
   const int ndim = physics.ndim;
+  const Geometry geometry = physics.geometry;
   #ifdef EVOLVE_VECTOR_POTENTIAL
     idfx::pushRegion("ConstrainedTransport::EvolveVectorPotential");
     IdefixArray4D<real> Ve = Vein;
@@ -55,6 +56,7 @@ template<typename Phys>
 void ConstrainedTransport<Phys>::ComputeMagFieldFromA(IdefixArray4D<real> &Vein,
                                               IdefixArray4D<real> &Vsout) {
   const int ndim = physics.ndim;
+  const Geometry geometry = physics.geometry;
   #ifdef EVOLVE_VECTOR_POTENTIAL
     idfx::pushRegion("ConstrainedTransport::ComputeMagFieldfromA");
 
@@ -84,11 +86,10 @@ void ConstrainedTransport<Phys>::ComputeMagFieldFromA(IdefixArray4D<real> &Vein,
     IdefixArray1D<real> dx2=data->dx[JDIR];
     IdefixArray1D<real> dx3=data->dx[KDIR];
 
-    #if GEOMETRY == SPHERICAL
-      IdefixArray1D<real> dmu=data->dmu;
-      IdefixArray1D<real> sinx2m=data->sinx2m;
-      [[maybe_unused]] bool haveAxis = hydro->haveAxis;
-    #endif
+    // Spherical-geometry helper arrays (only used when geometry is spherical)
+    IdefixArray1D<real> dmu=data->dmu;
+    IdefixArray1D<real> sinx2m=data->sinx2m;
+    [[maybe_unused]] bool haveAxis = hydro->haveAxis;
 
 
 
@@ -97,7 +98,7 @@ void ConstrainedTransport<Phys>::ComputeMagFieldFromA(IdefixArray4D<real> &Vein,
               data->beg[JDIR],data->end[JDIR]+dirOffset(JDIR,ndim),
               data->beg[IDIR],data->end[IDIR]+dirOffset(IDIR,ndim),
       KOKKOS_LAMBDA (int k, int j, int i) {
-  #if GEOMETRY == CARTESIAN
+  if(geometry == Geometry::Cartesian) {
     Vs(BX1s,k,j,i) = ZERO_F;
     if(ndim >= 2) {
       Vs(BX1s,k,j,i) += 1/dx2(j) * (Ve(AX3e,k,j+1,i) - Ve(AX3e,k,j,i) );
@@ -117,14 +118,14 @@ void ConstrainedTransport<Phys>::ComputeMagFieldFromA(IdefixArray4D<real> &Vein,
               - 1/dx2(j) * (Ve(AX1e,k,j+1,i) - Ve(AX1e,k,j,i) );
     }
 
-  #elif GEOMETRY == CYLINDRICAL
+  } else if(geometry == Geometry::Cylindrical) {
     Vs(BX1s,k,j,i) = + 1/dx2(j) * (Ve(AX3e,k,j+1,i) - Ve(AX3e,k,j,i) );
     if(ndim >= 2) {
       Vs(BX2s,k,j,i) =  -( FABS(x1p(i)) * Ve(AX3e,k,j,i+1)
                           - FABS(x1m(i)) * Ve(AX3e,k,j,i)) / FABS(x1(i)*dx1(i));
     }
 
-  #elif GEOMETRY == POLAR
+  } else if(geometry == Geometry::Polar) {
     Vs(BX1s,k,j,i) = ZERO_F;
     if(ndim >= 2) {
       Vs(BX1s,k,j,i) += 1/(FABS(x1m(i)) * dx2(j)) * (Ve(AX3e,k,j+1,i) - Ve(AX3e,k,j,i) );
@@ -144,7 +145,7 @@ void ConstrainedTransport<Phys>::ComputeMagFieldFromA(IdefixArray4D<real> &Vein,
                     (x1m(i+1)*Ve(AX2e,k,j,i+1) - x1m(i)*Ve(AX2e,k,j,i) ) / dx1(i)
                   -  (Ve(AX1e,k,j+1,i) - Ve(AX1e,k,j,i) ) / dx2(j) );
     }
-  #elif GEOMETRY == SPHERICAL
+  } else if(geometry == Geometry::Spherical) {
     real dV2  = dmu(j);
     real Ax2p = FABS(sinx2m(j+1));
     real Ax2m = FABS(sinx2m(j));
@@ -174,7 +175,7 @@ void ConstrainedTransport<Phys>::ComputeMagFieldFromA(IdefixArray4D<real> &Vein,
       Vs(BX3s,k,j,i) = + 1/(x1(i)*dx1(i)) * (x1m(i+1)*Ve(AX2e,k,j,i+1) - x1m(i)*Ve(AX2e,k,j,i) )
               - 1/(x1(i)*dx2(j)) * (Ve(AX1e,k,j+1,i) - Ve(AX1e,k,j,i) );
     }
-  #endif // GEOMETRY
+  }
   });
 
   if(data->haveGridCoarsening) {

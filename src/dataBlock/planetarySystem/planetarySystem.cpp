@@ -26,6 +26,7 @@
 PlanetarySystem::PlanetarySystem(Input &input, DataBlock *datain) {
   idfx::pushRegion("PlanetarySystem::Init");
   this->data = datain;
+  const Geometry geometry = datain->physics.geometry;
   this->feelDisk = input.Get<bool>("Planet","feelDisk",0);
   this->feelPlanets = input.Get<bool>("Planet","feelPlanets",0);
   // read Solver from input file
@@ -90,18 +91,18 @@ indirect term, with multiple planets that don't feel each others.");
   } else {
     IDEFIX_ERROR("need to define a planet-to-primary mass ratio via planetToPrimary");
   }
-#if GEOMETRY == POLAR || GEOMETRY == CARTESIAN
+if(geometry == Geometry::Polar || geometry == Geometry::Cartesian) {
   this->halfdisk = (this->data->mygrid->ndim == 3)
                    && ((this->data->mygrid->xbeg[KDIR] == 0)
                        || (this->data->mygrid->xend[KDIR] == 0));
-#elif GEOMETRY == SPHERICAL
+} else if(geometry == Geometry::Spherical) {
   if ( (this->data->mygrid->xbeg[JDIR] == M_PI/2.0)
         || (this->data->mygrid->xend[JDIR] == M_PI/2.0)) {
     this->halfdisk = true;
   } else {
     this->halfdisk = false;
   }
-#endif
+}
 
   idfx::popRegion();
 }
@@ -414,6 +415,7 @@ std::vector<PointSpeed> PlanetarySystem::ComputeRHS(real& t, std::vector<Planet>
 
 void PlanetarySystem::AddPlanetsPotential(IdefixArray3D<real> &phiP, real t) {
   idfx::pushRegion("PlanetarySystem::AddPlanetsPotential");
+  const Geometry geometry = this->data->physics.geometry;
   bool indirectPlanetsTerm = this->indirectPlanetsTerm;
   real smoothingValue = this->smoothingValue;
   real smoothingExponent = this->smoothingExponent;
@@ -446,19 +448,19 @@ void PlanetarySystem::AddPlanetsPotential(IdefixArray3D<real> &phiP, real t) {
       0, this->data->np_tot[IDIR],
         KOKKOS_LAMBDA (int k, int j, int i) {
           real xc, yc, zc;
-          #if GEOMETRY == CARTESIAN
+          if(geometry == Geometry::Cartesian) {
             xc = x1(i);
             yc = x2(j);
             zc = x3(k);
-          #elif GEOMETRY == POLAR
+          } else if(geometry == Geometry::Polar) {
             xc = x1(i)*cos(x2(j));
             yc = x1(i)*sin(x2(j));
             zc = x3(k);
-          #elif GEOMETRY == SPHERICAL
+          } else if(geometry == Geometry::Spherical) {
             xc = x1(i)*sin(x2(j))*cos(x3(k));
             yc = x1(i)*sin(x2(j))*sin(x3(k));
             zc = x1(i)*cos(x2(j));
-          #endif
+          }
 
         real dist = ((xc-xp)*(xc-xp)+
                     (yc-yp)*(yc-yp)+

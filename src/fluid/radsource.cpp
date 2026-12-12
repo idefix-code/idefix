@@ -14,6 +14,7 @@
 void RadSource::SourceFullImplicit(const real dt) {
   idfx::pushRegion("RadSource::Source_full_implicit");
   const int nvarGas = data->physics.nvar;
+  const Physics physicsGas = data->physics;
 
   // Ensure that radiation cannot be run with isothermal eos
   if(data->physics.eos == EosType::Adiabatic) {
@@ -264,6 +265,7 @@ void RadSource::SourceFullImplicit(const real dt) {
 void RadSource::SourceFixedPointRad(const real dt) {
   idfx::pushRegion("RadSource::SourceFixedPointRad");
   const int nvarGas = data->physics.nvar;
+  const Physics physicsGas = data->physics;
 
   // Ensure that radiation cannot be run with isothermal eos
   if(data->physics.eos == EosType::Adiabatic) {
@@ -467,7 +469,7 @@ void RadSource::SourceFixedPointRad(const real dt) {
                                  + UGas[MX3]*UGas[MX3]));
 
         // Update gas primitive variables
-        K_ConsToPrim<DefaultPhysics>(VGas, UGas, &eos);
+        K_ConsToPrim<DefaultPhysics>(VGas, UGas, &eos, physicsGas);
 
         // Compute new temperature
         T = VGas[PRS]/(VGas[RHO])*units.GetKelvin()*mu;
@@ -497,6 +499,7 @@ void RadSource::SourceFixedPointRad(const real dt) {
 void RadSource::SourceFixedPointGas(const real dt) {
   idfx::pushRegion("RadSource::SourceFixedPointGas");
   const int nvarGas = data->physics.nvar;
+  const Physics physicsGas = data->physics;
 
   // Ensure that radiation cannot be run with isothermal eos
   if(data->physics.eos == EosType::Adiabatic) {
@@ -684,7 +687,7 @@ void RadSource::SourceFixedPointGas(const real dt) {
                                  + URad[FR2]*URad[FR2],
                                  + URad[FR3]*URad[FR3]));
 
-        K_ConsToPrim<DefaultPhysics>(VGas, UGas, &eos);
+        K_ConsToPrim<DefaultPhysics>(VGas, UGas, &eos, physicsGas);
         T = VGas[PRS]/(VGas[RHO])*units.GetKelvin()*mu;
 
         err1 = std::abs(1.-UGas[ENG]/Egas_old);

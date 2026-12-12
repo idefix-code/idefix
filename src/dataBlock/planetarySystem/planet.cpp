@@ -282,6 +282,7 @@ the azimuthally averaged density
 prior to the torque evaluation (BM08 trick)
 */
 void Planet::computeForce(DataBlock& data, bool& isPlanet) {
+  const Geometry geometry = data.physics.geometry;
   PlanetarySystem::SmoothingFunction smoothingFunction = pSys->myPlanetarySmoothing;
   real smoothingValue = pSys->smoothingValue;
   real smoothingExponent = pSys->smoothingExponent;
@@ -315,9 +316,9 @@ void Planet::computeForce(DataBlock& data, bool& isPlanet) {
   bool excludeHill = pSys->excludeHill;
 
   // since we cannot throw an error in kokkos kernel, with throw this one before the kernel.
-  #if GEOMETRY == CYLINDRICAL
-    IDEFIX_ERROR("Planet::ComputeForce is not compatible with the GEOMETRY you intend to use");
-  #endif
+  if(geometry == Geometry::Cylindrical) {
+    IDEFIX_ERROR("Planet::ComputeForce is not compatible with cylindrical geometry");
+  }
 
   Kokkos::parallel_reduce("ComputeForce",
     Kokkos::MDRangePolicy<Kokkos::Rank<3, Kokkos::Iterate::Right, Kokkos::Iterate::Right>>
@@ -326,19 +327,19 @@ void Planet::computeForce(DataBlock& data, bool& isPlanet) {
     KOKKOS_LAMBDA (int k, int j, int i, Force &forceProc) {
       real cellMass = dV(k,j,i)*Vc(RHO,k,j,i);
       real xc, yc, zc;
-      #if GEOMETRY == CARTESIAN
+      if(geometry == Geometry::Cartesian) {
         xc = x1(i);
         yc = x2(j);
         zc = x3(k);
-      #elif GEOMETRY == POLAR
+      } else if(geometry == Geometry::Polar) {
         xc = x1(i)*cos(x2(j));
         yc = x1(i)*sin(x2(j));
         zc = x3(k);
-      #elif GEOMETRY == SPHERICAL
+      } else if(geometry == Geometry::Spherical) {
         xc = x1(i)*sin(x2(j))*cos(x3(k));
         yc = x1(i)*sin(x2(j))*sin(x3(k));
         zc = x1(i)*cos(x2(j));
-      #endif
+      }
 
       real distc = sqrt(xc*xc+yc*yc+zc*zc);
       real dist2 = ((xc-xp)*(xc-xp) + (yc-yp)*(yc-yp) + (zc-zp)*(zc-zp));

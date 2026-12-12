@@ -83,9 +83,9 @@ void SelfGravityFFT::Init(Input &input, DataBlock *datain) {
 }
 
 void SelfGravityFFT::CheckCompatibility() {
-    #if GEOMETRY != CARTESIAN
+    if(data->mygrid->geometry != Geometry::Cartesian) {
     IDEFIX_ERROR("SelfGravityFFT supports CARTESIAN geometry only.");
-    #endif
+    }
     Grid *grid = data->mygrid;
     if(grid->np_int[IDIR] != data->np_int[IDIR] || grid->np_int[JDIR] != data->np_int[JDIR]) {
       IDEFIX_ERROR("SelfGravityFFT requires no domain decomposition in the X1 and X2 directions.");

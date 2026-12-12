@@ -31,7 +31,8 @@
 
 void BragViscosity::InitArrays() {
   // Allocate and fill arrays when needed
-  #if GEOMETRY != CARTESIAN
+  const Geometry geometry = data->physics.geometry;
+  if(geometry != Geometry::Cartesian) {
     one_dmu = IdefixArray1D<real>("BragViscosity_1dmu", data->np_tot[JDIR]);
     IdefixArray1D<real> dmu = one_dmu;
     IdefixArray1D<real> th = data->x[JDIR];
@@ -41,12 +42,13 @@ void BragViscosity::InitArrays() {
                      -(1.0-cos(th(j-1))) * (sin(th(j-1)) > 0.0 ? 1.0:-1.0));
         dmu(j) = 1.0/scrch;
       });
-  #endif
+  }
   bragViscSrc = IdefixArray4D<real>("BragViscosity_source", 3, data->np_tot[KDIR],
                                                                 data->np_tot[JDIR],
                                                                 data->np_tot[IDIR]);
 }
 void BragViscosity::ShowConfig() {
+  const Geometry geometry = data->physics.geometry;
   if(status.status==Constant) {
     idfx::cout << "Braginskii Viscosity: ENABLED with constant braginskii viscosity etaBrag="
                     << this->etaBrag << " ."<< std::endl;
@@ -78,10 +80,10 @@ void BragViscosity::ShowConfig() {
     }
   }
 
-  #if GEOMETRY == CYLINDRICAL || GEOMETRY == POLAR
+  if(geometry == Geometry::Cylindrical || geometry == Geometry::Polar) {
     IDEFIX_WARNING("Braginskii viscosity in cylindrical and polar coordinates "
                    "has been implemented but never tested so far.");
-  #endif
+  }
 }
 
 void BragViscosity::EnrollBragViscousDiffusivity(DiffusivityFunc myFunc) {

@@ -27,6 +27,7 @@ void Fluid<Phys>::CalcCurrent() {
   idfx::pushRegion("Fluid::CalcCurrent");
   [[maybe_unused]] const Physics &physics = this->physics;
   const int ndim = physics.ndim;   // captured by value in the kernel below
+  const Geometry geometry = physics.geometry;
   IdefixArray4D<real> Vc = this->Vc;
   IdefixArray4D<real> Vs = this->Vs;
   IdefixArray4D<real> J = this->J;
@@ -39,10 +40,8 @@ void Fluid<Phys>::CalcCurrent() {
   IdefixArray1D<real> rm = data->xl[IDIR];
   IdefixArray1D<real> th = data->x[JDIR];
 
-  #if GEOMETRY == SPHERICAL
   IdefixArray1D<real> sinx2 = data->sinx2;
   IdefixArray1D<real> sinx2m = data->sinx2m;
-  #endif
 
   bool haveGridCoarsening = data->haveGridCoarsening != GridCoarsening::disabled;
   bool haveGridCoarseningX1 = data->coarseningDirection[IDIR];
@@ -110,20 +109,20 @@ if(ndim == 3) {
       [[maybe_unused]] real a12Bx2_m00 = Bx2_m00;
 
 
-#if GEOMETRY == CYLINDRICAL
+if(geometry == Geometry::Cylindrical) {
       d32 = d31 = ZERO_F;
       d13 = TWO_F / (FABS(r(i))*r(i) - FABS(r(i-1))*r(i-1));
       a13Bx3_000 = Bx3_000 * FABS(r(i));
       a13Bx3_m00 = Bx3_m00 * FABS(r(i-1));
 
-#elif GEOMETRY == POLAR
+} else if(geometry == Geometry::Polar) {
       d23 /= r(i);
       d21 /= rm(i);
       d12 = TWO_F / (FABS(r(i))*r(i) - FABS(r(i-1))*r(i-1));
       a12Bx2_000 = Bx2_000 * r(i);
       a12Bx2_m00 = Bx2_m00 * r(i-1);
 
-#elif GEOMETRY == SPHERICAL
+} else if(geometry == Geometry::Spherical) {
       real s = FABS(sinx2(j));
       real sm = 0.5*(FABS(sinx2(j))+FABS(sinx2(j-1)));
 
@@ -139,8 +138,7 @@ if(ndim == 3) {
       a23Bx3_000 = Bx3_000 * s;
       a23Bx3_0m0 = Bx3_0m0 * FABS(sinx2(j-1));
     }
-
-#endif
+}
 
     // Correct spacing for grid coarsening
     if(haveGridCoarsening) {

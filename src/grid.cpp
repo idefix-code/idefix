@@ -32,6 +32,10 @@ Grid::Grid(SubGrid * subgrid) {
   xbeg = subgrid->parentGrid->xbeg;
   xend = subgrid->parentGrid->xend;
 
+  ndim = subgrid->parentGrid->ndim;
+  geometry = subgrid->parentGrid->geometry;
+  isRegularCartesian = subgrid->parentGrid->isRegularCartesian;
+
   np_tot = subgrid->parentGrid->np_tot;
   np_int = subgrid->parentGrid->np_int;
 
@@ -56,9 +60,26 @@ Grid::Grid(Input &input) {
   idfx::pushRegion("Grid::Grid(Input)");
 
 
-  #if GEOMETRY != CARTESIAN
-  isRegularCartesian = false;
-  #endif
+  // Geometry is a runtime option read from [Grid] geometry
+  {
+    std::string geometryString = input.GetOrSet<std::string>("Grid","geometry",0,"cartesian");
+    if(geometryString.compare("cartesian") == 0) {
+      geometry = Geometry::Cartesian;
+    } else if(geometryString.compare("cylindrical") == 0) {
+      geometry = Geometry::Cylindrical;
+    } else if(geometryString.compare("polar") == 0) {
+      geometry = Geometry::Polar;
+    } else if(geometryString.compare("spherical") == 0) {
+      geometry = Geometry::Spherical;
+    } else {
+      std::stringstream msg;
+      msg << "Unknown geometry \"" << geometryString << "\" in [Grid]."
+          << " Use \"cartesian\", \"cylindrical\", \"polar\" or \"spherical\"." << std::endl;
+      IDEFIX_ERROR(msg);
+    }
+  }
+  isRegularCartesian = (geometry == Geometry::Cartesian);
+
   // Active dimensions are derived from which X?-grid entries are present:
   // no X2-grid/X3-grid -> 1D, no X3-grid -> 2D, otherwise 3D
   ndim = 1;
@@ -68,10 +89,8 @@ Grid::Grid(Input &input) {
       IDEFIX_ERROR("X3-grid is defined but X2-grid is not: X2-grid must be present in [Grid]");
     ndim = 3;
   }
-  #if GEOMETRY == CYLINDRICAL
-    if(ndim == 3)
-      IDEFIX_ERROR("CYLINDRICAL should only be used with 2 active dimensions. Use POLAR for 3D problems.");
-  #endif
+  if(geometry == Geometry::Cylindrical && ndim == 3)
+    IDEFIX_ERROR("cylindrical geometry should only be used with 2 active dimensions. Use polar for 3D problems.");
 
   // Get grid size from input file, block [Grid]
   int npoints[3];
@@ -352,6 +371,14 @@ Grid& Grid::operator=(const Grid& grid) {
 */
 
 void Grid::ShowConfig() {
+  idfx::cout << "Grid: geometry is ";
+  switch(geometry) {
+    case Geometry::Cartesian:   idfx::cout << "cartesian";   break;
+    case Geometry::Cylindrical: idfx::cout << "cylindrical"; break;
+    case Geometry::Polar:       idfx::cout << "polar";       break;
+    case Geometry::Spherical:   idfx::cout << "spherical";   break;
+  }
+  idfx::cout << ", active dimensions: " << ndim << std::endl;
   idfx::cout << "Grid: full grid size is " << std::endl;
   for(int dir = 0 ; dir < ndim ; dir++) {
     std::string lboundString, rboundString;

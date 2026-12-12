@@ -37,8 +37,9 @@ DataBlock::DataBlock(Grid &grid, Input &input, bool init_phys) {
 
   // Parse the runtime physics configuration (mhd, eos, ...) from the input file
   this->physics = ParsePhysics(input);
-  // Active dimensions come from the grid (which X?-grid entries are present)
+  // Active dimensions and geometry come from the grid
   this->physics.ndim = grid.ndim;
+  this->physics.geometry = grid.geometry;
 
   // Make a local copy of the grid for future usage.
   GridHost gridHost(grid);
@@ -108,14 +109,14 @@ DataBlock::DataBlock(Grid &grid, Input &input, bool init_phys) {
 
   dV = IdefixArray3D<real>("DataBlock_dV",np_tot[KDIR],np_tot[JDIR],np_tot[IDIR]);
 
-#if GEOMETRY == SPHERICAL
+  // Spherical-geometry helper arrays (allocated in all geometries; only used
+  // when physics.geometry == Geometry::Spherical)
   rt = IdefixArray1D<real>("DataBlock_rt",np_tot[IDIR]);
   sinx2m = IdefixArray1D<real>("DataBlock_sinx2m",np_tot[JDIR]);
   tanx2m = IdefixArray1D<real>("DataBlock_tanx2m",np_tot[JDIR]);
   sinx2 = IdefixArray1D<real>("DataBlock_sinx2",np_tot[JDIR]);
   tanx2 = IdefixArray1D<real>("DataBlock_tanx2",np_tot[JDIR]);
   dmu = IdefixArray1D<real>("DataBlock_dmu",np_tot[JDIR]);
-#endif
 
   // Initialize our sub-domain
   this->ExtractSubdomain();

@@ -244,32 +244,33 @@ void Gravity::AddCentralMassPotential() {
   real mass = this->centralMass;
   real gravCst = this->gravCst;
   const int ndim = data->physics.ndim;
-  #if GEOMETRY == CARTESIAN
+  const Geometry geometry = data->physics.geometry;
+  if(geometry == Geometry::Cartesian) {
     IDEFIX_ERROR("Central mass potential is not defined in cartesian geometry");
-  #endif
+  }
   idefix_for("Gravity::AddCentralMassPotential",
               0, data->np_tot[KDIR],
               0, data->np_tot[JDIR],
               0, data->np_tot[IDIR],
               KOKKOS_LAMBDA(int k, int j, int i) {
                 real r;
-                #if GEOMETRY == POLAR
+                if(geometry == Geometry::Polar) {
                                     r = x1(i)*x1(i);
                   if(ndim == 3) {
                     r += x3(k)*x3(k);
                   }
                   r = sqrt(r);
-                #elif GEOMETRY == CYLINDRICAL
+                } else if(geometry == Geometry::Cylindrical) {
                                     r = x1(i)*x1(i);
                   if(ndim >= 2) {
                     r += x2(j)*x2(j);
                   }
                   r = sqrt(r);
-                #elif GEOMETRY == SPHERICAL
+                } else if(geometry == Geometry::Spherical) {
                   r = x1(i);
-                #else
+                } else {
                   r = ONE_F; // Make sure this one is initialized
-                #endif
+                }
                   phiP(k,j,i) += -gravCst*mass/r;
               });
   idfx::popRegion();

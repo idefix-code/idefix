@@ -46,8 +46,7 @@ else:
     test.run(inputFile="idefix.ini")
     test.standardTest()
 
-    # Spherical validation
-    test.configure(definitionFile="definitions-spherical.hpp")
-    test.compile()
+    # Spherical validation (geometry is now a runtime option in the ini file,
+    # so no separate build is needed)
     test.run(inputFile="idefix-spherical.ini")
     test.standardTest()

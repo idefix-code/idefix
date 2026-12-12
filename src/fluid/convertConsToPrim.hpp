@@ -140,6 +140,75 @@ KOKKOS_INLINE_FUNCTION void K_PrimToCons(real Uc[], real Vc[], const EquationOfS
 }
 
 
+// Runtime-physics version of K_ConsToPrim, for cold paths (e.g. the radiation
+// source terms) where the gas physics is not known at compile time.
+template <typename Phys>
+KOKKOS_INLINE_FUNCTION void K_ConsToPrim(real Vc[], real Uc[], const EquationOfState *eos,
+                                         const Physics &physics) {
+  Vc[RHO] = Uc[RHO];
+
+  if constexpr(Phys::radiation) {
+      #ifdef SMALL_ER
+      if(Uc[ER]<= ZERO_F) {
+        Uc[ER] = SMALL_ER;
+        Vc[ER] = Uc[ER];
+      }
+      #endif
+      EXPAND( Vc[FR1] = Uc[FR1];  ,
+              Vc[FR2] = Uc[FR2];  ,
+              Vc[FR3] = Uc[FR3];  )
+  } else {
+      EXPAND( Vc[VX1] = Uc[MX1]/Uc[RHO];  ,
+              Vc[VX2] = Uc[MX2]/Uc[RHO];  ,
+              Vc[VX3] = Uc[MX3]/Uc[RHO];  )
+  }
+
+  if(physics.mhd) {
+    EXPAND( Vc[BX1] = Uc[BX1];  ,
+            Vc[BX2] = Uc[BX2];  ,
+            Vc[BX3] = Uc[BX3];  )
+  }
+
+  if(physics.haveEnergy) {
+    real kin = HALF_F / Uc[RHO] * (EXPAND( Uc[MX1]*Uc[MX1]   ,
+                                    + Uc[MX2]*Uc[MX2]  ,
+                                    + Uc[MX3]*Uc[MX3]  ));
+
+    if(physics.mhd) {
+      real mag = HALF_F * (EXPAND( Uc[BX1]*Uc[BX1]   ,
+                          + Uc[BX2]*Uc[BX2]  ,
+                          + Uc[BX3]*Uc[BX3]  ));
+
+      if (Uc[ENG]<=0.) {
+        Kokkos::abort("ENG=0 in ConsToPrim");
+      }
+
+      Vc[PRS] = eos->GetPressure(Uc[ENG] - kin - mag, Uc[RHO]);
+      if(Vc[PRS]<= ZERO_F) {
+        #ifdef SMALL_PRESSURE_TEMPERATURE
+          Vc[PRS] = SMALL_PRESSURE_TEMPERATURE*Vc[RHO];
+        #else
+          Vc[PRS] = SMALL_PRESSURE_FIX;
+        #endif
+        Uc[ENG] = eos->GetInternalEnergy(Vc[PRS],Vc[RHO]) + kin + mag;
+      }
+    } else { // Hydro case
+      if (Uc[ENG]<=0.) {
+        Kokkos::abort("ENG=0 in ConsToPrim");
+      }
+      Vc[PRS] = eos->GetPressure(Uc[ENG] - kin, Uc[RHO]);
+      if(Vc[PRS]<= ZERO_F) {
+        #ifdef SMALL_PRESSURE_TEMPERATURE
+          Vc[PRS] = SMALL_PRESSURE_TEMPERATURE*Vc[RHO];
+        #else
+          Vc[PRS] = SMALL_PRESSURE_FIX;
+        #endif
+        Uc[ENG] = eos->GetInternalEnergy(Vc[PRS],Vc[RHO]) + kin;
+      }
+    } // MHD
+  } // Have Energy
+}
+
 // Convect Conservative to Primitive variable
 template<typename Phys>
 void Fluid<Phys>::ConvertConsToPrim() {

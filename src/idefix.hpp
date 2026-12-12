@@ -36,12 +36,12 @@ enum class LoopPattern { SIMDFOR, RANGE, MDRANGE, TPX, TPTTRTVR, UNDEFINED };
 
 #define     SMALL_NUMBER      (1e-10)
 
-/* ---- Geometry Labels ( > 0) ----  */
+/* ---- Geometry (runtime, parsed from [Grid] geometry in the input file) ----  */
 
-#define CARTESIAN    1
-#define CYLINDRICAL  2
-#define POLAR        3
-#define SPHERICAL    4
+/// Coordinate system of the grid. The integer values match the historical
+/// GEOMETRY macro so that quantities stored as integers (e.g. in dumps)
+/// keep the same encoding.
+enum class Geometry : int { Cartesian = 1, Cylindrical = 2, Polar = 3, Spherical = 4 };
 
 #define     IDIR    0
 #define     JDIR    1
@@ -59,8 +59,10 @@ enum class LoopPattern { SIMDFOR, RANGE, MDRANGE, TPX, TPTTRTVR, UNDEFINED };
 #ifdef EMF_AVERAGE
 #error EMF_AVERAGE is deprecated. Use hydro/emf in the input file to set the emf averaging scheme
 #endif
-// Note: the CYLINDRICAL + 3D check is now a runtime check in the Grid constructor
-// (GEOMETRY is still compile-time at this stage, ndim is runtime).
+// Geometry is a runtime option ([Grid] geometry); the legacy GEOMETRY macro is gone.
+#ifdef GEOMETRY
+#error "The GEOMETRY macro has been removed: set [Grid] geometry in the input file instead"
+#endif
 
 
 // Field slots: fixed layout, independent of the runtime configuration.
@@ -96,57 +98,26 @@ constexpr int BX3s = 2;
   constexpr int AX3e = 2;
 #endif
 
-//Shortcuts for radiation field
-#define ER 0
-#define FR1 1
-#define FR2 2
-#define FR3 3
-
-// User-Friendly variables in non-cartesian geometry
-#if GEOMETRY == CYLINDRICAL
-  #define iVR    VX1
-  #define iMR    MX1
-  #define iBR    BX1
-  #define iFR    FR1
-  #define iVZ    VX2
-  #define iMZ    MX2
-  #define iBZ    BX2
-  #define iFZ    FR2
-  #define iVPHI  VX3
-  #define iMPHI  MX3
-  #define iBPHI  BX3
-  #define iFPHI  FR3
-#endif
-
-#if GEOMETRY == POLAR
-  #define iVR    VX1
-  #define iMR    MX1
-  #define iBR    BX1
-  #define iFR    FR1
-  #define iVPHI  VX2
-  #define iMPHI  MX2
-  #define iBPHI  BX2
-  #define iFPHI  FR2
-  #define iVZ    VX3
-  #define iMZ    MX3
-  #define iBZ    BX3
-  #define iFZ    FR3
-#endif
-
-#if GEOMETRY == SPHERICAL
-  #define iVR    VX1
-  #define iMR    MX1
-  #define iBR    BX1
-  #define iFR    FR1
-  #define iVTH   VX2
-  #define iMTH   MX2
-  #define iBTH   BX2
-  #define iFTH   FR2
-  #define iVPHI  VX3
-  #define iMPHI  MX3
-  #define iBPHI  BX3
-  #define iFPHI  FR3
-#endif
+// User-friendly component aliases in non-cartesian geometries.
+// The radial component is always X1; the mapping of the second and third
+// components to (theta/phi, phi/z) depends on the runtime geometry:
+//   cylindrical: X2=z,  X3=phi ; polar: X2=phi, X3=z ; spherical: X2=th, X3=phi
+KOKKOS_INLINE_FUNCTION int iVR(Geometry) { return VX1; }
+KOKKOS_INLINE_FUNCTION int iMR(Geometry) { return MX1; }
+KOKKOS_INLINE_FUNCTION int iBR(Geometry) { return BX1; }
+KOKKOS_INLINE_FUNCTION int iFR(Geometry) { return FR1; }
+KOKKOS_INLINE_FUNCTION int iVZ(Geometry g) { return (g == Geometry::Cylindrical) ? VX2 : VX3; }
+KOKKOS_INLINE_FUNCTION int iMZ(Geometry g) { return (g == Geometry::Cylindrical) ? MX2 : MX3; }
+KOKKOS_INLINE_FUNCTION int iBZ(Geometry g) { return (g == Geometry::Cylindrical) ? BX2 : BX3; }
+KOKKOS_INLINE_FUNCTION int iFZ(Geometry g) { return (g == Geometry::Cylindrical) ? FR2 : FR3; }
+KOKKOS_INLINE_FUNCTION int iVPHI(Geometry g) { return (g == Geometry::Polar) ? VX2 : VX3; }
+KOKKOS_INLINE_FUNCTION int iMPHI(Geometry g) { return (g == Geometry::Polar) ? MX2 : MX3; }
+KOKKOS_INLINE_FUNCTION int iBPHI(Geometry g) { return (g == Geometry::Polar) ? BX2 : BX3; }
+KOKKOS_INLINE_FUNCTION int iFPHI(Geometry g) { return (g == Geometry::Polar) ? FR2 : FR3; }
+KOKKOS_INLINE_FUNCTION int iVTH(Geometry) { return VX2; }
+KOKKOS_INLINE_FUNCTION int iMTH(Geometry) { return MX2; }
+KOKKOS_INLINE_FUNCTION int iBTH(Geometry) { return BX2; }
+KOKKOS_INLINE_FUNCTION int iFTH(Geometry) { return FR2; }
 
 // Direction interface-count offsets (former IOFFSET/JOFFSET/KOFFSET macros)
 // are now the runtime function dirOffset(dir, ndim) in macros.hpp.

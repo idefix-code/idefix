@@ -54,7 +54,8 @@ class TempConfigFile {
  */
 class UnitTestApp {
  public:
-  UnitTestApp(size_t s1, size_t s2, size_t s3, float cell_size = 1.0);
+  UnitTestApp(size_t s1, size_t s2, size_t s3, float cell_size = 1.0,
+              Geometry geometry = Geometry::Cartesian);
  public:
   std::shared_ptr<Input> input;
   std::shared_ptr<Grid> grid;
@@ -64,6 +65,7 @@ class UnitTestApp {
  private:
   void InitInput(size_t s1, size_t s2, size_t s3, float cell_size);
   void InitComponents(void);
+  Geometry geometry{Geometry::Cartesian};  ///< runtime geometry written to the test ini file
 };
 
 } // namespace idfx

@@ -46,6 +46,7 @@ Xdmf::Xdmf(Input &input, DataBlock *datain) {
 
   this->data = datain;
   const int ndim = data->mygrid->ndim;
+  const Geometry geometry = data->mygrid->geometry;
 
   // Pointer to global grid
   GridHost grid(*(data->mygrid));
@@ -206,7 +207,7 @@ Xdmf::Xdmf(Input &input, DataBlock *datain) {
           x2_cell = grid.x[JDIR](j + data->gbeg[JDIR]);
           x3_cell = grid.x[KDIR](k + data->gbeg[KDIR]);
         }
-        #if (GEOMETRY == CARTESIAN) || (GEOMETRY == CYLINDRICAL)
+        if((geometry == Geometry::Cartesian) || (geometry == Geometry::Cylindrical)) {
         node_coord(0,k,j,i) = x1;
         node_coord(1,k,j,i) = x2;
         node_coord(2,k,j,i) = x3;
@@ -216,7 +217,7 @@ Xdmf::Xdmf(Input &input, DataBlock *datain) {
           cell_coord(2,k,j,i) = x3_cell;
         }
 
-        #elif GEOMETRY == POLAR
+        } else if(geometry == Geometry::Polar) {
         node_coord(0,k,j,i) = x1 * cos(x2);
         node_coord(1,k,j,i) = x1 * sin(x2);
         node_coord(2,k,j,i) = x3;
@@ -226,7 +227,7 @@ Xdmf::Xdmf(Input &input, DataBlock *datain) {
           cell_coord(2,k,j,i) = x3_cell;
         }
 
-        #elif GEOMETRY == SPHERICAL
+        } else if(geometry == Geometry::Spherical) {
           if(ndim == 1) {
         node_coord(0,k,j,i) = x1;
         node_coord(1,k,j,i) = 0.0;
@@ -255,7 +256,7 @@ Xdmf::Xdmf(Input &input, DataBlock *datain) {
           cell_coord(2,k,j,i) = x1_cell * cos(x2_cell);
         }
           }
-        #endif // GEOMETRY
+        }
       }
     }
   }
@@ -580,21 +581,19 @@ void Xdmf::WriteHeader(
   H5Aclose(stratt);
   H5Sclose(strspace);
 
-  #if GEOMETRY == CARTESIAN
-  std::string geometry = "cartesian";
-  #elif GEOMETRY == CYLINDRICAL
-  std::string geometry = "cylindrical";
-  #elif GEOMETRY == POLAR
-  std::string geometry = "polar";
-  #elif GEOMETRY == SPHERICAL
-  std::string geometry = "spherical";
-  #endif
+  std::string geometryStr;
+  switch(data->mygrid->geometry) {
+    case Geometry::Cartesian:   geometryStr = "cartesian";   break;
+    case Geometry::Cylindrical: geometryStr = "cylindrical"; break;
+    case Geometry::Polar:       geometryStr = "polar";       break;
+    case Geometry::Spherical:   geometryStr = "spherical";   break;
+  }
   strspace = H5Screate_simple(1, &dimstr, NULL);
   string_type = H5Tcopy(H5T_C_S1);
-  H5Tset_size(string_type, strlen( geometry.c_str() ));
+  H5Tset_size(string_type, strlen( geometryStr.c_str() ));
   H5Tset_strpad(string_type, H5T_STR_SPACEPAD);
   stratt = H5Acreate(timestep, "geometry", string_type, strspace, H5P_DEFAULT);
-  err = H5Awrite(stratt, string_type, geometry.c_str());
+  err = H5Awrite(stratt, string_type, geometryStr.c_str());
   H5Aclose(stratt);
   H5Sclose(strspace);
 

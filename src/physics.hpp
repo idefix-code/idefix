@@ -37,6 +37,7 @@ struct Physics {
   int nvar{5};             ///< active field count, excluding tracers
   int nSlots{8};           ///< allocated field slots (fixed layout, always allocated)
   int ndim{3};             ///< active grid dimensions (1, 2 or 3)
+  Geometry geometry{Geometry::Cartesian};  ///< coordinate system of the grid
 };
 
 /// Parse the runtime physics configuration from the input file

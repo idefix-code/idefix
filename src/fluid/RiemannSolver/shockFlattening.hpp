@@ -49,23 +49,23 @@ struct ShockFlattening_FindShockFunctor {
   // Functor constructor
   //*****************************************************************
   Physics physics;
+  Geometry geometry{Geometry::Cartesian};
 
   explicit ShockFlattening_FindShockFunctor(ShockFlattening<Phys>  *sf) {
     physics = sf->hydro->physics;
+    geometry = physics.geometry;
     flags = sf->flagArray;
     Vc = sf->hydro->Vc;
     smoothing = sf->smoothing;
 
-    #if GEOMETRY == CARTESIAN
-      dx1 = sf->hydro->data->dx[IDIR];
-      dx2 = sf->hydro->data->dx[JDIR];
-      dx3 = sf->hydro->data->dx[KDIR];
-    #else
-      Ax1 = sf->hydro->data->A[IDIR];
-      Ax2 = sf->hydro->data->A[JDIR];
-      Ax3 = sf->hydro->data->A[KDIR];
-      dV  = sf->hydro->data->dV;
-    #endif
+    // All geometrical arrays are always allocated: assign them unconditionally
+    dx1 = sf->hydro->data->dx[IDIR];
+    dx2 = sf->hydro->data->dx[JDIR];
+    dx3 = sf->hydro->data->dx[KDIR];
+    Ax1 = sf->hydro->data->A[IDIR];
+    Ax2 = sf->hydro->data->A[JDIR];
+    Ax3 = sf->hydro->data->A[KDIR];
+    dV  = sf->hydro->data->dV;
     if(physics.isothermal) {
       eos = *(sf->hydro->eos.get());
     }
@@ -76,11 +76,8 @@ struct ShockFlattening_FindShockFunctor {
   real smoothing;
   IdefixArray3D<FlagShock> flags;
   IdefixArray4D<real> Vc;
-  #if GEOMETRY == CARTESIAN
-    IdefixArray1D<real> dx1, dx2, dx3;
-  #else
-    IdefixArray3D<real> Ax1,Ax2,Ax3, dV;
-  #endif
+  IdefixArray1D<real> dx1, dx2, dx3;
+  IdefixArray3D<real> Ax1,Ax2,Ax3, dV;
 
   EquationOfState eos;
 
@@ -89,24 +86,26 @@ struct ShockFlattening_FindShockFunctor {
   //*****************************************************************
   KOKKOS_INLINE_FUNCTION void operator() (const int k, const int j,  const int i) const {
     const int ndim = physics.ndim;
+    const Geometry geometry = physics.geometry;
     flags(k,j,i) = FlagShock::None;
-    #if GEOMETRY == CARTESIAN
-      real divV = (Vc(VX1,k,j,i+1) - Vc(VX1,k,j,i-1))/(2*dx1(i));
+    real divV;
+    if(geometry == Geometry::Cartesian) {
+      divV = (Vc(VX1,k,j,i+1) - Vc(VX1,k,j,i-1))/(2*dx1(i));
       if(ndim >= 2) {
         divV += (Vc(VX2,k,j+1,i) - Vc(VX2,k,j-1,i))/(2*dx2(j));
       }
       if(ndim == 3) {
         divV += (Vc(VX3,k+1,j,i) - Vc(VX3,k-1,j,i))/(2*dx3(k));
       }
-    #else
-      real divV = (Vc(VX1,k,j,i+1) + Vc(VX1,k,j,i))*Ax1(k,j,i+1) -
+    } else {
+      divV = (Vc(VX1,k,j,i+1) + Vc(VX1,k,j,i))*Ax1(k,j,i+1) -
                   (Vc(VX1,k,j,i-1) + Vc(VX1,k,j,i))*Ax1(k,j,i);
       if(ndim>=2) divV += (Vc(VX2,k,j+1,i) + Vc(VX2,k,j,i))*Ax2(k,j+1,i) -
                           (Vc(VX2,k,j-1,i) + Vc(VX2,k,j,i))*Ax2(k,j,i);
       if(ndim==3) divV += (Vc(VX3,k+1,j,i) + Vc(VX3,k,j,i))*Ax3(k+1,j,i) -
                           (Vc(VX3,k-1,j,i) + Vc(VX3,k,j,i))*Ax3(k,j,i);
       divV = 0.5*divV/dV(k,j,i);
-    #endif
+    }
 
     if(divV<ZERO_F) {
       [[maybe_unused]] real pmin, gradP;

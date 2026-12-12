@@ -272,13 +272,6 @@ void RiemannSolver<Phys>::RoeMHD(IdefixArray4D<real> &Flux) {
       b2    = bx*bx + bt2;
       Btmag = std::sqrt(bt2*rho);
 
-      // Magnitude of the tangential field itself (not of b = B/sqrt(rho)).
-      // Used only to normalise the tangential direction beta. This is
-      // mathematically identical to Btmag but avoids the sqrt(rho) round-trip,
-      // so that a purely-By field gives beta_y = sign(By) exactly (as the
-      // former COMPONENTS<3 code did with DSIGN(By)).
-      real BtmagRaw = std::sqrt(EXPAND(0.0, + By*By, + Bz*Bz));
-
       real X  = EXPAND(dV[BXn]*dV[BXn], + dV[BXt]*dV[BXt], + dV[BXb]*dV[BXb]);
       X /= (sqr_rho_L + sqr_rho_R)*(sqr_rho_L + sqr_rho_R)*2.0;
 
@@ -365,13 +358,41 @@ if constexpr(KP::haveEnergy) {
         alpha_s = std::sqrt(alpha_s);
       }
 
-      if (BtmagRaw > 1.e-9) {
-        beta_y = By/BtmagRaw;
-        beta_z = Bz/BtmagRaw;
+      // Magnitude of the tangential field itself (not of b = B/sqrt(rho)).
+      // Used to normalise the tangential direction beta in lower-dimensional
+      // problems. This is mathematically identical to Btmag but avoids the
+      // sqrt(rho) round-trip, so that a purely-By field gives beta_y = sign(By)
+      // exactly (as the former COMPONENTS<3 code did with DSIGN(By)).
+      real BtmagRaw = std::sqrt(EXPAND(0.0, + By*By, + Bz*Bz));
+
+      // Threshold on the tangential field magnitude: Btmag = sqrt(bt2*rho) in
+      // 3D, BtmagRaw in lower dimensions (keeps both paths bit-identical to
+      // their former compile-time counterparts)
+      real BtThreshold = (ndim == 3) ? Btmag : BtmagRaw;
+
+      if (BtThreshold > 1.e-9) {
+        if (ndim == 3) {
+          // Full 3-component tangential field (former COMPONENTS == 3): legacy
+          // normalisation by Btmag = sqrt(bt2*rho)
+          beta_y = By/Btmag;
+          beta_z = Bz/Btmag;
+        } else {
+          // Lower-dimensional problems ran with COMPONENTS < 3 in the former
+          // code, where the tangential direction was DSIGN(By) (beta_z unused).
+          // Normalising by the raw tangential field magnitude reproduces this
+          // exactly when Bz == 0 (beta_y = sign(By), beta_z = 0).
+          beta_y = By/BtmagRaw;
+          beta_z = Bz/BtmagRaw;
+        }
       } else {
-        // Bt -> 0: the tangential direction is undefined; pick an arbitrary one
+        // Bt -> 0: the tangential direction is undefined; pick an arbitrary one.
+        // In 2D the out-of-plane field component is not evolved (former
+        // COMPONENTS == 2 problems, where the Alfven modes were compiled out):
+        // beta_z = 0 makes their wave strength exactly zero (dV[Xb] = dV[BXb] = 0).
+        // 1D keeps beta_z = 1 (former COMPONENTS == 3 at DIMENSIONS == 1);
+        // 3D is unchanged.
         beta_y = 1.0;
-        beta_z = 1.0;
+        beta_z = (ndim == 2) ? 0.0 : 1.0;
       }
 
       /* -------------------------------------------------------------------

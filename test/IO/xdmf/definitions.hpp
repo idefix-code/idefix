@@ -12,5 +12,3 @@
 // Licensed under CeCILL 2.1 License, see COPYING for more information
 // ***********************************************************************************
 //#define DEBUG
-
-#define     GEOMETRY        CARTESIAN

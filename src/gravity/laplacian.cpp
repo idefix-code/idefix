@@ -26,6 +26,7 @@ Laplacian::Laplacian(DataBlock *datain, std::array<LaplacianBoundaryType,3> left
   // Save the parents data objects
   this->data = datain;
   const int ndim = data->physics.ndim;
+  const Geometry geometry = data->physics.geometry;
   this->havePreconditioner = havePreconditionnerIn;
 
   // init the grid elements using the parent datablock
@@ -71,7 +72,7 @@ Laplacian::Laplacian(DataBlock *datain, std::array<LaplacianBoundaryType,3> left
     }
   #endif
 
-  #if GEOMETRY == SPHERICAL
+  if(geometry == Geometry::Spherical) {
     if ((this->rbound[JDIR]==axis) || (this->lbound[JDIR]==axis)) {
       // Check wether the x3 spherical axis is full two pi
       if(fabs((data->mygrid->xend[KDIR] - data->mygrid->xbeg[KDIR] -2.0*M_PI)) < 1e-10) {
@@ -86,7 +87,7 @@ Laplacian::Laplacian(DataBlock *datain, std::array<LaplacianBoundaryType,3> left
       }
     #endif
     }
-  #endif
+  }
 
   if(this->lbound[IDIR] == origin) {
     InitInternalGrid();
@@ -283,6 +284,7 @@ void Laplacian::InitInternalGrid() {
 }
 
 void Laplacian::InitPreconditionner() {
+  const Geometry geometry = data->physics.geometry;
   const int ndim = data->physics.ndim;
   idfx::pushRegion("Laplacian::InitPreconditioner");
   IdefixArray3D<real> P = IdefixArray3D<real> ("Preconditionner", this->np_tot[KDIR],
@@ -305,12 +307,8 @@ void Laplacian::InitPreconditionner() {
 
   IdefixArray3D<real> dV = this->dV;
 
-  #if (GEOMETRY==CYLINDRICAL) || (GEOMETRY==POLAR)
-  IdefixArray1D<real> r = this->x[IDIR];
-  #elif GEOMETRY==SPHERICAL
   IdefixArray1D<real> r = this->x[IDIR];
   IdefixArray1D<real> sinth = this->sinx2;
-  #endif
 
   // Loop on dimensions to get the diagonal elements
   for(int dir = 0 ; dir < ndim ; dir++) {
@@ -335,23 +333,23 @@ void Laplacian::InitPreconditionner() {
 
       // Handling curvature terms
       real h1, h2, h3;
-      #if GEOMETRY==CARTESIAN
+      if(geometry==Geometry::Cartesian) {
       h1=1.;
       h2=1.;
       h3=1.;
-      #elif GEOMETRY==CYLINDRICAL
+      } else if(geometry==Geometry::Cylindrical) {
       h1=1.;
       h2=1.;
       h3=r(i); // Should never be used (cf. Idefix docu)
-      #elif GEOMETRY==POLAR
+      } else if(geometry==Geometry::Polar) {
       h1=1.;
       h2=r(i);
       h3=1.;
-      #else
+      } else {
       h1=1.;
       h2=r(i);
       h3=r(i)*sinth(j);
-      #endif
+      }
 
       // Full diagonal element (including curvature terms)
       d = d/(h1*ioffset+h2*joffset+h3*koffset);
@@ -368,6 +366,7 @@ void Laplacian::InitPreconditionner() {
 }
 
 void Laplacian::PreComputeLaplacian() {
+  const Geometry geometry = data->physics.geometry;
   const int ndim = data->physics.ndim;
   idfx::pushRegion("Laplacian::PreComputeLaplacian");
   // Precompute Laplacian Factor
@@ -407,31 +406,27 @@ void Laplacian::PreComputeLaplacian() {
   IdefixArray3D<real> Ax2 = this->A[JDIR];
   IdefixArray3D<real> Ax3 = this->A[KDIR];
   IdefixArray3D<real> dV = this->dV;
-  #if GEOMETRY == POLAR
-  IdefixArray1D<real> r = this->x[IDIR];
-  #elif GEOMETRY == SPHERICAL
   IdefixArray1D<real> r = this->x[IDIR];
   IdefixArray1D<real> sinth = this->sinx2;
-  #endif
 
   idefix_for("L_Factor",dirOffset(KDIR,ndim),this->np_tot[KDIR]-dirOffset(KDIR,ndim),
                         dirOffset(JDIR,ndim),this->np_tot[JDIR]-dirOffset(JDIR,ndim),
                         dirOffset(IDIR,ndim),this->np_tot[IDIR]-dirOffset(IDIR,ndim),
     KOKKOS_LAMBDA(int k, int j,int i) {
       [[maybe_unused]] real h1, h2, h3;
-      #if GEOMETRY == CARTESIAN
+      if(geometry == Geometry::Cartesian) {
       h1 = 1.;
       h2 = 1.;
       h3 = 1.;
-      #elif GEOMETRY == POLAR
+      } else if(geometry == Geometry::Polar) {
       h1 = 1.;
       h2 = r(i);
       h3 = 1.;
-      #else
+      } else {
       h1 = 1.;
       h2 = r(i);
       h3 = r(i) * sinth(j);
-      #endif
+      }
 
       // i-1 coefficient
       Lx1(0,k,j,i) = 2.0 * Ax1(k, j, i) / h1 / (dx1(i) + dx1(i-1)) / dV(k,j,i);
@@ -711,6 +706,9 @@ void Laplacian::SetBoundaries(IdefixArray3D<real> &arr) {
 }
 
 real Laplacian::ComputeCFL() {
+  const Geometry geometry = data->physics.geometry;
+  IdefixArray1D<real> r = this->x[IDIR];
+  IdefixArray1D<real> sinth = this->sinx2;
   const int ndim = data->physics.ndim;
   idfx::pushRegion("Laplacian::ComputeCFL");
 
@@ -746,9 +744,6 @@ real Laplacian::ComputeCFL() {
   IdefixArray1D<real> dx1 = this->dx[IDIR];
   IdefixArray1D<real> dx2 = this->dx[JDIR];
   real dx1min2, dx2min2;
-    #if (GEOMETRY == POLAR || GEOMETRY == SPHERICAL)
-    IdefixArray1D<real> r = this->x[IDIR];
-    #endif
 
   idefix_reduce("GetMin1",
                 kbeg, kend,
@@ -765,9 +760,9 @@ real Laplacian::ComputeCFL() {
                 ibeg, iend,
                 KOKKOS_LAMBDA (int k, int j, int i, real &localMin) {
                   real dl = dx2(j);
-                  #if (GEOMETRY == POLAR || GEOMETRY == SPHERICAL)
+                  if((geometry == Geometry::Polar || geometry == Geometry::Spherical)) {
                   dl = dl * r(i);
-                  #endif
+                  }
                   localMin = std::fmin(dl * dl, localMin);
                 },
                 Kokkos::Min<real>(dx2min2));
@@ -785,12 +780,12 @@ real Laplacian::ComputeCFL() {
   IdefixArray1D<real> dx2 = this->dx[JDIR];
   IdefixArray1D<real> dx3 = this->dx[KDIR];
   real dx1min2, dx2min2, dx3min2;
-    #if GEOMETRY == POLAR
+    if(geometry == Geometry::Polar) {
     IdefixArray1D<real> r = x[IDIR];
-    #elif GEOMETRY == SPHERICAL
+    } else if(geometry == Geometry::Spherical) {
     IdefixArray1D<real> r = x[IDIR];
     IdefixArray1D<real> sinth = sinx2;
-    #endif
+    }
 
   idefix_reduce("GetMin1",
                 kbeg, kend,
@@ -807,9 +802,9 @@ real Laplacian::ComputeCFL() {
                 ibeg, iend,
                 KOKKOS_LAMBDA (int k, int j, int i, real &localMin) {
                   real dl = dx2(j);
-                  #if (GEOMETRY == POLAR || GEOMETRY == SPHERICAL)
+                  if((geometry == Geometry::Polar || geometry == Geometry::Spherical)) {
                   dl = dl * r(i);
-                  #endif
+                  }
                   localMin = std::fmin(dl * dl, localMin);
                 },
                 Kokkos::Min<real>(dx2min2));
@@ -820,9 +815,9 @@ real Laplacian::ComputeCFL() {
                 ibeg, iend,
                 KOKKOS_LAMBDA (int k, int j, int i, real &localMin) {
                   real dl = dx3(k);
-                  #if GEOMETRY == SPHERICAL
+                  if(geometry == Geometry::Spherical) {
                   dl = dl * r(i) * sinth(j);
-                  #endif
+                  }
                   localMin = std::fmin(dl * dl, localMin);
                 },
                 Kokkos::Min<real>(dx3min2));

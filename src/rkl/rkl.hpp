@@ -743,6 +743,7 @@ template <int dir>
 void RKLegendre<Phys>::CalcParabolicRHS(real t) {
   [[maybe_unused]] const Physics &physics = this->physics;
   const int ndim = physics.ndim;
+  const Geometry geometry = physics.geometry;
   idfx::pushRegion("RKLegendre::CalcParabolicRHS");
 
   IdefixArray4D<real> Flux = hydro->FluxRiemann[dir];
@@ -786,21 +787,21 @@ void RKLegendre<Phys>::CalcParabolicRHS(real t) {
       const int nv = varList(n);
 
       // Curvature terms
-      #if    GEOMETRY == POLAR || GEOMETRY == CYLINDRICAL
+      if(geometry == Geometry::Polar || geometry == Geometry::Cylindrical) {
         if(dir==IDIR) {
-          if(nv==iMPHI) {
+          if(nv==iMPHI(geometry)) {
             Ax *= FABS(x1m(i));
           }
           if(physics.mhd) {
-            if(nv==iBPHI) {
+            if(nv==iBPHI(geometry)) {
               // No area for this one
               Ax = 1;
             }
           }
         }
-      #endif // GEOMETRY==POLAR OR CYLINDRICAL
+      }
 
-      #if GEOMETRY == SPHERICAL
+      if(geometry == Geometry::Spherical) {
         if(dir==IDIR && nv==VX3) {
           Ax *= FABS(x1m(i));
         } else if(dir==JDIR && nv==VX3) {
@@ -815,7 +816,7 @@ void RKLegendre<Phys>::CalcParabolicRHS(real t) {
             Ax = 1.0;
           }
         }
-      #endif // GEOMETRY == SPHERICAL
+      }
 
       Flux(nv,k,j,i) = Flux(nv,k,j,i) * Ax;
     }
@@ -847,44 +848,44 @@ void RKLegendre<Phys>::CalcParabolicRHS(real t) {
         rhs += bragViscSrc(nv-VX1,k,j,i);
       }
 
-#if GEOMETRY != CARTESIAN
+if(geometry != Geometry::Cartesian) {
   if(dir==IDIR) {
-    #ifdef iMPHI
-      if((nv == iMPHI)) {
+    if(geometry != Geometry::Cartesian) {
+      if((nv == iMPHI(geometry))) {
         rhs /= x1(i);
       }
-    #endif // iMPHI
+    }
     real dx_ = dx(i);
     real x1_ = x1(i);
 
     if(physics.mhd) {
-      #if (GEOMETRY == POLAR || GEOMETRY == CYLINDRICAL) &&  (defined iBPHI)
-        if(nv==iBPHI) rhs = - 1 / dx_ * (Flux(iBPHI, k, j, i+1) - Flux(iBPHI, k, j, i) );
+      if((geometry == Geometry::Polar || geometry == Geometry::Cylindrical)) {
+        if(nv==iBPHI(geometry)) rhs = - 1 / dx_ * (Flux(iBPHI(geometry), k, j, i+1) - Flux(iBPHI(geometry), k, j, i) );
 
-      #elif (GEOMETRY == SPHERICAL)
+      } else if((geometry == Geometry::Spherical)) {
         real q = 1 / (x1_*dx_);
         if(nv == BX2 || nv == BX3) {
           rhs = -q * ((Flux(nv, k, j, i+1)  - Flux(nv, k, j, i) ));
         }
-      #endif // GEOMETRY
+      }
     } // MHD
   } // dir==IDIR
   if(dir==JDIR) {
-    #if GEOMETRY == SPHERICAL
-      if(nv == iMPHI) {
+    if(geometry == Geometry::Spherical) {
+      if(nv == iMPHI(geometry)) {
         rhs /= FABS(s(j));
       }
       real dx_ = dx(j);
       real rt_ = rt(i);
       if(physics.mhd) {
-        if(nv == iBPHI) {
+        if(nv == iBPHI(geometry)) {
           rhs = - 1 / (rt_*dx_) * (Flux(nv, k, j+1, i) - Flux(nv, k, j, i));
         }
       }
-    #endif // GEOMETRY
+    }
   } // dir==JDIR
   // Nothing for KDIR
-#endif // GEOMETRY != CARTESIAN
+}
 
       // store the field components
       dU(nv,k,j,i) += rhs;
@@ -927,17 +928,17 @@ void RKLegendre<Phys>::CalcParabolicRHS(real t) {
                   }
                   dl = dl * factor;
                 }
-                #if GEOMETRY == POLAR
+                if(geometry == Geometry::Polar) {
                   if (dir==JDIR)
                     dl = dl*x1(i);
 
-                #elif GEOMETRY == SPHERICAL
+                } else if(geometry == Geometry::Spherical) {
                   if (dir==JDIR)
                     dl = dl*rt(i);
                   else
                     if (dir==KDIR)
                       dl = dl*rt(i)*dmu(j)/dx2(j);
-                 #endif
+                 }
 
                 invDt(k,j,i) += 0.5 * std::fmax(dMax(k+koffset,j+joffset,i+ioffset),
                                                         dMax(k,j,i)) / (dl*dl);

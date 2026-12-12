@@ -71,9 +71,9 @@ void SelfGravityIterative::Init(Input &input, DataBlock *datain) {
       this->lbound[dir] = Laplacian::LaplacianBoundaryType::origin;
       this->isPeriodic = false;
       // origin only compatible with spherical & axis=IDIR
-      #if GEOMETRY != SPHERICAL
+      if(data->mygrid->geometry != Geometry::Spherical) {
         IDEFIX_ERROR("Origin boundary conditions are working in spherical coordinates");
-      #endif
+      }
       if(dir != IDIR) {
         IDEFIX_ERROR("Origin boundary conditions are meaningful only on the X1 direction");
       }

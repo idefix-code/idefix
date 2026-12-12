@@ -184,6 +184,7 @@ template <PLMLimiter limTemplate>
 void BragViscosity::AddBragViscousFluxLim(int dir, const real t, const IdefixArray4D<real> &Flux) {
   [[maybe_unused]] const Physics &physics = this->physics;
   const int ndim = physics.ndim;
+  const Geometry geometry = physics.geometry;
   idfx::pushRegion("BragViscosity::AddBragViscousFlux");
   IdefixArray4D<real> Vc = this->Vc;
   IdefixArray4D<real> Vs = this->Vs;
@@ -201,12 +202,10 @@ void BragViscosity::AddBragViscousFluxLim(int dir, const real t, const IdefixArr
   IdefixArray1D<real> dx2 = this->data->dx[JDIR];
   IdefixArray1D<real> dx3 = this->data->dx[KDIR];
 
-  #if GEOMETRY == SPHERICAL
   IdefixArray1D<real> sinx2 = this->data->sinx2;
   IdefixArray1D<real> tanx2 = this->data->tanx2;
   IdefixArray1D<real> sinx2m = this->data->sinx2m;
   IdefixArray1D<real> tanx2m = this->data->tanx2m;
-  #endif
 
   HydroModuleStatus haveViscosity = this->status.status;
   bool haveSlopeLimiter = this->haveSlopeLimiter;
@@ -255,6 +254,11 @@ void BragViscosity::AddBragViscousFluxLim(int dir, const real t, const IdefixArr
 
       real divV;
 
+      // geometry-dependent scratch (declared unconditionally: the branches below
+      // are runtime if/else on the geometry)
+      [[maybe_unused]] real tan_1, s_1;
+      [[maybe_unused]] real vx1i, vx2i, vx3i;
+
       bi = bj = bk = ZERO_F;
 
       tau_xx = tau_xy = tau_xz = ZERO_F;
@@ -270,22 +274,22 @@ void BragViscosity::AddBragViscousFluxLim(int dir, const real t, const IdefixArr
 
 
       //Cell-centered values to compute source terms
-      #if GEOMETRY != CARTESIAN
-        real biC, bjC, bkC;
-        real BmagC;
-        real Pnor_parC;
-        real bbgradVC;
+      [[maybe_unused]] real biC, bjC, bkC;
+      [[maybe_unused]] real BmagC;
+      [[maybe_unused]] real Pnor_parC;
+      [[maybe_unused]] real bbgradVC;
 
-        [[maybe_unused]] real tau_xxC, tau_xyC, tau_xzC;
-        [[maybe_unused]] real tau_yyC, tau_yzC;
-        [[maybe_unused]] real tau_zzC;
+      [[maybe_unused]] real tau_xxC, tau_xyC, tau_xzC;
+      [[maybe_unused]] real tau_yyC, tau_yzC;
+      [[maybe_unused]] real tau_zzC;
 
-        [[maybe_unused]] real dVxiC, dVxjC, dVxkC;
-        [[maybe_unused]] real dVyiC, dVyjC, dVykC;
-        [[maybe_unused]] real dVziC, dVzjC, dVzkC;
+      [[maybe_unused]] real dVxiC, dVxjC, dVxkC;
+      [[maybe_unused]] real dVyiC, dVyjC, dVykC;
+      [[maybe_unused]] real dVziC, dVzjC, dVzkC;
 
-        real divVC;
+      [[maybe_unused]] real divVC;
 
+      if(geometry != Geometry::Cartesian) {
         biC = bjC = bkC = ZERO_F;
         tau_xxC = tau_xyC = tau_xzC = ZERO_F;
         tau_yyC = tau_yzC = ZERO_F;
@@ -325,9 +329,9 @@ void BragViscosity::AddBragViscousFluxLim(int dir, const real t, const IdefixArr
         biC /= BmagC;
         bjC /= BmagC;
         bkC /= BmagC;
-      #endif //GEOMETRY != CARTESIAN
+      }
 
-      #if GEOMETRY == CYLINDRICAL
+      if(geometry == Geometry::Cylindrical) {
                 bbgradVC = biC*biC*dVxiC + biC*bjC*dVyiC + biC*bkC*(dVziC  - Vc(VX3,k,j,i)/x1(i));
         if(ndim >= 2) {
           bbgradVC += bjC*biC*dVxjC + bjC*bjC*dVyjC + bjC*bkC*dVzjC + bkC*bkC*Vc(VX1,k,j,i)/x1(i);
@@ -338,7 +342,7 @@ void BragViscosity::AddBragViscousFluxLim(int dir, const real t, const IdefixArr
           divVC += dVyjC;
         }
         // No cylindrical geometry in 3D!
-      #elif GEOMETRY == POLAR
+      } else if(geometry == Geometry::Polar) {
         bbgradVC = EXPAND(
           biC*biC*dVxiC                         + bjC*biC*1./x1(i)*dVxjC
                                                                                 + bkC*biC*dVxkC,
@@ -355,9 +359,9 @@ void BragViscosity::AddBragViscousFluxLim(int dir, const real t, const IdefixArr
         if(ndim == 3) {
           divVC += dVzkC;
         }
-      #elif GEOMETRY == SPHERICAL
-        real tan_1 = tanx2(j);
-        real s_1 = sinx2(j);
+      } else if(geometry == Geometry::Spherical) {
+        tan_1 = tanx2(j);
+        s_1 = sinx2(j);
 
         // Trick to ensure that the axis does not lead to Nans
         if(FABS(tan_1) < SMALL_NUMBER) {
@@ -387,7 +391,7 @@ void BragViscosity::AddBragViscousFluxLim(int dir, const real t, const IdefixArr
         if(ndim == 3) {
           divVC += dVzkC/x1(i)*s_1;
         }
-      #endif
+      }
 
       ///////////////////////////////////////////
       // IDIR sweep                            //
@@ -473,7 +477,7 @@ void BragViscosity::AddBragViscousFluxLim(int dir, const real t, const IdefixArr
         bj /= Bmag;
         bk /= Bmag;
 
-        #if GEOMETRY == CARTESIAN
+        if(geometry == Geometry::Cartesian) {
           bbgradV = EXPAND( bi*bi*dVxi + bj*bi*dVxj + bk*bi*dVxk,
                             + bi*bj*dVyi + bj*bj*dVyj + bk*bj*dVyk,
                             + bi*bk*dVzi + bj*bk*dVzj + bk*bk*dVzk);
@@ -486,8 +490,7 @@ void BragViscosity::AddBragViscousFluxLim(int dir, const real t, const IdefixArr
             divV += dVzk;
           }
         // No source term in cartesian geometry
-        #else
-          [[maybe_unused]] real vx1i, vx2i, vx3i;
+        } else {
           vx1i = vx2i = vx3i = ZERO_F;
 
           EXPAND(  vx1i = 0.5*(Vc(VX1,k,j,i-1)+Vc(VX1,k,j,i)); ,
@@ -495,9 +498,9 @@ void BragViscosity::AddBragViscousFluxLim(int dir, const real t, const IdefixArr
                    vx3i = 0.5*(Vc(VX3,k,j,i-1)+Vc(VX3,k,j,i)); )
 
           Pnor_parC = 3.0*etaBragC*(bbgradVC - divVC/3.0);
-        #endif // GEOMETRY != CARTESIAN
+        }
 
-        #if GEOMETRY == CYLINDRICAL
+        if(geometry == Geometry::Cylindrical) {
                     bbgradV = bi*bi*dVxi + bi*bj*dVyi + bi*bk*(dVzi  - vx3i/x1l(i));
           if(ndim >= 2) {
             bbgradV += bj*bi*dVxj + bj*bj*dVyj + bj*bk*dVzj + bk*bk*vx1i/x1l(i);
@@ -516,7 +519,7 @@ void BragViscosity::AddBragViscousFluxLim(int dir, const real t, const IdefixArr
                   bragViscSrc(JDIR,k,j,i) = ZERO_F;          ,
                   bragViscSrc(KDIR,k,j,i) = ZERO_F;          )
 
-        #elif GEOMETRY == POLAR
+        } else if(geometry == Geometry::Polar) {
           bbgradV = EXPAND(
                       bi*bi*dVxi                         + bj*bi*1./x1l(i)*dVxj
                                                                                   + bk*bi*dVxk,
@@ -541,7 +544,7 @@ void BragViscosity::AddBragViscousFluxLim(int dir, const real t, const IdefixArr
                   bragViscSrc(JDIR,k,j,i) = ZERO_F;          ,
                   bragViscSrc(KDIR,k,j,i) = ZERO_F;          )
 
-        #elif GEOMETRY == SPHERICAL
+        } else if(geometry == Geometry::Spherical) {
           // NOLINT
           bbgradV = EXPAND(
       bi*bi*dVxi                 + bj*bi*1./x1l(i)*dVxj                 + bk*bi*s_1/x1l(i)*dVxk,
@@ -564,7 +567,7 @@ void BragViscosity::AddBragViscousFluxLim(int dir, const real t, const IdefixArr
           EXPAND( bragViscSrc(IDIR,k,j,i) = -(tau_yyC + tau_zzC)/x1(i);  ,
                   bragViscSrc(JDIR,k,j,i) = ZERO_F;          ,
                   bragViscSrc(KDIR,k,j,i) = ZERO_F;          )
-        #endif
+        }
 
         Pnor_par = 3.0*etaBrag*(bbgradV - divV/3.0);
 
@@ -673,7 +676,7 @@ void BragViscosity::AddBragViscousFluxLim(int dir, const real t, const IdefixArr
         bj /= Bmag;
         bk /= Bmag;
 
-        #if GEOMETRY == CARTESIAN
+        if(geometry == Geometry::Cartesian) {
           bbgradV = EXPAND( bi*bi*dVxi + bj*bi*dVxj + bk*bi*dVxk,
                             + bi*bj*dVyi + bj*bj*dVyj + bk*bj*dVyk,
                             + bi*bk*dVzi + bj*bk*dVzj + bk*bk*dVzk);
@@ -692,8 +695,7 @@ void BragViscosity::AddBragViscousFluxLim(int dir, const real t, const IdefixArr
           tau_yy = Pnor_par*(bj*bj - 1./3.);
           tau_yz = Pnor_par*bj*bk;
         // No source term in cartesian geometry
-        #else
-          [[maybe_unused]] real vx1i, vx2i, vx3i;
+        } else {
           vx1i = vx2i = vx3i = ZERO_F;
 
           EXPAND(  vx1i = 0.5*(Vc(VX1,k,j-1,i)+Vc(VX1,k,j,i)); ,
@@ -701,9 +703,9 @@ void BragViscosity::AddBragViscousFluxLim(int dir, const real t, const IdefixArr
                    vx3i = 0.5*(Vc(VX3,k,j-1,i)+Vc(VX3,k,j,i)); )
 
           Pnor_parC = 3.0*etaBragC*(bbgradVC - divVC/3.0);
-        #endif // GEOMETRY != CARTESIAN
+        }
 
-        #if GEOMETRY == CYLINDRICAL
+        if(geometry == Geometry::Cylindrical) {
                     bbgradV = bi*bi*dVxi + bi*bj*dVyi + bi*bk*(dVzi  - vx3i/x1(i));
           if(ndim >= 2) {
             bbgradV += bj*bi*dVxj + bj*bj*dVyj + bj*bk*dVzj + bk*bk*vx1i/x1(i);
@@ -718,7 +720,7 @@ void BragViscosity::AddBragViscousFluxLim(int dir, const real t, const IdefixArr
           EXPAND( bragViscSrc(IDIR,k,j,i) = ZERO_F;  ,
                   bragViscSrc(JDIR,k,j,i) = ZERO_F;  ,
                   bragViscSrc(KDIR,k,j,i) = ZERO_F;  )
-        #elif GEOMETRY == POLAR
+        } else if(geometry == Geometry::Polar) {
           bbgradV = EXPAND(
                       bi*bi*dVxi                         + bj*bi*1./x1(i)*dVxj
                                                                                   + bk*bi*dVxk,
@@ -741,7 +743,7 @@ void BragViscosity::AddBragViscousFluxLim(int dir, const real t, const IdefixArr
                   bragViscSrc(JDIR,k,j,i) = ZERO_F;  ,
                   bragViscSrc(KDIR,k,j,i) = ZERO_F;  )
 
-        #elif GEOMETRY == SPHERICAL
+        } else if(geometry == Geometry::Spherical) {
           tan_1 = tanx2m(j);
           s_1 = sinx2m(j);
 
@@ -789,7 +791,7 @@ void BragViscosity::AddBragViscousFluxLim(int dir, const real t, const IdefixArr
           EXPAND( bragViscSrc(IDIR,k,j,i) = ZERO_F;  ,
                   bragViscSrc(JDIR,k,j,i) = (tau_xyC - tau_zzC*tan_1)/x1(i);  ,
                   bragViscSrc(KDIR,k,j,i) = ZERO_F;  )
-        #endif
+        }
 
         Pnor_par = 3.0*etaBrag*(bbgradV - divV/3.0);
 
@@ -895,7 +897,7 @@ void BragViscosity::AddBragViscousFluxLim(int dir, const real t, const IdefixArr
         bj /= Bmag;
         bk /= Bmag;
 
-        #if GEOMETRY == CARTESIAN
+        if(geometry == Geometry::Cartesian) {
           bbgradV = EXPAND( bi*bi*dVxi + bj*bi*dVxj + bk*bi*dVxk,
                             + bi*bj*dVyi + bj*bj*dVyj + bk*bj*dVyk,
                             + bi*bk*dVzi + bj*bk*dVzj + bk*bk*dVzk);
@@ -915,16 +917,15 @@ void BragViscosity::AddBragViscousFluxLim(int dir, const real t, const IdefixArr
           tau_zz = Pnor_par*(bk*bk - 1./3.);
 
         // No source term in cartesian geometry
-        #else
-          [[maybe_unused]] real vx1i, vx2i, vx3i;
+        } else {
           vx1i = vx2i = vx3i = ZERO_F;
 
           EXPAND(  vx1i = 0.5*(Vc(VX1,k-1,j,i)+Vc(VX1,k,j,i)); ,
                    vx2i = 0.5*(Vc(VX2,k-1,j,i)+Vc(VX2,k,j,i)); ,
                    vx3i = 0.5*(Vc(VX3,k-1,j,i)+Vc(VX3,k,j,i)); )
-        #endif // GEOMETRY != CARTESIAN
+        }
 
-        #if GEOMETRY == CYLINDRICAL
+        if(geometry == Geometry::Cylindrical) {
                     bbgradV = bi*bi*dVxi + bi*bj*dVyi + bi*bk*(dVzi  - vx3i/x1(i));
           if(ndim >= 2) {
             bbgradV += bj*bi*dVxj + bj*bj*dVyj + bj*bk*dVzj + bk*bk*vx1i/x1(i);
@@ -939,7 +940,7 @@ void BragViscosity::AddBragViscousFluxLim(int dir, const real t, const IdefixArr
           bragViscSrc(IDIR,k,j,i) = ZERO_F;
           bragViscSrc(JDIR,k,j,i) = ZERO_F;
           bragViscSrc(KDIR,k,j,i) = ZERO_F;
-        #elif GEOMETRY == POLAR
+        } else if(geometry == Geometry::Polar) {
           bbgradV = EXPAND(
                       bi*bi*dVxi                         + bj*bi*1./x1(i)*dVxj
                                                                                   + bk*bi*dVxk,
@@ -962,7 +963,7 @@ void BragViscosity::AddBragViscousFluxLim(int dir, const real t, const IdefixArr
           bragViscSrc(JDIR,k,j,i) = ZERO_F;
           bragViscSrc(KDIR,k,j,i) = ZERO_F;
 
-        #elif GEOMETRY == SPHERICAL
+        } else if(geometry == Geometry::Spherical) {
           bbgradV = EXPAND(
       bi*bi*dVxi + bj*bi*1./x1(i)*dVxj + bk*bi*s_1/x1(i)*dVxk,
     + bi*bj*(dVyi - vx2i/x1(i)) + bj*bj*(1./x1(i)*dVyj + vx1i/x1(i)) + bk*bj*s_1/x1(i)*dVyk,
@@ -974,7 +975,7 @@ void BragViscosity::AddBragViscousFluxLim(int dir, const real t, const IdefixArr
           bragViscSrc(IDIR,k,j,i) = ZERO_F;
           bragViscSrc(JDIR,k,j,i) = ZERO_F;
           bragViscSrc(KDIR,k,j,i) = ZERO_F;
-        #endif
+        }
 
         Pnor_par = 3.0*etaBrag*(bbgradV - divV/3.0);
 

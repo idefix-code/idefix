@@ -39,16 +39,8 @@
 #include "fluid.hpp"
 #include "version.h"
 
-#define VTK_RECTILINEAR_GRID    14
-#define VTK_STRUCTURED_GRID     35
-
-#ifndef VTK_FORMAT
-  #if GEOMETRY == CARTESIAN || GEOMETRY == CYLINDRICAL
-    #define VTK_FORMAT  VTK_RECTILINEAR_GRID
-  #else
-    #define VTK_FORMAT  VTK_STRUCTURED_GRID
-  #endif
-#endif
+// VTK_RECTILINEAR_GRID / VTK_STRUCTURED_GRID are defined in vtk.hpp; the dataset
+// format is now chosen at runtime from the geometry (see the Vtk constructor).
 
 void Vtk::WriteHeaderNodes(IdfxFileHandler fvtk) {
   int64_t size = node_coord.extent(0) *
@@ -116,6 +108,17 @@ Vtk::Vtk(Input &input, DataBlock *datain, std::string filebase) {
   for (int dir=0; dir<3; dir++) {
     this->periodicity[dir] = (datain->mygrid->lbound[dir] == periodic);
   }
+  // VTK geometry flag and dataset format follow the runtime geometry:
+  // cartesian/cylindrical grids are written as RECTILINEAR_GRID,
+  // polar/spherical grids as STRUCTURED_GRID
+  this->geometry = VTKGeometryFlags[static_cast<int>(datain->physics.geometry)];
+  if(datain->physics.geometry == Geometry::Cartesian
+     || datain->physics.geometry == Geometry::Cylindrical) {
+    this->format = VTK_RECTILINEAR_GRID;
+  } else {
+    this->format = VTK_STRUCTURED_GRID;
+  }
+  const Geometry geometry = datain->physics.geometry;
   // Create the coordinate array required in VTK files
   this->nx1 = grid.np_int[IDIR];
   this->nx2 = grid.np_int[JDIR];
@@ -182,7 +185,7 @@ Vtk::Vtk(Input &input, DataBlock *datain, std::string filebase) {
       zcenter[k] = bigEndian(static_cast<float>(grid.x[KDIR](k + grid.nghost[KDIR])));
     }
   }
-#if VTK_FORMAT == VTK_STRUCTURED_GRID   // VTK_FORMAT
+  if(format == VTK_STRUCTURED_GRID) {
   /* -- Allocate memory for node_coord which is later used -- */
 
   // initialize node array dimensions
@@ -238,17 +241,17 @@ Vtk::Vtk(Input &input, DataBlock *datain, std::string filebase) {
           x2 = grid.xl[JDIR](j + data->gbeg[JDIR]);
           x3 = grid.xl[KDIR](k + data->gbeg[KDIR]);
 
-  #if (GEOMETRY == CARTESIAN) || (GEOMETRY == CYLINDRICAL)
+        if((geometry == Geometry::Cartesian) || (geometry == Geometry::Cylindrical)) {
         node_coord(k,j,i,0) = bigEndian(x1);
         node_coord(k,j,i,1) = bigEndian(x2);
         node_coord(k,j,i,2) = bigEndian(x3);
 
-  #elif GEOMETRY == POLAR
+        } else if(geometry == Geometry::Polar) {
         node_coord(k,j,i,0) = bigEndian(x1 * std::cos(x2));
         node_coord(k,j,i,1) = bigEndian(x1 * std::sin(x2));
         node_coord(k,j,i,2) = bigEndian(x3);
 
-  #elif GEOMETRY == SPHERICAL
+        } else if(geometry == Geometry::Spherical) {
     const int ndim = data->mygrid->ndim;
     if(ndim == 1) {
         node_coord(k,j,i,0) = bigEndian(x1);
@@ -263,12 +266,11 @@ Vtk::Vtk(Input &input, DataBlock *datain, std::string filebase) {
         node_coord(k,j,i,1) = bigEndian(x1 * std::sin(x2) * std::sin(x3));
         node_coord(k,j,i,2) = bigEndian(x1 * std::cos(x2));
     }
-  #endif // GEOMETRY
+        }
       }
     }
   }
-
-#endif // VTK_FORMAT == VTK_STRUCTURED_GRID
+  }
 
   // Create MPI view when using MPI I/O
 #ifdef WITH_MPI
@@ -409,11 +411,11 @@ void Vtk::WriteHeader(IdfxFileHandler fvtk, real time) {
   4. Dataset structure
   ------------------------------------------ */
 
-#if VTK_FORMAT == VTK_RECTILINEAR_GRID
+  if(format == VTK_RECTILINEAR_GRID) {
   ssheader << "DATASET RECTILINEAR_GRID" << std::endl;
-#elif VTK_FORMAT == VTK_STRUCTURED_GRID
+  } else {
   ssheader << "DATASET STRUCTURED_GRID" << std::endl;
-#endif
+  }
   // fields: geometry, periodicity, time, 6 NativeCoordinates (x1l, x2l, x3l, x1c, x2c, x3c)
   int nfields = 9;
 
@@ -537,8 +539,7 @@ void Vtk::WriteHeader(IdfxFileHandler fvtk, real time) {
   header = ssheader.str();
   WriteHeaderString(header.c_str(), fvtk);
 
-#if VTK_FORMAT == VTK_RECTILINEAR_GRID
-
+  if(format == VTK_RECTILINEAR_GRID) {
   /* -- Write rectilinear grid information -- */
   std::stringstream coordx, coordy, coordz;
 
@@ -560,8 +561,7 @@ void Vtk::WriteHeader(IdfxFileHandler fvtk, real time) {
 
   WriteHeaderBinary(znode, nx3 + koffset, fvtk);
 
-#elif VTK_FORMAT == VTK_STRUCTURED_GRID
-
+  } else {
   /* -- define node_coord -- */
   std::stringstream ssheader2;
 
@@ -573,8 +573,7 @@ void Vtk::WriteHeader(IdfxFileHandler fvtk, real time) {
   /* -- Write structured grid information -- */
 
   WriteHeaderNodes(fvtk);
-
-#endif // VTK_FORMAT
+  }
 
   /* -----------------------------------------------------
   5. Dataset attributes [will continue by later calls
@@ -586,8 +585,6 @@ void Vtk::WriteHeader(IdfxFileHandler fvtk, real time) {
   header = ssheader3.str();
   WriteHeaderString(header.c_str(), fvtk);
 }
-#undef VTK_STRUCTURED_GRID
-#undef VTK_RECTILINEAR_GRID
 
 /* ********************************************************************* */
 void Vtk::WriteScalar(IdfxFileHandler fvtk, float* Vin,  const std::string &var_name) {

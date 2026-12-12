@@ -24,6 +24,7 @@ template<typename Phys>
 void ConstrainedTransport<Phys>::EvolveMagField(real t, real dt, IdefixArray4D<real> &Vsin) {
   [[maybe_unused]] const Physics &physics = this->physics;
   const int ndim = physics.ndim;
+  const Geometry geometry = physics.geometry;
   idfx::pushRegion("ConstrainedTransport::EvolveMagField");
 if( physics.mhd) {
   // Corned EMFs
@@ -51,11 +52,10 @@ if( physics.mhd) {
   IdefixArray1D<real> dx2=data->dx[JDIR];
   IdefixArray1D<real> dx3=data->dx[KDIR];
 
-  #if GEOMETRY == SPHERICAL
-    IdefixArray1D<real> dmu=data->dmu;
-    IdefixArray1D<real> sinx2m=data->sinx2m;
-    bool haveAxis = hydro->haveAxis;
-  #endif
+  // Spherical-geometry helper arrays (only used when geometry is spherical)
+  IdefixArray1D<real> dmu=data->dmu;
+  IdefixArray1D<real> sinx2m=data->sinx2m;
+  [[maybe_unused]] bool haveAxis = hydro->haveAxis;
 
 
 
@@ -67,7 +67,7 @@ if( physics.mhd) {
       real rhsx1;
       [[maybe_unused]] real rhsx2, rhsx3;
 
-#if GEOMETRY == CARTESIAN
+if(geometry == Geometry::Cartesian) {
             rhsx1 = ZERO_F;
       if(ndim >= 2) {
         rhsx1 += - dt/dx2(j) * (Ex3(k,j+1,i) - Ex3(k,j,i) );
@@ -87,13 +87,13 @@ if( physics.mhd) {
               + dt/dx2(j) * (Ex1(k,j+1,i) - Ex1(k,j,i) );
   }
 
-#elif GEOMETRY == CYLINDRICAL
+} else if(geometry == Geometry::Cylindrical) {
       rhsx1 = - dt/dx2(j) * (Ex3(k,j+1,i) - Ex3(k,j,i) );
   if(ndim >= 2) {
       rhsx2 = dt * (FABS(x1p(i)) * Ex3(k,j,i+1) - FABS(x1m(i)) * Ex3(k,j,i)) / FABS(x1(i)*dx1(i));
   }
 
-#elif GEOMETRY == POLAR
+} else if(geometry == Geometry::Polar) {
             rhsx1 = ZERO_F;
       if(ndim >= 2) {
         rhsx1 += - dt/(FABS(x1m(i)) * dx2(j)) * (Ex3(k,j+1,i) - Ex3(k,j,i) );
@@ -114,7 +114,7 @@ if( physics.mhd) {
                   +  (Ex1(k,j+1,i) - Ex1(k,j,i) ) / dx2(j) );
   }
 
-#elif GEOMETRY == SPHERICAL
+} else if(geometry == Geometry::Spherical) {
       real dV2  = dmu(j);
       real Ax2p = FABS(sinx2m(j+1));
       real Ax2m = FABS(sinx2m(j));
@@ -143,7 +143,7 @@ if( physics.mhd) {
       rhsx3 = - dt/(x1(i)*dx1(i)) * (x1m(i+1)*Ex2(k,j,i+1) - x1m(i)*Ex2(k,j,i) )
               + dt/(x1(i)*dx2(j)) * (Ex1(k,j+1,i) - Ex1(k,j,i) );
   }
-#endif // GEOMETRY
+}
 
       Vs(BX1s,k,j,i) = Vs(BX1s,k,j,i) + rhsx1;
 

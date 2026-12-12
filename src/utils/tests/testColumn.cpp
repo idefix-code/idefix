@@ -19,13 +19,13 @@
 #include "unitTestApp.hpp"
 #include "column.hpp"
 
-// only applies when being 3D + Spherical
-#if DIMENSIONS == 3 && GEOMETRY == SPHERICAL
+// these tests require a 3D spherical grid: the app is created with
+// Geometry::Spherical so the runtime configuration matches
   // The test fill a 3D var with constant value and applies
   // Colum on it. Along theta it should have constant increase
   TEST(Column, ComputeColumn_4D_const_increase_along_theta) {
     //ini idefix app
-    idfx::UnitTestApp app(8, 8, 8, 1.0);
+    idfx::UnitTestApp app(8, 8, 8, 1.0, Geometry::Spherical);
 
     //extract one pointer for use
     DataBlockHost & data = *app.dataBlockHost;
@@ -78,7 +78,7 @@
   // following axis with option -1
   TEST(Column, ComputeColumn_4D_const_increase_along_theta_inverse_way) {
     //ini idefix app
-    idfx::UnitTestApp app(8, 8, 8, 1.0);
+    idfx::UnitTestApp app(8, 8, 8, 1.0, Geometry::Spherical);
 
     //extract one pointer for use
     DataBlockHost & data = *app.dataBlockHost;
@@ -130,7 +130,7 @@
   // Colum on it. Along phi it should have constant increase
   TEST(Column, ComputeColumn_4D_const_increase_along_phi) {
     //ini idefix app
-    idfx::UnitTestApp app(8, 8, 8, 1.0);
+    idfx::UnitTestApp app(8, 8, 8, 1.0, Geometry::Spherical);
 
     //extract one pointer for use
     DataBlockHost & data = *app.dataBlockHost;
@@ -183,7 +183,7 @@
   // + being constant over theta & phi
   TEST(Column, ComputeColumn_4D_along_r_and_const_along_theta_phi) {
     //ini idefix app
-    idfx::UnitTestApp app(8, 8, 8, 1.0);
+    idfx::UnitTestApp app(8, 8, 8, 1.0, Geometry::Spherical);
 
     //extract one pointer for use
     DataBlockHost & data = *app.dataBlockHost;
@@ -234,7 +234,7 @@
   // + being constant over theta & phi
   TEST(Column, ComputeColumn_3D_along_r_and_const_along_theta_phi) {
     //ini idefix app
-    idfx::UnitTestApp app(8, 8, 8, 1.0);
+    idfx::UnitTestApp app(8, 8, 8, 1.0, Geometry::Spherical);
 
     //extract one pointer for use
     DataBlockHost & data = *app.dataBlockHost;
@@ -277,4 +277,3 @@
       }
     }
   }
-#endif //DIMENSION == 3 && GEOMETRY == SPHERICAL

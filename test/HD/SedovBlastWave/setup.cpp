@@ -33,23 +33,24 @@ void Setup::InitFlow(DataBlock &data) {
     // Create a host copy
     DataBlockHost d(data);
 
+    const Geometry geometry = data.physics.geometry;
     real V = 0;
-    #if GEOMETRY == SPHERICAL
-      const real x0 = 0.1;
-      const real y0 = 0.0;
-      const real z0 = 1.0;
-    #endif
+    // Blast center (only used in spherical geometry)
+    const real x0 = 0.1;
+    const real y0 = 0.0;
+    const real z0 = 1.0;
     for(int k = 0; k < d.np_int[KDIR] ; k++) {
         for(int j = 0; j < d.np_int[JDIR] ; j++) {
             for(int i = 0; i < d.np_int[IDIR] ; i++) {
-              #if GEOMETRY == CARTESIAN
+              real r;
+              if(geometry == Geometry::Cartesian) {
                 real x = d.x[IDIR](i);
                 real y = d.x[JDIR](j);
                 real z = d.x[KDIR](k);
-                real r=sqrt(x*x+y*y+z*z);
+                r=sqrt(x*x+y*y+z*z);
 
-              #elif GEOMETRY == SPHERICAL
-                real r = d.x[IDIR](i);
+              } else if(geometry == Geometry::Spherical) {
+                r = d.x[IDIR](i);
                 real th = d.x[JDIR](j);
                 real phi = d.x[KDIR](k);
 
@@ -58,7 +59,7 @@ void Setup::InitFlow(DataBlock &data) {
                 real z = r*cos(th) - z0;
 
                 r=sqrt(x*x+y*y+z*z);
-              #endif
+              }
               if(r<Rstart) {
                 V += d.dV(k,j,i);
               }
@@ -72,14 +73,15 @@ void Setup::InitFlow(DataBlock &data) {
     for(int k = 0; k < d.np_tot[KDIR] ; k++) {
         for(int j = 0; j < d.np_tot[JDIR] ; j++) {
             for(int i = 0; i < d.np_tot[IDIR] ; i++) {
-              #if GEOMETRY == CARTESIAN
+              real r;
+              if(geometry == Geometry::Cartesian) {
                 real x = d.x[IDIR](i);
                 real y = d.x[JDIR](j);
                 real z = d.x[KDIR](k);
-                real r=sqrt(x*x+y*y+z*z);
+                r=sqrt(x*x+y*y+z*z);
 
-              #elif GEOMETRY == SPHERICAL
-                real r = d.x[IDIR](i);
+              } else if(geometry == Geometry::Spherical) {
+                r = d.x[IDIR](i);
                 real th = d.x[JDIR](j);
                 real phi = d.x[KDIR](k);
 
@@ -88,7 +90,7 @@ void Setup::InitFlow(DataBlock &data) {
                 real z = r*cos(th) - z0;
 
                 r=sqrt(x*x+y*y+z*z);
-              #endif
+              }
 
               // Sedov Blast Wave Following Stone+2018, 3.4.4
               d.Vc(RHO,k,j,i) = 1.0;

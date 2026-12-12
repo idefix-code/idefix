@@ -26,6 +26,7 @@ void DataBlock::MakeGeometry() {
   idfx::pushRegion("DataBlock::MakeGeometry()");
 
   const int ndim = physics.ndim;   // captured by value in the kernels below
+  const Geometry geometry = physics.geometry;   // captured by value in the kernels below
 
 
   // Initialize grid coarsening if needed
@@ -77,7 +78,7 @@ void DataBlock::MakeGeometry() {
 
   idefix_for("Volumes",0,this->np_tot[KDIR],0,this->np_tot[JDIR],0,this->np_tot[IDIR],
     KOKKOS_LAMBDA (int k, int j, int i) {
-#if GEOMETRY == CARTESIAN
+if(geometry == Geometry::Cartesian) {
             dV(k,j,i) = dx1(i);
       if(ndim >= 2) {
         dV(k,j,i) *= dx2(j);
@@ -86,7 +87,7 @@ void DataBlock::MakeGeometry() {
         dV(k,j,i) *= dx3(k); // = dx*dy*dz;
       }
 
-#elif GEOMETRY == CYLINDRICAL
+} else if(geometry == Geometry::Cylindrical) {
       real dVr = FABS(x1p(i)*x1p(i) - x1m(i)*x1m(i))/2.0;
             dV(k,j,i) = dVr;
       if(ndim >= 2) {
@@ -97,7 +98,7 @@ void DataBlock::MakeGeometry() {
       }
              // = |r|*dr*dz  (more accurately (x1p**2-x1m**2)/2*dphi*dz)
 
-#elif GEOMETRY == POLAR
+} else if(geometry == Geometry::Polar) {
       real dVr = FABS(x1p(i)*x1p(i) - x1m(i)*x1m(i))/2.0;
             dV(k,j,i) = dVr;
       if(ndim >= 2) {
@@ -107,7 +108,7 @@ void DataBlock::MakeGeometry() {
         dV(k,j,i) *= dx3(k); // = |r|*dr*dphi*dz;
       }
 
-#elif GEOMETRY == SPHERICAL
+} else if(geometry == Geometry::Spherical) {
       real dVr = FABS(x1p(i)*x1p(i)*x1p(i) - x1m(i)*x1m(i)*x1m(i))/3.0;
       real dmu = FABS(cos(x2m(j)) - cos(x2p(j)));
             dV(k,j,i) = dVr;
@@ -117,7 +118,7 @@ void DataBlock::MakeGeometry() {
       if(ndim == 3) {
         dV(k,j,i) *= dx3(k);
       }
-#endif
+}
     }
   );
 
@@ -129,27 +130,27 @@ void DataBlock::MakeGeometry() {
   // X1 direction
   idefix_for("GeometricalCentersX1",0,np_tot[IDIR],
     KOKKOS_LAMBDA (int i) {
-#if GEOMETRY == CARTESIAN
+if(geometry == Geometry::Cartesian) {
       x1gc(i) = x1(i);
 
-#elif GEOMETRY == CYLINDRICAL || GEOMETRY == POLAR
+} else if(geometry == Geometry::Cylindrical || geometry == Geometry::Polar) {
       x1gc(i) = x1(i) + dx1(i)*dx1(i)/(12.0*x1(i));
 
-#elif GEOMETRY == SPHERICAL
+} else if(geometry == Geometry::Spherical) {
       x1gc(i) = x1(i) + 2.0*x1(i)*dx1(i)*dx1(i)
                 / (12.0*x1(i)*x1(i) + dx1(i)*dx1(i));
       rt(i)   = (x1p(i)*x1p(i)*x1p(i) - x1m(i)*x1m(i)*x1m(i))
                 / (x1p(i)*x1p(i)-x1m(i)*x1m(i)) / 1.5;
-#endif
+}
     }
   );
 
   // X2
   idefix_for("GeometricalCentersX2",0,np_tot[JDIR],
     KOKKOS_LAMBDA (int j) {
-#if GEOMETRY != SPHERICAL
+if(geometry != Geometry::Spherical) {
       x2gc(j) = x2(j);
-#else
+} else {
       real xL = x2m(j);
       real xR = x2p(j);
       x2gc(j)  = (sin(xR) - sin(xL)+ xL*cos(xL) - xR*cos(xR)) / (cos(xL)-cos(xR));
@@ -158,7 +159,7 @@ void DataBlock::MakeGeometry() {
       sinx2(j) = sin(x2(j));
       tanx2(j) = tan(x2(j));
       dmu(j) = FABS(cos(xL)-cos(xR));
-#endif
+}
     }
   );
 
@@ -178,7 +179,7 @@ void DataBlock::MakeGeometry() {
   int end = this->np_tot[IDIR];
   idefix_for("AreaX1",0,this->np_tot[KDIR],0,this->np_tot[JDIR],0,this->np_tot[IDIR]+dirOffset(IDIR,ndim),
     KOKKOS_LAMBDA (int k, int j, int i) {
-#if GEOMETRY == CARTESIAN
+if(geometry == Geometry::Cartesian) {
             Ax1(k,j,i) = 1.0;
       if(ndim >= 2) {
         Ax1(k,j,i) *= dx2(j);
@@ -187,7 +188,7 @@ void DataBlock::MakeGeometry() {
         Ax1(k,j,i) *= dx3(k); // = dy*dz;
       }
 
-#elif GEOMETRY == CYLINDRICAL
+} else if(geometry == Geometry::Cylindrical) {
       if(i == end) {
                 Ax1(k,j,i) = FABS(x1p(i-1));
         if(ndim >= 2) {
@@ -206,7 +207,7 @@ void DataBlock::MakeGeometry() {
         }
       }
 
-#elif GEOMETRY == POLAR
+} else if(geometry == Geometry::Polar) {
       if(i == end) {
                 Ax1(k,j,i) = FABS(x1p(i-1));
         if(ndim >= 2) {
@@ -225,7 +226,7 @@ void DataBlock::MakeGeometry() {
         }
       }
 
-#elif GEOMETRY == SPHERICAL
+} else if(geometry == Geometry::Spherical) {
       real dmu = FABS(cos(x2m(j)) - cos(x2p(j)));
       if(i == end) {
                 Ax1(k,j,i) = x1p(i-1)*x1p(i-1);
@@ -244,7 +245,7 @@ void DataBlock::MakeGeometry() {
           Ax1(k,j,i) *= dx3(k); // r^2*dmu*dphi;
         }
       }
-#endif
+}
     }
   );
 
@@ -252,7 +253,7 @@ void DataBlock::MakeGeometry() {
   end = this->np_tot[JDIR];
   idefix_for("AreaX2",0,this->np_tot[KDIR],0,this->np_tot[JDIR]+dirOffset(JDIR,ndim),0,this->np_tot[IDIR],
     KOKKOS_LAMBDA (int k, int j, int i) {
-#if GEOMETRY == CARTESIAN
+if(geometry == Geometry::Cartesian) {
             Ax2(k,j,i) = dx1(i);
       if(ndim >= 2) {
         Ax2(k,j,i) *= ONE_F;
@@ -261,7 +262,7 @@ void DataBlock::MakeGeometry() {
         Ax2(k,j,i) *= dx3(k); // = dx*dz;
       }
 
-#elif GEOMETRY == CYLINDRICAL
+} else if(geometry == Geometry::Cylindrical) {
             Ax2(k,j,i) = FABS(x1(i));
       if(ndim >= 2) {
         Ax2(k,j,i) *= dx1(i);
@@ -270,7 +271,7 @@ void DataBlock::MakeGeometry() {
         Ax2(k,j,i) *= ONE_F; // = r*dr;
       }
 
-#elif GEOMETRY == POLAR
+} else if(geometry == Geometry::Polar) {
             Ax2(k,j,i) = dx1(i);
       if(ndim >= 2) {
         Ax2(k,j,i) *= ONE_F;
@@ -279,7 +280,7 @@ void DataBlock::MakeGeometry() {
         Ax2(k,j,i) *= dx3(k); // = dr*dz;
       }
 
-#elif GEOMETRY == SPHERICAL
+} else if(geometry == Geometry::Spherical) {
       if (j == end) {
                 Ax2(k,j,i) = x1(i)*dx1(i);
         if(ndim >= 2) {
@@ -297,7 +298,7 @@ void DataBlock::MakeGeometry() {
           Ax2(k,j,i) *= dx3(k);
         }
       }
-#endif
+}
     }
   );
 
@@ -305,7 +306,7 @@ void DataBlock::MakeGeometry() {
   end = this->np_tot[KDIR];
   idefix_for("AreaX3",0,this->np_tot[KDIR]+dirOffset(KDIR,ndim),0,this->np_tot[JDIR],0,this->np_tot[IDIR],
     KOKKOS_LAMBDA (int k, int j, int i) {
-  #if GEOMETRY == CARTESIAN
+  if(geometry == Geometry::Cartesian) {
             Ax3(k,j,i) = dx1(i);
       if(ndim >= 2) {
         Ax3(k,j,i) *= dx2(j);
@@ -314,10 +315,10 @@ void DataBlock::MakeGeometry() {
         Ax3(k,j,i) *= ONE_F; // = dx*dy;
       }
 
-  #elif GEOMETRY == CYLINDRICAL
+  } else if(geometry == Geometry::Cylindrical) {
       Ax3(k,j,i) = ONE_F;   // No 3rd direction in cylindrical coords
 
-  #elif GEOMETRY == POLAR
+  } else if(geometry == Geometry::Polar) {
             Ax3(k,j,i) = x1(i)*dx1(i);
       if(ndim >= 2) {
         Ax3(k,j,i) *= dx2(j);
@@ -326,7 +327,7 @@ void DataBlock::MakeGeometry() {
         Ax3(k,j,i) *= ONE_F; // = r*dr*dphi;
       }
 
-  #elif GEOMETRY == SPHERICAL
+  } else if(geometry == Geometry::Spherical) {
             Ax3(k,j,i) = x1(i)*dx1(i);
       if(ndim >= 2) {
         Ax3(k,j,i) *= dx2(j);
@@ -334,7 +335,7 @@ void DataBlock::MakeGeometry() {
       if(ndim == 3) {
         Ax3(k,j,i) *= ONE_F; // = r*dr*dth;
       }
-  #endif
+  }
     }
   );
 

@@ -417,11 +417,7 @@ Fluid<Phys>::Fluid(Grid &grid, Input &input, DataBlock *datain, int n) {
   #endif
 
   // Source terms (always activated when non-cartesian geometry because of curvature source terms)
-#if GEOMETRY == CARTESIAN
-  this->haveSourceTerms = false;
-#else
-  this->haveSourceTerms = true;
-#endif
+  this->haveSourceTerms = (physics.geometry != Geometry::Cartesian);
 
   // Check whether we have rotation
   int rotation = input.CheckEntry(std::string(Phys::prefix),"rotation");

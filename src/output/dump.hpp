@@ -571,7 +571,8 @@ class Dump {
     void Init(DataBlock*);
     DataBlock *data;
     int dumpFileNumber;
-    int geometry{GEOMETRY};
+    int geometry{static_cast<int>(Geometry::Cartesian)};  ///< set from the runtime
+                                                           ///< configuration in Init()
     int periodicity[3];
 
     real *scrch;                            // Scratch array in host space

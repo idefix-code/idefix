@@ -26,6 +26,7 @@ KOKKOS_INLINE_FUNCTION int Kmax(int n, int m) {
 
 template<typename Phys>
 void Fluid<Phys>::CoarsenFlow(IdefixArray4D<real> &Vi) {
+  [[maybe_unused]] const Physics &physics = this->physics;
   idfx::pushRegion("Fluid::CoarsenFlow");
 
   IdefixArray3D<real> dV   = data->dV;
@@ -37,7 +38,7 @@ void Fluid<Phys>::CoarsenFlow(IdefixArray4D<real> &Vi) {
     IdefixArray2D<int> coarseningLevel = data->coarseningLevel[dir];
 
     idefix_for("FLUID_CoarsenFlow",
-          0, Phys::nvar,
+          0, physics.nvar,
           data->beg[KDIR],data->end[KDIR],
           data->beg[JDIR],data->end[JDIR],
           data->beg[IDIR],data->end[IDIR],
@@ -89,7 +90,8 @@ void Fluid<Phys>::CoarsenFlow(IdefixArray4D<real> &Vi) {
 
 template<typename Phys>
 void Fluid<Phys>::CoarsenMagField(IdefixArray4D<real> &Vsin) {
-  if constexpr(Phys::mhd) {
+  [[maybe_unused]] const Physics &physics = this->physics;
+  if(physics.mhd) {
     idfx::pushRegion("Fluid::CoarsenMagField");
     #if DIMENSIONS >= 2
     /**********************************

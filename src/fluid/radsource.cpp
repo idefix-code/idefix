@@ -15,8 +15,7 @@ void RadSource::SourceFullImplicit(const real dt) {
   idfx::pushRegion("RadSource::Source_full_implicit");
 
   // Ensure that radiation cannot be run with isothermal eos
-  #ifndef ISOTHERMAL
-
+  if(data->physics.eos == EosType::Adiabatic) {
   auto UcGas = this->UcGas;
   auto VcGas = this->VcGas;
   auto UcRad = this->UcRad;
@@ -256,8 +255,7 @@ void RadSource::SourceFullImplicit(const real dt) {
         UcGas(nv,k,j,i) = UGas[nv];
       }
     });
-
-    #endif
+    }
   idfx::popRegion();
 }
 
@@ -266,8 +264,7 @@ void RadSource::SourceFixedPointRad(const real dt) {
   idfx::pushRegion("RadSource::SourceFixedPointRad");
 
   // Ensure that radiation cannot be run with isothermal eos
-  #ifndef ISOTHERMAL
-
+  if(data->physics.eos == EosType::Adiabatic) {
   auto UcGas = this->UcGas;
   auto VcGas = this->VcGas;
   auto UcRad = this->UcRad;
@@ -489,8 +486,7 @@ void RadSource::SourceFixedPointRad(const real dt) {
         UcGas(nv,k,j,i) = UGas[nv];
       }
   });
-
-  #endif
+  }
 
   idfx::popRegion();
 }
@@ -500,8 +496,7 @@ void RadSource::SourceFixedPointGas(const real dt) {
   idfx::pushRegion("RadSource::SourceFixedPointGas");
 
   // Ensure that radiation cannot be run with isothermal eos
-  #ifndef ISOTHERMAL
-
+  if(data->physics.eos == EosType::Adiabatic) {
   auto UcGas = this->UcGas;
   auto VcGas = this->VcGas;
   auto UcRad = this->UcRad;
@@ -703,15 +698,13 @@ void RadSource::SourceFixedPointGas(const real dt) {
       for(int nv = 0 ; nv < DefaultPhysics::nvar ; nv++) {
         UcGas(nv,k,j,i) = UGas[nv];
       }
-  });
-  #endif
+  });  }
   idfx::popRegion();
 }
 
 void RadSource::ShowConfig() {
   // Ensure that radiation cannot be run with isothermal eos
-  #ifndef ISOTHERMAL
-
+  if(data->physics.eos == EosType::Adiabatic) {
   idfx::cout << "RadSource: kappa is ";
   switch(kappa_type) {
     case Opacity::constant:
@@ -789,9 +782,9 @@ void RadSource::ShowConfig() {
                    "no relativistic corrections in the dynamic diffusion limit)." << std::endl;
       break;
   }
-  #else
+  } else {
     IDEFIX_ERROR("Isothermal EOS is not compatible with radiative transfer.");
-  #endif
+  }
 }
 
 void RadSource::AddRadSource(const real dt) {
@@ -809,8 +802,7 @@ void RadSource::AddRadSource(const real dt) {
       break;
     case ImplicitSolver::fixed_point_gas:
       RadSource::SourceFixedPointGas(dt);
-      break;
-  }
+      break;  }
 
   idfx::popRegion();
 }

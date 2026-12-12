@@ -211,6 +211,9 @@ class Fluid {
 
   DataBlock *data;
 
+  // Runtime physics configuration of this fluid (POD, copied into kernels by value)
+  Physics physics;
+
   // Data related to current instance of the Fluid object
   std::string prefix;
   int instanceNumber;
@@ -245,6 +248,11 @@ class Fluid {
   bool haveEmfBoundary{false};
   EmfBoundaryFunc emfBoundaryFunc{NULL};
 
+ public:
+  bool HaveEmfBoundary() const { return haveEmfBoundary; }
+  EmfBoundaryFunc GetEmfBoundaryFunc() const { return emfBoundaryFunc; }
+
+ private:
   // User defined source term
   SrcTermFunc<Phys> userSourceTerm{NULL};
   SrcTermFuncOld    userSourceTermOld{NULL};
@@ -304,6 +312,28 @@ class Fluid {
 
 template<typename Phys>
 Fluid<Phys>::Fluid(Grid &grid, Input &input, DataBlock *datain, int n) {
+  // Runtime physics configuration: copy the gas configuration from the datablock,
+  // and adjust it for dust/radiation species
+  this->physics = datain->physics;
+  if(Phys::dust) {
+    physics.dust = true;
+    physics.mhd = false;
+    physics.haveEnergy = false;
+    physics.isothermal = false;
+    physics.hasEos = false;
+    physics.nSlots = NVAR_MAX;  // all slots always allocated (fixed layout)
+    physics.nvar = 4;           // RHO, MX1..3 are the only active slots
+  }
+  if(Phys::radiation) {
+    physics.radiation = true;
+    physics.mhd = false;
+    physics.haveEnergy = false;
+    physics.isothermal = false;
+    physics.hasEos = false;
+    physics.nSlots = NVAR_MAX;  // all slots always allocated (fixed layout)
+    physics.nvar = 4;           // ER, FR1..3 are the only active slots
+  }
+
   // Create our own prefix
   prefix = std::string(Phys::prefix);
 
@@ -533,7 +563,7 @@ Fluid<Phys>::Fluid(Grid &grid, Input &input, DataBlock *datain, int n) {
     haveDrag = true;
   }
 
-  if constexpr(Phys::mhd) {
+  if(physics.mhd) {
     if(input.CheckEntry(std::string(Phys::prefix),"resistivity")>=0 ||
       input.CheckEntry(std::string(Phys::prefix),"ambipolar")>=0 ||
       input.CheckEntry(std::string(Phys::prefix),"hall")>=0 ) {
@@ -626,12 +656,12 @@ Fluid<Phys>::Fluid(Grid &grid, Input &input, DataBlock *datain, int n) {
   /////////////////////////////////////////
 
   // We now allocate the fields required by the hydro solver
-  Vc = IdefixArray4D<real>(prefix+"_Vc", Phys::nvar+nTracer,
+  Vc = IdefixArray4D<real>(prefix+"_Vc", physics.nSlots+nTracer,
                            data->np_tot[KDIR], data->np_tot[JDIR], data->np_tot[IDIR]);
-  Uc = IdefixArray4D<real>(prefix+"_Uc", Phys::nvar+nTracer,
+  Uc = IdefixArray4D<real>(prefix+"_Uc", physics.nSlots+nTracer,
                            data->np_tot[KDIR], data->np_tot[JDIR], data->np_tot[IDIR]);
 
-  data->states["current"].PushArray(Uc, State::center, prefix+"_Uc");
+  data->states["current"].PushArray(Uc, State::center, prefix+"_Uc", physics.nvar+nTracer);
 
   InvDt = IdefixArray3D<real>(prefix+"_InvDt",
                               data->np_tot[KDIR], data->np_tot[JDIR], data->np_tot[IDIR]);
@@ -642,11 +672,11 @@ Fluid<Phys>::Fluid(Grid &grid, Input &input, DataBlock *datain, int n) {
 
   for(int i = 0 ; i < DIMENSIONS ; i++) {
     FluxRiemann[i] = IdefixArray4D<real>(prefix+"_FluxRiemann_X"+std::to_string(i),
-                                        Phys::nvar+nTracer,
+                                        physics.nSlots+nTracer,
                                         data->np_tot[KDIR], data->np_tot[JDIR], data->np_tot[IDIR]);
   }
 
-  if constexpr(Phys::mhd) {
+  if(physics.mhd) {
     Vs = IdefixArray4D<real>(prefix+"_Vs", DIMENSIONS,
               data->np_tot[KDIR]+KOFFSET, data->np_tot[JDIR]+JOFFSET, data->np_tot[IDIR]+IOFFSET);
     #ifdef EVOLVE_VECTOR_POTENTIAL
@@ -688,8 +718,8 @@ Fluid<Phys>::Fluid(Grid &grid, Input &input, DataBlock *datain, int n) {
     outputPrefix += "_";
   }
 
-  for(int i = 0 ; i < Phys::nvar+nTracer ;  i++) {
-    if(i < Phys::nvar) {
+  for(int i = 0 ; i < physics.nvar+nTracer ;  i++) {
+    if(i < physics.nvar) {
       // These are standard variable names
       switch(i) {
         case RHO:
@@ -726,7 +756,9 @@ Fluid<Phys>::Fluid(Grid &grid, Input &input, DataBlock *datain, int n) {
           break;
         case PRS:
           VcName.push_back("PRS");
-          data->dump->RegisterVariable(Vc, outputPrefix+"Vc-PRS", PRS);
+          if(physics.haveEnergy) {
+            data->dump->RegisterVariable(Vc, outputPrefix+"Vc-PRS", PRS);
+          }
           break;
         default:
           // unknown variable name (this should never happen, but who knows...)
@@ -734,8 +766,8 @@ Fluid<Phys>::Fluid(Grid &grid, Input &input, DataBlock *datain, int n) {
           data->vtk->RegisterVariable(Vc, outputPrefix+"Vc-"+std::to_string(i), i);
           break;
       }
-    } else { //if(i>=Phys::nvar)
-      std::string tracerLabel = std::string("TR")+std::to_string(i-Phys::nvar); // ="TRn"
+    } else { //if(i>=physics.nvar)
+      std::string tracerLabel = std::string("TR")+std::to_string(i-physics.nvar); // ="TRn"
       VcName.push_back(tracerLabel);
       data->dump->RegisterVariable(Vc, outputPrefix+"Vc-"+tracerLabel, i);
     }
@@ -745,7 +777,7 @@ Fluid<Phys>::Fluid(Grid &grid, Input &input, DataBlock *datain, int n) {
     #endif
   }
 
-  if constexpr(Phys::mhd) {
+  if(physics.mhd) {
       for(int i = 0 ; i < DIMENSIONS ; i++) {
         switch(i) {
           case 0:
@@ -807,13 +839,17 @@ Fluid<Phys>::Fluid(Grid &grid, Input &input, DataBlock *datain, int n) {
     // Initialise Riemann Solver
   this->rSolver = std::make_unique<RiemannSolver<Phys>>(input, this);
 
-  if constexpr(Phys::mhd) {
+  if(physics.mhd) {
     this->emf = std::make_unique<ConstrainedTransport<Phys>>(input, this);
   }
 
   // Initialise the EOS
-  if constexpr(Phys::eos) {
-    this->eos = std::make_unique<EquationOfState>(input, data, this->prefix);
+  if(physics.hasEos) {
+    #ifdef EOS_FILE
+      this->eos = std::make_unique<EquationOfState>(input, data, this->prefix);
+    #else
+      this->eos = std::make_unique<EquationOfState>(input, data, this->prefix, physics.eos);
+    #endif
   }
 
   // Initialise boundary conditions

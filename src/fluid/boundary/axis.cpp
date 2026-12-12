@@ -393,8 +393,9 @@ void Axis::EnforceAxisBoundary(int side) {
 // Reconstruct Bx2s taking care of the sides where an axis is lying
 
 void Axis::RegularizeBX2s() {
+  [[maybe_unused]] const Physics &physics = this->physics;
   idfx::pushRegion("Axis::RegularizeBX2s");
-#if DIMENSIONS >= 2 && MHD == YES
+if( DIMENSIONS >= 2 && physics.mhd) {
   IdefixArray4D<real> Vs = this->Vs;
 
     // Set BX2s on the axis to the average of the two agacent cells
@@ -425,7 +426,7 @@ void Axis::RegularizeBX2s() {
             }
           );
     }
-#endif
+}
   idfx::popRegion();
 }
 

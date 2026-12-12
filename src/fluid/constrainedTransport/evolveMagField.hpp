@@ -22,8 +22,9 @@
 // Evolve the magnetic field in Vs according to Constranied transport
 template<typename Phys>
 void ConstrainedTransport<Phys>::EvolveMagField(real t, real dt, IdefixArray4D<real> &Vsin) {
+  [[maybe_unused]] const Physics &physics = this->physics;
   idfx::pushRegion("ConstrainedTransport::EvolveMagField");
-#if MHD == YES
+if( physics.mhd) {
   // Corned EMFs
   IdefixArray3D<real> Ex1 = this->ex;
   IdefixArray3D<real> Ex2 = this->ey;
@@ -139,7 +140,7 @@ void ConstrainedTransport<Phys>::EvolveMagField(real t, real dt, IdefixArray4D<r
       Vs(BX3s,k,j,i) = Vs(BX3s,k,j,i) + rhsx3;
 #endif
   });
-#endif
+}
   idfx::popRegion();
 }
 

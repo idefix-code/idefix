@@ -36,11 +36,6 @@ enum class LoopPattern { SIMDFOR, RANGE, MDRANGE, TPX, TPTTRTVR, UNDEFINED };
 
 #define     SMALL_NUMBER      (1e-10)
 
-#ifndef MHD
-#warning MHD flag should be set to yes or no explicitly. I will assume MHD is enabled.
-#define MHD  YES
-#endif
-
 /* ---- Geometry Labels ( > 0) ----  */
 
 #define CARTESIAN    1
@@ -69,58 +64,31 @@ enum class LoopPattern { SIMDFOR, RANGE, MDRANGE, TPX, TPTTRTVR, UNDEFINED };
 #endif
 
 
-// Check whether we're isothermal. If we're not, then we need to solve an energy equation
-#ifndef HAVE_ENERGY
-  #ifdef ISOTHERMAL
-    #define HAVE_ENERGY   0
-  #else
-    #define HAVE_ENERGY   1
-  #endif
-#endif
+// Field slots: fixed layout, independent of the runtime configuration.
+// All slots are always allocated in memory; the runtime Physics::nvar
+// says how many of them are active.
+// The number of vector components (velocity, magnetic field) is fixed to 3.
+constexpr int RHO = 0;
+constexpr int MX1 = 1;
+constexpr int MX2 = 2;
+constexpr int MX3 = 3;
+constexpr int ENG = 4;
+constexpr int BX1 = 5;
+constexpr int BX2 = 6;
+constexpr int BX3 = 7;
+constexpr int PRS = ENG;
 
-// Shortcuts for fields used in the code
+constexpr int VX1 = MX1;
+constexpr int VX2 = MX2;
+constexpr int VX3 = MX3;
 
-// The number of vector components (velocity, magnetic field) is fixed to 3
-#define  RHO 0
-#define  MX1 1
-#define  MX2 2
-#define  MX3 3
-#if MHD == YES
-#define  BX1 (3 + 1 + HAVE_ENERGY)
-#define  BX2 (BX1+1)
-#define  BX3 (BX1+2)
-
-#else
-#define  BX1 253
-#define  BX2 252
-#define  BX3 251
-#endif
-
-#if HAVE_ENERGY == 1
-  #define ENG  4
-#else
-  #define ENG   250
-#endif
-#define PRS  ENG
-
-#define VX1   MX1
-#define VX2   MX2
-#define VX3   MX3
-
-#if MHD == YES
-  #define NFLX (1 + 2*3 + HAVE_ENERGY)
-  #define TRG   NFLX                  // Gas Tracer index
-  #define TRD  (NFLX-3)               // Dust Tracer index
-#else
-  #define NFLX (1 + 3 + HAVE_ENERGY)
-  #define TRG  NFLX
-  #define TRD  NFLX
-#endif
+// Maximum number of field slots (fixed layout): RHO, MX1..3, ENG, BX1..3
+constexpr int NVAR_MAX = 8;
 
 // Face-centered variables
-#define BX1s  0
-#define BX2s  1
-#define BX3s  2
+constexpr int BX1s = 0;
+constexpr int BX2s = 1;
+constexpr int BX3s = 2;
 
 // Edge-centered variables
 #ifdef EVOLVE_VECTOR_POTENTIAL
@@ -205,9 +173,6 @@ enum class LoopPattern { SIMDFOR, RANGE, MDRANGE, TPX, TPTTRTVR, UNDEFINED };
     #define     JOFFSET     1
     #define     KOFFSET     1
 #endif
-
-
-#define NVAR    (NFLX)
 
 
 // File handler depends on the type of I/O we use

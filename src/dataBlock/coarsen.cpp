@@ -30,9 +30,9 @@ void DataBlock::Coarsen() {
       radiation[i]->CoarsenFlow(radiation[i]->Uc);
     }
   }
-  #if MHD==YES
+  if( physics.mhd) {
     hydro->CoarsenMagField(hydro->Vs);
-  #endif
+  }
 }
 
 void DataBlock::EnrollGridCoarseningLevels(GridCoarseningFunc func) {

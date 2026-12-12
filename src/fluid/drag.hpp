@@ -25,6 +25,7 @@ using UserDefDragFunc = void (*) (DataBlock *, int n, real beta, IdefixArray3D<r
 /* A class that holds the kind of drag law we intend to use */
 class GammaDrag {
  public:
+  Physics physics;  ///< runtime physics config
   enum class Type{Gamma, Tau, Size, Userdef};
   GammaDrag() = default;
   GammaDrag(Input &, std::string BlockName, int instanceNumber, DataBlock *data);
@@ -43,12 +44,12 @@ class GammaDrag {
       real cs;
       // Assume a fixed size, hence for both Epstein or Stokes, gamma~1/rho_g/cs
       // Get the sound speed
-      #if HAVE_ENERGY == 1
+      if( physics.haveEnergy) {
         cs = std::sqrt(  eos.GetGamma(VcGas(PRS,k,j,i),VcGas(RHO,k,j,i))
                         *VcGas(PRS,k,j,i)/VcGas(RHO,k,j,i));
-      #else
+      } else {
         cs = eos.GetWaveSpeed(k,j,i);
-      #endif
+      }
       gamma = cs/dragCoeff;
     } else if(type == Type::Userdef) {
       gamma = gammai(k,j,i);
@@ -68,6 +69,10 @@ class GammaDrag {
 
 
 class Drag {
+  Physics physics;      ///< runtime physics config of the dust fluid
+  Physics gasPhysics;   ///< runtime physics config of the gas fluid (e.g. haveEnergy
+                        ///< decides whether drag dissipates gas thermal energy)
+
  public:
   // Different types of implementation for the drag force.
   template <typename Phys>
@@ -111,6 +116,8 @@ Drag::Drag(Input &input, Fluid<Phys> *hydroin):
                       VcDust{hydroin->Vc},
                       VcGas{hydroin->data->hydro->Vc},
                       InvDt{hydroin->InvDt} {
+  physics = hydroin->physics;
+  gasPhysics = hydroin->data->physics;  // gas config: energy feedback concerns the gas
   idfx::pushRegion("Drag::Drag");
   // Save the parent hydro object
 

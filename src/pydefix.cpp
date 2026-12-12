@@ -191,14 +191,13 @@ PYBIND11_EMBEDDED_MODULE(pydefix, m) {
     .def_readwrite("A", &DataBlockHost::A)
     .def_readwrite("Vc", &DataBlockHost::Vc)
     .def_readwrite("dustVc", &DataBlockHost::dustVc)
-    #if MHD == YES
-      .def_readwrite("Vs", &DataBlockHost::Vs)
-      .def_readwrite("Ve", &DataBlockHost::Ve)
-      .def_readwrite("J", &DataBlockHost::J)
-      .def_readwrite("Ex1", &DataBlockHost::Ex1)
-      .def_readwrite("Ex2", &DataBlockHost::Ex2)
-      .def_readwrite("Ex3", &DataBlockHost::Ex3)
-    #endif
+    // MHD-only arrays: always bound (they are empty views when mhd is off)
+    .def_readwrite("Vs", &DataBlockHost::Vs)
+    .def_readwrite("Ve", &DataBlockHost::Ve)
+    .def_readwrite("J", &DataBlockHost::J)
+    .def_readwrite("Ex1", &DataBlockHost::Ex1)
+    .def_readwrite("Ex2", &DataBlockHost::Ex2)
+    .def_readwrite("Ex3", &DataBlockHost::Ex3)
     .def_readwrite("xbeg", &DataBlockHost::xbeg)
     .def_readwrite("xend", &DataBlockHost::xend)
     .def_readwrite("gbeg", &DataBlockHost::gbeg)
@@ -229,19 +228,18 @@ PYBIND11_EMBEDDED_MODULE(pydefix, m) {
     m.attr("VX2") = VX2;
     m.attr("VX3") = VX3;
     m.attr("PRS") = PRS;
-    #if MHD == YES
-      m.attr("BX1") = BX1;
-      m.attr("BX2") = BX2;
-      m.attr("BX3") = BX3;
-      D_EXPAND(
-        m.attr("BX1s") = BX1s; ,
-        m.attr("BX2s") = BX2s; ,
-        m.attr("BX3s") = BX3s; )
-      #ifdef EVOLVE_VECTOR_POTENTIAL
-        m.attr("AX1e") = AX1e;
-        m.attr("AX2e") = AX2e;
-        m.attr("AX3e") = AX3e;
-      #endif
+    // Fixed field slots: always exposed (constexpr indices, valid for every physics)
+    m.attr("BX1") = BX1;
+    m.attr("BX2") = BX2;
+    m.attr("BX3") = BX3;
+    D_EXPAND(
+      m.attr("BX1s") = BX1s; ,
+      m.attr("BX2s") = BX2s; ,
+      m.attr("BX3s") = BX3s; )
+    #ifdef EVOLVE_VECTOR_POTENTIAL
+      m.attr("AX1e") = AX1e;
+      m.attr("AX2e") = AX2e;
+      m.attr("AX3e") = AX3e;
     #endif
     m.attr("IDIR") = IDIR;
     m.attr("JDIR") = JDIR;

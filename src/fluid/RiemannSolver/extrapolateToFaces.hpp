@@ -36,6 +36,7 @@ class ExtrapolateToFaces {
  public:
   explicit ExtrapolateToFaces(RiemannSolver<Phys> *rSolver):
           Vc(rSolver->hydro->Vc),
+          physics(rSolver->physics),
           dx(rSolver->hydro->data->dx[dir]),
           shockFlattening(rSolver->haveShockFlattening),
           isRegularGrid(rSolver->hydro->data->mygrid->isRegularCartesian) {
@@ -87,7 +88,7 @@ class ExtrapolateToFaces {
     constexpr int ioffset = (dir==IDIR ? 1 : 0);
     constexpr int joffset = (dir==JDIR ? 1 : 0);
     constexpr int koffset = (dir==KDIR ? 1 : 0);
-    for(int nv = 0 ; nv < Phys::nvar ; nv++) {
+    for(int nv = 0 ; nv < physics.nvar ; nv++) {
       if constexpr(order == 1) {
         vL[nv] = Vc(nv,k-koffset,j-joffset,i-ioffset);
         vR[nv] = Vc(nv,k,j,i);
@@ -206,7 +207,7 @@ class ExtrapolateToFaces {
               vL[nv] = Vc(nv,k-koffset,j-joffset,i-ioffset) + HALF_F*dv;
             }
           }
-          if constexpr(Phys::pressure) {
+          if(physics.haveEnergy) {
             if(nv==PRS) {
               // If face element is negative, revert to minmod
               if(vL[nv] <= 0.0) {
@@ -241,7 +242,7 @@ class ExtrapolateToFaces {
               vR[nv] = Vc(nv,k,j,i) - HALF_F*dv;
             }
           }
-          if constexpr(Phys::pressure) {
+          if(physics.haveEnergy) {
             if(nv==PRS) {
               // If face element is negative, revert to vanleer
               if(vR[nv] <= 0.0) {
@@ -270,7 +271,7 @@ class ExtrapolateToFaces {
               vr = v0+HALF_F*dv;
             }
           }
-          if constexpr(Phys::pressure) {
+          if(physics.haveEnergy) {
             if(nv==PRS) {
               // If face element is negative, revert to vanleer
               if(vr <= 0.0) {
@@ -299,7 +300,7 @@ class ExtrapolateToFaces {
               vl = v0-HALF_F*dv;
             }
           }
-          if constexpr(Phys::pressure) {
+          if(physics.haveEnergy) {
             if(nv==PRS) {
               // If face element is negative, revert to vanleer
               if(vl <= 0.0) {
@@ -315,6 +316,7 @@ class ExtrapolateToFaces {
   }
 
   IdefixArray4D<real> Vc;
+  Physics physics;
   IdefixArray1D<real> dx;
   IdefixArray3D<FlagShock> flags;
 

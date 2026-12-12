@@ -40,6 +40,7 @@ void AmbipolarFunction(DataBlock &data, real t, IdefixArray3D<real> &xAin ) {
 // User-defined boundaries
 void UserdefBoundary(Hydro *hydro, int dir, BoundarySide side, real t) {
     auto *data = hydro->data;
+    const bool haveEnergy = data->hydro->physics.haveEnergy;
     if( (dir==IDIR) && (side == left)) {
         IdefixArray4D<real> Vc = hydro->Vc;
         IdefixArray4D<real> Vs = hydro->Vs;
@@ -51,9 +52,9 @@ void UserdefBoundary(Hydro *hydro, int dir, BoundarySide side, real t) {
           0, ighost,
                     KOKKOS_LAMBDA (int k, int j, int i) {
                         Vc(RHO,k,j,i) = Vc(RHO,k,j,ighost);
-                        #if HAVE_ENERGY
+                        if(haveEnergy) {
                         Vc(PRS,k,j,i) = Vc(PRS,k,j,ighost);
-                        #endif
+                        }
                         Vc(VX1,k,j,i) = Vc(VX1,k,j,ighost);
                         Vc(VX2,k,j,i) = Vc(VX2,k,j,ighost);
                         Vc(BX2,k,j,i) = Vc(BX2,k,j,ighost);
@@ -75,9 +76,9 @@ void UserdefBoundary(Hydro *hydro, int dir, BoundarySide side, real t) {
           data->end[IDIR], data->np_tot[IDIR],
                         KOKKOS_LAMBDA (int k, int j, int i) {
                                 Vc(RHO,k,j,i) = Vc(RHO,k,j,2*ighost-i+1);
-                                #if HAVE_ENERGY
+                                if(haveEnergy) {
                                 Vc(PRS,k,j,i) = Vc(PRS,k,j,2*ighost-i+1);
-                                #endif
+                                }
                                 Vc(VX1,k,j,i) = -Vc(VX1,k,j,2*ighost-i+1);
                                 Vc(VX2,k,j,i) = Vc(VX2,k,j,2*ighost-i+1);
                                 Vc(BX2,k,j,i) = Vc(BX2,k,j,2*ighost-i+1);
@@ -168,9 +169,9 @@ void Setup::InitFlow(DataBlock &data) {
         for(int j = 0; j < d.np_tot[JDIR] ; j++) {
             for(int i = 0; i < d.np_tot[IDIR] ; i++) {
                 d.Vc(RHO,k,j,i) = 1.0;
-#if HAVE_ENERGY
+if(d.physics.haveEnergy) {
                 d.Vc(PRS,k,j,i) = 1.0;
-#endif
+}
                 d.Vc(VX1,k,j,i) = vin;
                 d.Vc(VX2,k,j,i) = 0.0;
                 d.Vc(BX1,k,j,i) = B0*cos(theta);

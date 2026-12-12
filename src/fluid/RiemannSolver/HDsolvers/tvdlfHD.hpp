@@ -27,6 +27,7 @@
 template <typename Phys>
 template<const int DIR>
 void RiemannSolver<Phys>::TvdlfHD(IdefixArray4D<real> &Flux) {
+  [[maybe_unused]] const Physics &physics = this->physics;
   idfx::pushRegion("RiemannSolver::TVDLF_Solver");
 
   constexpr int ioffset = (DIR==IDIR) ? 1 : 0;
@@ -52,17 +53,17 @@ void RiemannSolver<Phys>::TvdlfHD(IdefixArray4D<real> &Flux) {
       constexpr int Xn = DIR+MX1;
 
       // Primitive variables
-      real vL[Phys::nvar];
-      real vR[Phys::nvar];
-      real vRL[Phys::nvar];
+      real vL[NVAR_MAX];
+      real vR[NVAR_MAX];
+      real vRL[NVAR_MAX];
 
       // Conservative variables
-      real uL[Phys::nvar];
-      real uR[Phys::nvar];
+      real uL[NVAR_MAX];
+      real uR[NVAR_MAX];
 
       // Flux (left and right)
-      real fluxL[Phys::nvar];
-      real fluxR[Phys::nvar];
+      real fluxL[NVAR_MAX];
+      real fluxR[NVAR_MAX];
 
       // Signal speeds
       real cRL, cmax;
@@ -71,31 +72,31 @@ void RiemannSolver<Phys>::TvdlfHD(IdefixArray4D<real> &Flux) {
       extrapol.ExtrapolatePrimVar(i, j, k, vL, vR);
 
 #pragma unroll
-      for(int nv = 0 ; nv < Phys::nvar; nv++) {
+      for(int nv = 0 ; nv < NVAR_MAX; nv++) {
         vRL[nv] = HALF_F*(vL[nv]+vR[nv]);
       }
 
       // 2-- Get the wave speed
-#if HAVE_ENERGY
+if( physics.haveEnergy) {
       cRL = std::sqrt(eos.GetGamma(vRL[PRS],vRL[RHO])*(vRL[PRS]/vRL[RHO]));
-#else
+} else {
       cRL = HALF_F*(eos.GetWaveSpeed(k,j,i)
                    +eos.GetWaveSpeed(k-koffset,j-joffset,i-ioffset));
-#endif
+}
       cmax = FMAX(FABS(vRL[Xn]+cRL),FABS(vRL[Xn]-cRL));
 
 
       // 3-- Compute the conservative variables
-      K_PrimToCons<Phys>(uL, vL, &eos);
-      K_PrimToCons<Phys>(uR, vR, &eos);
+      K_PrimToCons<Phys>(uL, vL, &eos, physics);
+      K_PrimToCons<Phys>(uR, vR, &eos, physics);
 
       // 4-- Compute the left and right fluxes
-      K_Flux<Phys,DIR>(fluxL, vL, uL, cRL*cRL);
-      K_Flux<Phys,DIR>(fluxR, vR, uR, cRL*cRL);
+      K_Flux<Phys,DIR>(fluxL, vL, uL, cRL*cRL, physics);
+      K_Flux<Phys,DIR>(fluxR, vR, uR, cRL*cRL, physics);
 
       // 5-- Compute the flux from the left and right states
 #pragma unroll
-      for(int nv = 0 ; nv < Phys::nvar; nv++) {
+      for(int nv = 0 ; nv < NVAR_MAX; nv++) {
         Flux(nv,k,j,i) = HALF_F*(fluxL[nv]+fluxR[nv] - cmax*(uR[nv]-uL[nv]));
       }
 

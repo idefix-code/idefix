@@ -46,9 +46,9 @@ void Setup::InitFlow(DataBlock &data) {
                 d.Vc(VX1,k,j,i) = (d.x[JDIR](j) > yInterface) ? ONE_F : -ONE_F; ,\
                 d.Vc(VX2,k,j,i) = ZERO_F; ,\
                 d.Vc(VX3,k,j,i) = ZERO_F; )
-#if HAVE_ENERGY
+if(d.physics.haveEnergy) {
                 d.Vc(PRS,k,j,i) = ONE_F;
-#endif
+}
 
             }
         }

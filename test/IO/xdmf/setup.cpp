@@ -62,8 +62,8 @@ void Setup::InitFlow(DataBlock &data) {
                                     cos(2.0*M_PI*yl) + cos(4.0*M_PI*xl)/2.0);
 
                 if(haveTracer) {
-                  d.Vc(TRG  ,k,j,i) = x>0.5?  1.0:0.0;
-                  d.Vc(TRG+1,k,j,i) = z>0.5?  1.0:0.0;
+                  d.Vc(d.physics.nvar  ,k,j,i) = x>0.5?  1.0:0.0;
+                  d.Vc(d.physics.nvar+1,k,j,i) = z>0.5?  1.0:0.0;
                 }
             }
         }

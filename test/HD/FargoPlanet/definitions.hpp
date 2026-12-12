@@ -14,6 +14,4 @@
 
 #define     DIMENSIONS      2
 
-#define     ISOTHERMAL
-
 #define     GEOMETRY        POLAR

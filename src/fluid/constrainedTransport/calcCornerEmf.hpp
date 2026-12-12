@@ -24,8 +24,7 @@ template<typename Phys>
 void ConstrainedTransport<Phys>::CalcCornerEMF(real t) {
   idfx::pushRegion("ConstrainedTransport::CalcCornerEMF");
 
-#if MHD == YES && DIMENSIONS >= 2
-
+if( physics.mhd && DIMENSIONS >= 2) {
   if(averaging==arithmetic) {
     CalcArithmeticAverage();
   }
@@ -40,8 +39,7 @@ void ConstrainedTransport<Phys>::CalcCornerEMF(real t) {
   if(averaging==uct_hll || averaging==uct_hlld) {
     CalcRiemannAverage();
   }
-
-#endif // MHD
+}
 
   idfx::popRegion();
 }
@@ -51,6 +49,7 @@ void ConstrainedTransport<Phys>::CalcCornerEMF(real t) {
 // Compute Corner EMFs from arithmetic averages
 template<typename Phys>
 void ConstrainedTransport<Phys>::CalcArithmeticAverage() {
+  [[maybe_unused]] const Physics &physics = this->physics;
   idfx::pushRegion("ConstrainedTransport::CalcCornerEMF");
 
   // Corned EMFs
@@ -66,8 +65,7 @@ void ConstrainedTransport<Phys>::CalcArithmeticAverage() {
   IdefixArray3D<real> ezi = this->ezi;
   IdefixArray3D<real> ezj = this->ezj;
 
-  #if MHD == YES && DIMENSIONS >= 2
-
+  if( physics.mhd && DIMENSIONS >= 2) {
   idefix_for("CalcArithmeticAverage",
             data->beg[KDIR],data->end[KDIR]+KOFFSET,
             data->beg[JDIR],data->end[JDIR]+JOFFSET,
@@ -85,13 +83,14 @@ void ConstrainedTransport<Phys>::CalcArithmeticAverage() {
       ez(k,j,i) = w * (TWO_F*ezi(k,j,i) + ezj(k,j,i) + ezj(k,j,i-1));
     #endif
     });
-#endif // MHD
+}
 
   idfx::popRegion();
 }
 
 template<typename Phys>
 void ConstrainedTransport<Phys>::CalcCellCenteredEMF() {
+  [[maybe_unused]] const Physics &physics = this->physics;
   idfx::pushRegion("ConstrainedTransport::CalcCellCenteredEMF");
   IdefixArray4D<real> Vc = hydro->Vc;
     // cell-centered EMFs
@@ -99,7 +98,7 @@ void ConstrainedTransport<Phys>::CalcCellCenteredEMF() {
   IdefixArray3D<real> Ex2 = this->Ex2;
   IdefixArray3D<real> Ex3 = this->Ex3;
 
-#if MHD == YES && DIMENSIONS >= 2
+if( physics.mhd && DIMENSIONS >= 2) {
   idefix_for("CalcCenterEMF",
             0,data->np_tot[KDIR],
             0,data->np_tot[JDIR],
@@ -128,14 +127,14 @@ void ConstrainedTransport<Phys>::CalcCellCenteredEMF() {
       Ex3(k,j,i) = (vx2*Bx1 - vx1*Bx2);
     }
   );
-
-#endif // MHD
+}
 
   idfx::popRegion();
 }
 
 template<typename Phys>
 void ConstrainedTransport<Phys>::CalcUCT0Average() {
+  [[maybe_unused]] const Physics &physics = this->physics;
   idfx::pushRegion("ConstrainedTransport::CalcUCT0Average");
     // Corned EMFs
   IdefixArray3D<real> ex = this->ex;
@@ -155,7 +154,7 @@ void ConstrainedTransport<Phys>::CalcUCT0Average() {
   IdefixArray3D<real> Ex2 = this->Ex2;
   IdefixArray3D<real> Ex3 = this->Ex3;
 
-#if MHD == YES && DIMENSIONS >= 2
+if( physics.mhd && DIMENSIONS >= 2) {
   idefix_for("CalcUCT0FaceCentered",
               data->beg[KDIR]-KOFFSET,data->end[KDIR]+KOFFSET,
               data->beg[JDIR]-JOFFSET,data->end[JDIR]+JOFFSET,
@@ -198,12 +197,13 @@ void ConstrainedTransport<Phys>::CalcUCT0Average() {
     #endif
     }
   );
-#endif
+}
   idfx::popRegion();
 }
 
 template<typename Phys>
 void ConstrainedTransport<Phys>::CalcContactAverage() {
+  [[maybe_unused]] const Physics &physics = this->physics;
   idfx::pushRegion("ConstrainedTransport::CalcContactAverage");
         // Corned EMFs
   IdefixArray3D<real> ex = this->ex;
@@ -228,8 +228,7 @@ void ConstrainedTransport<Phys>::CalcContactAverage() {
   IdefixArray3D<real> wsy = this->svy;
   IdefixArray3D<real> wsz = this->svz;
 
-#if MHD == YES && DIMENSIONS >= 2
-
+if( physics.mhd && DIMENSIONS >= 2) {
   idefix_for("EMF_Integrate_to_Corner",
             data->beg[KDIR],data->end[KDIR]+KOFFSET,
             data->beg[JDIR],data->end[JDIR]+JOFFSET,
@@ -416,8 +415,7 @@ void ConstrainedTransport<Phys>::CalcContactAverage() {
   #undef DEZ_DXM
   #undef DEZ_DYM
   */
-
-#endif // MHD
+}
   idfx::popRegion();
 }
 #endif // FLUID_CONSTRAINEDTRANSPORT_CALCCORNEREMF_HPP_

@@ -22,9 +22,10 @@
 template<typename Phys>
 template <int dir>
 void Fluid<Phys>::AddNonIdealMHDFlux(const real t) {
+  [[maybe_unused]] const Physics &physics = this->physics;
   idfx::pushRegion("Fluid::addNonIdealMHDFlux");
 
-  if constexpr(Phys::mhd) {
+  if(physics.mhd) {
     int ioffset,joffset,koffset;
     IdefixArray4D<real> Flux = this->FluxRiemann[dir];
     IdefixArray4D<real> Vc   = this->Vc;
@@ -139,11 +140,11 @@ void Fluid<Phys>::AddNonIdealMHDFlux(const real t) {
               Flux(BX3,k,j,i) +=   eta * Jx2;
             #endif
 
-            #if HAVE_ENERGY
+            if( physics.haveEnergy) {
               Flux(ENG,k,j,i) += EXPAND( ZERO_F            ,
                                         - Bx2 * eta * Jx3  ,
                                         + Bx3 * eta * Jx2  );
-            #endif
+            }
 
             locdmax += eta;
           }
@@ -166,11 +167,11 @@ void Fluid<Phys>::AddNonIdealMHDFlux(const real t) {
               Flux(BX3,k,j,i) += Fx3;
             #endif
 
-            #if HAVE_ENERGY
+            if( physics.haveEnergy) {
               Flux(ENG,k,j,i) += EXPAND( ZERO_F      ,
                                         + Bx2 * Fx2  ,
                                         + Bx3 * Fx3  );
-            #endif
+            }
 
             locdmax += xA*BdotB;
           }
@@ -199,11 +200,11 @@ void Fluid<Phys>::AddNonIdealMHDFlux(const real t) {
               Flux(BX3,k,j,i) += - eta * Jx1;
             #endif
 
-            #if HAVE_ENERGY
+            if( physics.haveEnergy) {
               Flux(ENG,k,j,i) += EXPAND( Bx1 * eta * Jx3   ,
                                                           ,
                                         - Bx3 * eta * Jx1  );
-            #endif
+            }
             locdmax += eta;
           }
 
@@ -229,11 +230,11 @@ void Fluid<Phys>::AddNonIdealMHDFlux(const real t) {
               Flux(BX3,k,j,i) += Fx3;
             #endif
 
-            #if HAVE_ENERGY
+            if( physics.haveEnergy) {
               Flux(ENG,k,j,i) += EXPAND( + Bx1 * Fx1  ,
                                         + ZERO_F     ,
                                         + Bx3 * Fx3  );
-            #endif
+            }
 
             locdmax += xA*BdotB;
           }
@@ -257,9 +258,9 @@ void Fluid<Phys>::AddNonIdealMHDFlux(const real t) {
             //Flux(BX1,k,j,i) += -eta * Jx2;
             //Flux(BX2,k,j,i) += eta * Jx1;
 
-            #if HAVE_ENERGY
+            if( physics.haveEnergy) {
               Flux(ENG,k,j,i) += - Bx1 * eta * Jx2 + Bx2 * eta * Jx1;
-            #endif
+            }
             locdmax += eta;
           }
 
@@ -278,9 +279,9 @@ void Fluid<Phys>::AddNonIdealMHDFlux(const real t) {
             //Flux(BX1,k,j,i) += Fx1;
             //Flux(BX2,k,j,i) += Fx2;
 
-            #if HAVE_ENERGY
+            if( physics.haveEnergy) {
               Flux(ENG,k,j,i) += Bx1 * Fx1  + Bx2 * Fx2;
-            #endif
+            }
 
             locdmax += xA*BdotB;
           }
@@ -292,4 +293,4 @@ void Fluid<Phys>::AddNonIdealMHDFlux(const real t) {
   idfx::popRegion();
 }
 
-#endif // FLUID_ADDNONIDEALMHDFLUX_HPP_
+#endif  // FLUID_ADDNONIDEALMHDFLUX_HPP_

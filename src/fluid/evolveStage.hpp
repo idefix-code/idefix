@@ -46,6 +46,7 @@ void Fluid<Phys>::LoopDir(const real t, const real dt) {
 // Evolve one step forward in time of hydro
 template<typename Phys>
 void Fluid<Phys>::EvolveStage(const real t, const real dt) {
+  [[maybe_unused]] const Physics &physics = this->physics;
   idfx::pushRegion("Fluid_"+prefix+"::EvolveStage");
   // Compute current when needed
   if(needExplicitCurrent) CalcCurrent();
@@ -57,12 +58,12 @@ void Fluid<Phys>::EvolveStage(const real t, const real dt) {
       IDEFIX_ERROR("No user-defined Hall diffusivity function has been enrolled");
   }
 
-  if constexpr(Phys::eos) {
+  if(physics.hasEos) {
     eos->Refresh(*data, t);
   }
 
   // Compute userfunc opacities
-  if constexpr(Phys::radiation) {
+  if(physics.radiation) {
     if (haveUserfuncKappa) {
       kappaFunc(*data,kappapArr,kapparArr);
     }
@@ -91,11 +92,11 @@ void Fluid<Phys>::EvolveStage(const real t, const real dt) {
   }
 
   // Step 6: add radiation source terms
-  if constexpr(Phys::radiation) {
+  if(physics.radiation) {
     radsource->AddRadSource(dt);
   }
 
-  if constexpr(Phys::mhd) {
+  if(physics.mhd) {
     #if DIMENSIONS >= 2
       // Compute the field evolution according to CT
       emf->CalcCornerEMF(t);

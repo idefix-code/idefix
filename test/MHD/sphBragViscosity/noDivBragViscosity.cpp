@@ -137,6 +137,7 @@ void BragViscosity::EnrollBragViscousDiffusivity(DiffusivityFunc myFunc) {
 // Associated source terms, present in non-cartesian geometry are also computed
 // and stored in this->viscSrc for later use (in calcRhs).
 void BragViscosity::AddBragViscousFlux(int dir, const real t, const IdefixArray4D<real> &Flux) {
+  const bool haveEnergy = physics.haveEnergy;
   idfx::pushRegion("BragViscosity::AddBragViscousFlux");
   IdefixArray4D<real> Vc = this->Vc;
   IdefixArray4D<real> Vs = this->Vs;
@@ -487,11 +488,11 @@ void BragViscosity::AddBragViscousFlux(int dir, const real t, const IdefixArray4
                 Flux(MX2, k, j, i) -= tau_xy; ,
                 Flux(MX3, k, j, i) -= tau_xz; )
 
-        #if HAVE_ENERGY
+        if(haveEnergy) {
         Flux(ENG, k, j, i) -= EXPAND(   0.5*(Vc(VX1,k,j,i) + Vc(VX1,k,j,i-1))*tau_xx  ,
                                       + 0.5*(Vc(VX2,k,j,i) + Vc(VX2,k,j,i-1))*tau_xy  ,
                                       + 0.5*(Vc(VX3,k,j,i) + Vc(VX3,k,j,i-1))*tau_xz);
-        #endif
+        }
 
         real locdmax = etaBrag/(0.5*(Vc(RHO,k,j,i)+Vc(RHO,k,j,i-1)));
         dMax(k,j,i) = FMAX(dMax(k,j,i),locdmax);
@@ -685,11 +686,11 @@ void BragViscosity::AddBragViscousFlux(int dir, const real t, const IdefixArray4
                 Flux(MX2, k, j, i) -= tau_yy; ,
                 Flux(MX3, k, j, i) -= tau_yz; )
 
-        #if HAVE_ENERGY
+        if(haveEnergy) {
         Flux(ENG, k, j, i) -= EXPAND(   0.5*(Vc(VX1,k,j,i) + Vc(VX1,k,j-1,i))*tau_xy  ,
                                       + 0.5*(Vc(VX2,k,j,i) + Vc(VX2,k,j-1,i))*tau_yy  ,
                                       + 0.5*(Vc(VX3,k,j,i) + Vc(VX3,k,j-1,i))*tau_yz);
-        #endif
+        }
 
         real locdmax = etaBrag/(0.5*(Vc(RHO,k,j,i)+Vc(RHO,k,j-1,i)));
         dMax(k,j,i) = FMAX(dMax(k,j,i),locdmax);
@@ -841,11 +842,11 @@ void BragViscosity::AddBragViscousFlux(int dir, const real t, const IdefixArray4
                 Flux(MX2, k, j, i) -= tau_yz; ,
                 Flux(MX3, k, j, i) -= tau_zz; )
 
-        #if HAVE_ENERGY
+        if(haveEnergy) {
         Flux(ENG, k, j, i) -= EXPAND(   0.5*(Vc(VX1,k,j,i) + Vc(VX1,k-1,j,i))*tau_xz  ,
                                       + 0.5*(Vc(VX2,k,j,i) + Vc(VX2,k-1,j,i))*tau_yz  ,
                                       + 0.5*(Vc(VX3,k,j,i) + Vc(VX3,k-1,j,i))*tau_zz);
-        #endif
+        }
 
         real locdmax = etaBrag/(0.5*(Vc(RHO,k,j,i)+Vc(RHO,k-1,j,i)));
         dMax(k,j,i) = FMAX(dMax(k,j,i),locdmax);

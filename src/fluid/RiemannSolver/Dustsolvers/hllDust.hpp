@@ -25,6 +25,7 @@
 template <typename Phys>
 template<const int DIR>
 void RiemannSolver<Phys>::HllDust(IdefixArray4D<real> &Flux) {
+  [[maybe_unused]] const Physics &physics = this->physics;
   idfx::pushRegion("RiemannSolver::HLL_Dust");
 
   constexpr int ioffset = (DIR==IDIR) ? 1 : 0;
@@ -49,16 +50,16 @@ void RiemannSolver<Phys>::HllDust(IdefixArray4D<real> &Flux) {
       constexpr int Xn = DIR+MX1;
 
       // Primitive variables
-      real vL[Phys::nvar];
-      real vR[Phys::nvar];
+      real vL[NVAR_MAX];
+      real vR[NVAR_MAX];
 
       // Conservative variables
-      real uL[Phys::nvar];
-      real uR[Phys::nvar];
+      real uL[NVAR_MAX];
+      real uR[NVAR_MAX];
 
       // Flux (left and right)
-      real fluxL[Phys::nvar];
-      real fluxR[Phys::nvar];
+      real fluxL[NVAR_MAX];
+      real fluxR[NVAR_MAX];
 
 
       // 1-- Store the primitive variables on the left, right, and averaged states
@@ -72,22 +73,22 @@ void RiemannSolver<Phys>::HllDust(IdefixArray4D<real> &Flux) {
       real cmax  = FMAX(FABS(SL), FABS(SR));
 
       // 3-- Compute the conservative variables: do this by extrapolation
-      K_PrimToCons<Phys>(uL, vL, NULL); // Set gamma to 0 implicitly
-      K_PrimToCons<Phys>(uR, vR, NULL);
+      K_PrimToCons<Phys>(uL, vL, NULL, physics); // Set gamma to 0 implicitly
+      K_PrimToCons<Phys>(uR, vR, NULL, physics);
 
       // 4-- Compute the left and right fluxes (wave speed is null)
-      K_Flux<Phys,DIR>(fluxL, vL, uL, 0);
-      K_Flux<Phys,DIR>(fluxR, vR, uR, 0);
+      K_Flux<Phys,DIR>(fluxL, vL, uL, 0, physics);
+      K_Flux<Phys,DIR>(fluxR, vR, uR, 0, physics);
 
       // 5-- Compute the flux from the left and right states
       if (SL > 0) {
 #pragma unroll
-        for (int nv = 0 ; nv < Phys::nvar; nv++) {
+        for (int nv = 0 ; nv < NVAR_MAX; nv++) {
           Flux(nv,k,j,i) = fluxL[nv];
         }
       } else if (SR < 0) {
 #pragma unroll
-        for (int nv = 0 ; nv < Phys::nvar; nv++) {
+        for (int nv = 0 ; nv < NVAR_MAX; nv++) {
           Flux(nv,k,j,i) = fluxR[nv];
         }
       } else {
@@ -96,7 +97,7 @@ void RiemannSolver<Phys>::HllDust(IdefixArray4D<real> &Flux) {
           dS = SMALL_NUMBER;
         }
 #pragma unroll
-        for(int nv = 0 ; nv < Phys::nvar; nv++) {
+        for(int nv = 0 ; nv < NVAR_MAX; nv++) {
           Flux(nv,k,j,i) = SL*SR*uR[nv] - SL*SR*uL[nv] + SR*fluxL[nv] - SL*fluxR[nv];
           Flux(nv,k,j,i) /= dS;
         }

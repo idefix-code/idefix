@@ -78,9 +78,9 @@ void Setup::InitFlow(DataBlock &data) {
                 d.Vc(VX1,k,j,i) = 0.01*sin(2.0*M_PI*d.x[IDIR](i));
                 d.dustVc[0](VX1,k,j,i) = 0.0;
 
-#if HAVE_ENERGY
+if(d.physics.haveEnergy) {
                 d.Vc(PRS,k,j,i) = 1.0;
-#endif
+}
 
             }
         }

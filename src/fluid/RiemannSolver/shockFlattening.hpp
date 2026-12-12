@@ -32,6 +32,7 @@ class ShockFlattening {
   void FindShock();
 
   Fluid<Phys> *hydro;
+  Physics physics;  ///< runtime physics config (copied from the Fluid)
   EquationOfState *eos;
   IdefixArray3D<FlagShock> flagArray;
   bool isActive{false};
@@ -47,7 +48,10 @@ struct ShockFlattening_FindShockFunctor {
   //*****************************************************************
   // Functor constructor
   //*****************************************************************
+  Physics physics;
+
   explicit ShockFlattening_FindShockFunctor(ShockFlattening<Phys>  *sf) {
+    physics = sf->hydro->physics;
     flags = sf->flagArray;
     Vc = sf->hydro->Vc;
     smoothing = sf->smoothing;
@@ -62,7 +66,7 @@ struct ShockFlattening_FindShockFunctor {
       Ax3 = sf->hydro->data->A[KDIR];
       dV  = sf->hydro->data->dV;
     #endif
-    if constexpr(Phys::isothermal) {
+    if(physics.isothermal) {
       eos = *(sf->hydro->eos.get());
     }
   }
@@ -101,7 +105,7 @@ struct ShockFlattening_FindShockFunctor {
 
     if(divV<ZERO_F) {
       [[maybe_unused]] real pmin, gradP;
-      if constexpr(Phys::isothermal) {
+      if(physics.isothermal) {
         real cs = eos.GetWaveSpeed(k,j,i);
         pmin = Vc(RHO,k,j,i)*cs*cs;
         cs = eos.GetWaveSpeed(k,j,i+1);
@@ -135,7 +139,7 @@ struct ShockFlattening_FindShockFunctor {
 
           gradP += FABS(pR - pL);
         #endif
-      } else if constexpr(Phys::pressure) {
+      } else if(physics.haveEnergy) {
         pmin = Vc(PRS,k,j,i);
         pmin = FMIN(pmin,Vc(PRS,k,j,i+1));
         pmin = FMIN(pmin,Vc(PRS,k,j,i-1));
@@ -150,7 +154,7 @@ struct ShockFlattening_FindShockFunctor {
           pmin = FMIN(pmin,Vc(PRS,k-1,j,i));
           gradP += FABS(Vc(PRS,k+1,j,i) - Vc(PRS,k-1,j,i));
         #endif
-      } else if constexpr(Phys::radiation) {
+      } else if(physics.radiation) {
         pmin = Vc(ER,k,j,i);
         pmin = FMIN(pmin,Vc(ER,k,j,i+1));
         pmin = FMIN(pmin,Vc(ER,k,j,i-1));
@@ -166,7 +170,7 @@ struct ShockFlattening_FindShockFunctor {
           gradP += FABS(Vc(ER,k+1,j,i) - Vc(ER,k-1,j,i));
         #endif
       }
-      if constexpr(Phys::pressure || Phys::isothermal || Phys::radiation) {
+      if(physics.haveEnergy || physics.isothermal || physics.radiation) {
         if(gradP > smoothing*pmin) {
           flags(k,j,i) = FlagShock::Shock;
         }
@@ -178,6 +182,7 @@ struct ShockFlattening_FindShockFunctor {
 
 template<typename Phys>
 ShockFlattening<Phys>::ShockFlattening(Fluid<Phys> *h, real smoothing) {
+  physics = h->physics;
   hydro = h;
   flagArray = IdefixArray3D<FlagShock>("flagArray",h->data->np_tot[KDIR],
                                               h->data->np_tot[JDIR],

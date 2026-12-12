@@ -93,6 +93,7 @@ class RiemannSolver {
   IdefixArray4D<real> Vs;
   IdefixArray3D<real> cMax;
   Fluid<Phys>* hydro;
+  Physics physics;  ///< runtime physics config (copied from the Fluid)
   DataBlock *data;
 
   Solver mySolver;
@@ -114,6 +115,7 @@ RiemannSolver<Phys>::RiemannSolver(Input &input, Fluid<Phys>* hydro) : Vc{hydro-
                                       Vs{hydro->Vs},
                                       cMax{hydro->cMax},
                                       hydro{hydro},
+                                      physics{hydro->physics},
                                       data{hydro->data}
                                       {
   // read Solver from input file
@@ -139,38 +141,38 @@ RiemannSolver<Phys>::RiemannSolver(Input &input, Fluid<Phys>* hydro) : Vc{hydro-
   } else {
     std::string solverString = input.Get<std::string>(std::string(Phys::prefix),"solver",0);
     if (solverString.compare("tvdlf") == 0) {
-      if constexpr(Phys::mhd) {
+      if(physics.mhd) {
         mySolver = TVDLF_MHD;
       } else {
         mySolver = TVDLF;
       }
     } else if (solverString.compare("hll") == 0) {
-      if constexpr(Phys::mhd) {
+      if(physics.mhd) {
         mySolver = HLL_MHD;
       } else {
         mySolver = HLL;
       }
     } else if (solverString.compare("hlld") == 0) {
-      if constexpr(Phys::mhd) {
+      if(physics.mhd) {
       mySolver = HLLD_MHD;
       } else {
         IDEFIX_ERROR("hlld Riemann solver requires a MHD fluid");
       }
     } else if (solverString.compare("hllc") == 0) {
-      if constexpr(Phys::mhd) {
+      if(physics.mhd) {
         IDEFIX_ERROR("hllc Riemann solver requires a HD fluid");
       } else {
           mySolver = HLLC;
       }
     } else if (solverString.compare("roe") == 0) {
-      if constexpr(Phys::mhd) {
+      if(physics.mhd) {
         mySolver = ROE_MHD;
       } else {
         mySolver = ROE;
       }
     } else {
       std::stringstream msg;
-      if constexpr(Phys::mhd) {
+      if(physics.mhd) {
         msg << "Unknown MHD solver type " << solverString;
       } else {
         msg << "Unknown HD solver type " << solverString;

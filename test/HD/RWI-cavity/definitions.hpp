@@ -15,5 +15,3 @@
 #define     DIMENSIONS      2
 
 #define     GEOMETRY        POLAR
-
-#define     ISOTHERMAL

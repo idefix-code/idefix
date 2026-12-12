@@ -126,7 +126,7 @@ Fargo::Fargo(Input &input, int nmax, DataBlock *data) {
                                       ,end[JDIR]-beg[JDIR] + 2*nghost[JDIR]
                                       ,end[IDIR]-beg[IDIR] + 2*nghost[IDIR]);
 
-  #if MHD == YES
+  if( data->physics.mhd) {
     if(haveDomainDecomposition) {
       this->scrhVs = IdefixArray4D<real>("FargoVsScratchSpace",DIMENSIONS
                                           ,end[KDIR]-beg[KDIR] + 2*nghost[KDIR]+KOFFSET
@@ -139,7 +139,7 @@ Fargo::Fargo(Input &input, int nmax, DataBlock *data) {
       // we just make a reference to scrhVs
       this->scrhVs = data->hydro->Vs;
     }
-  #endif
+  }
   #ifdef WITH_MPI
     if(haveDomainDecomposition) {
       std::vector<int> vars;
@@ -151,11 +151,11 @@ Fargo::Fargo(Input &input, int nmax, DataBlock *data) {
       #elif GEOMETRY == SPHERICAL
         const int dirShift = KDIR;
       #endif
-      #if MHD == YES
+      if( data->physics.mhd) {
         this->mpiExchanger.Init(data->mygrid, dirShift, vars, this->nghost, data->np_int, true);
-      #else
+      } else {
         this->mpiExchanger.Init(data->mygrid, dirShift, vars, this->nghost, data->np_int, false);
-      #endif
+      }
     }
   #endif
 

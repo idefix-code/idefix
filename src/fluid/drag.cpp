@@ -16,6 +16,8 @@
 #include "physics.hpp"
 
 void Drag::AddDragForce(const real dt) {
+  // The energy feedback term concerns the gas: use the gas physics config
+  const Physics &physics = this->gasPhysics;
   idfx::pushRegion("Drag::AddDragForce");
 
   auto UcGas = this->UcGas;
@@ -45,14 +47,14 @@ void Drag::AddDragForce(const real dt) {
         UcDust(n,k,j,i) -= dp*dv;
         if(feedback) {
           UcGas(n,k,j,i) += dp*dv;
-          #if HAVE_ENERGY == 1
+          if( physics.haveEnergy) {
             // We add back the energy dissipated for the dust which is not accounted for
             // (since there is no energy equation for dust grains)
 
             // TODO(GL): this should be disabled in the case of a true multifluid system where
             // both fluids have a proper energy equation
             UcGas(ENG,k,j,i) += dp*dv*VcDust(n,k,j,i);
-          #endif
+          }
         } // feedback
       }
       // Cfl constraint
@@ -139,6 +141,8 @@ void Drag::NormalizeImplicitBackReaction(const real dt) {
 }
 
 void Drag::AddImplicitFluidMomentum(const real dt) {
+  // The energy feedback term concerns the gas: use the gas physics config
+  const Physics &physics = this->gasPhysics;
   idfx::pushRegion("AddImplicitFluidMomentum");
 
   auto UcGas = this->UcGas;
@@ -167,7 +171,7 @@ void Drag::AddImplicitFluidMomentum(const real dt) {
         UcDust(n,k,j,i) = (oldUc + dt * gamma * UcDust(RHO,k,j,i) * UcGas(n,k,j,i)) /
                           (1 + UcGas(RHO,k,j,i)*dt*gamma);
 
-        #if HAVE_ENERGY == 1
+        if( physics.haveEnergy) {
           real dp = UcDust(n,k,j,i) - oldUc;
 
           // We add back the energy dissipated for the dust which is not accounted for
@@ -176,7 +180,7 @@ void Drag::AddImplicitFluidMomentum(const real dt) {
           // TODO(GL): this should be disabled in the case of a true multifluid system where
           // both fluids have a proper energy equation
           if(feedback) UcGas(ENG,k,j,i) -= dp*VcDust(n,k,j,i);
-        #endif
+        }
       }
     });
   idfx::popRegion();
@@ -240,6 +244,7 @@ void GammaDrag::EnrollUserDrag(UserDefDragFunc func) {
 }
 
 GammaDrag::GammaDrag(Input &input, std::string BlockName, int instanceNumber, DataBlock *data) {
+  physics = data->physics;
   if(input.CheckEntry(BlockName,"drag")>=0) {
     std::string dragType = input.Get<std::string>(BlockName,"drag",0);
     if(dragType.compare("gamma") == 0) {

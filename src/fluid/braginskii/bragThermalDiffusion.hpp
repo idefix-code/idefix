@@ -33,6 +33,8 @@ template <typename Phys> class Fluid;
 class DataBlock;
 
 class BragThermalDiffusion {
+  Physics physics;  ///< runtime physics config
+
  public:
   template <typename Phys>
   BragThermalDiffusion(Input &, Grid &, Fluid<Phys> *);  // Initialisation
@@ -97,6 +99,7 @@ BragThermalDiffusion::BragThermalDiffusion(Input &input, Grid &grid, Fluid<Phys>
                             eos(hydroin->eos.get()),
                             data(hydroin->data),
                             status(hydroin->bragThermalDiffusionStatus) {
+  physics = hydroin->physics;
   idfx::pushRegion("BragThermalDiffusion::BragThermalDiffusion");
 
   if(input.CheckEntry("Hydro","bragTDiffusion")>=0) {
@@ -173,13 +176,13 @@ BragThermalDiffusion::BragThermalDiffusion(Input &input, Grid &grid, Fluid<Phys>
                    "in the .ini file");
   }
 
-  #ifndef MHD
+  if(!(physics.mhd)) {
     IDEFIX_ERROR("Braginskii Thermal diffusion requires MHD");
-  #endif
-  #ifdef ISOTHERMAL
+  }
+  if(physics.isothermal) {
     IDEFIX_ERROR("Braginskii Thermal diffusion is not compatible"
                  "with the ISOTHERMAL approximation");
-  #endif
+  }
 
   idfx::popRegion();
 }

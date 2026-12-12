@@ -27,6 +27,7 @@
 template <typename Phys>
 template<const int DIR>
 void RiemannSolver<Phys>::HllcHD(IdefixArray4D<real> &Flux) {
+  [[maybe_unused]] const Physics &physics = this->physics;
   idfx::pushRegion("RiemannSolver::HLLC_Solver");
 
   constexpr int ioffset = (DIR==IDIR) ? 1 : 0;
@@ -52,16 +53,16 @@ void RiemannSolver<Phys>::HllcHD(IdefixArray4D<real> &Flux) {
               constexpr int Xb = (DIR == KDIR ? MX2 : MX3);  )
 
       // Primitive variables
-      real vL[Phys::nvar];
-      real vR[Phys::nvar];
+      real vL[NVAR_MAX];
+      real vR[NVAR_MAX];
 
       // Conservative variables
-      real uL[Phys::nvar];
-      real uR[Phys::nvar];
+      real uL[NVAR_MAX];
+      real uR[NVAR_MAX];
 
       // Flux (left and right)
-      real fluxL[Phys::nvar];
-      real fluxR[Phys::nvar];
+      real fluxL[NVAR_MAX];
+      real fluxR[NVAR_MAX];
 
       // Signal speeds
       real cL, cR, cmax;
@@ -70,14 +71,14 @@ void RiemannSolver<Phys>::HllcHD(IdefixArray4D<real> &Flux) {
       extrapol.ExtrapolatePrimVar(i, j, k, vL, vR);
 
       // 2-- Get the wave speed
-      #if HAVE_ENERGY
+      if( physics.haveEnergy) {
         cL = std::sqrt(eos.GetGamma(vL[PRS],vL[RHO])*(vL[PRS]/vL[RHO]));
         cR = std::sqrt(eos.GetGamma(vR[PRS],vR[RHO])*(vR[PRS]/vR[RHO]));
-      #else
+      } else {
         cL = HALF_F*(eos.GetWaveSpeed(k,j,i)
                     +eos.GetWaveSpeed(k-koffset,j-joffset,i-ioffset));
         cR = cL;
-      #endif
+      }
 
       real cminL = vL[Xn] - cL;
       real cmaxL = vL[Xn] + cL;
@@ -91,31 +92,31 @@ void RiemannSolver<Phys>::HllcHD(IdefixArray4D<real> &Flux) {
       cmax  = FMAX(FABS(SL), FABS(SR));
 
       // 3-- Compute the conservative variables
-      K_PrimToCons<Phys>(uL, vL, &eos);
-      K_PrimToCons<Phys>(uR, vR, &eos);
+      K_PrimToCons<Phys>(uL, vL, &eos, physics);
+      K_PrimToCons<Phys>(uR, vR, &eos, physics);
 
       // 4-- Compute the left and right fluxes
-      K_Flux<Phys,DIR>(fluxL, vL, uL, cL*cL);
-      K_Flux<Phys,DIR>(fluxR, vR, uR, cR*cR);
+      K_Flux<Phys,DIR>(fluxL, vL, uL, cL*cL, physics);
+      K_Flux<Phys,DIR>(fluxR, vR, uR, cR*cR, physics);
 
       // 5-- Compute the flux from the left and right states
       if (SL > 0) {
 #pragma unroll
-        for (int nv = 0 ; nv < Phys::nvar; nv++) {
+        for (int nv = 0 ; nv < NVAR_MAX; nv++) {
           Flux(nv,k,j,i) = fluxL[nv];
         }
       } else if (SR < 0) {
 #pragma unroll
-        for (int nv = 0 ; nv < Phys::nvar; nv++) {
+        for (int nv = 0 ; nv < NVAR_MAX; nv++) {
           Flux(nv,k,j,i) = fluxR[nv];
         }
       } else {
-        real usL[Phys::nvar];
-        real usR[Phys::nvar];
+        real usL[NVAR_MAX];
+        real usR[NVAR_MAX];
         real vs;
 
-#if HAVE_ENERGY
-        real qL, qR, wL, wR;
+real qL, qR, wL, wR;
+if( physics.haveEnergy) {
         qL = vL[PRS] + uL[Xn]*(vL[Xn] - SL);
         qR = vR[PRS] + uR[Xn]*(vR[Xn] - SR);
 
@@ -137,7 +138,7 @@ void RiemannSolver<Phys>::HllcHD(IdefixArray4D<real> &Flux) {
 
         usL[ENG] *= usL[RHO];
         usR[ENG] *= usR[RHO];
-#else
+} else {
         real scrh = 1.0/(SR - SL);
         real rho  = (SR*uR[RHO] - SL*uL[RHO] - fluxR[RHO] + fluxL[RHO])*scrh;
         real mx   = (SR*uR[Xn] - SL*uL[Xn] - fluxR[Xn] + fluxL[Xn])*scrh;
@@ -151,17 +152,17 @@ void RiemannSolver<Phys>::HllcHD(IdefixArray4D<real> &Flux) {
         EXPAND(                                            ,
                 usL[Xt] = rho*vL[Xt]; usR[Xt] = rho*vR[Xt]; ,
                 usL[Xb] = rho*vL[Xb]; usR[Xb] = rho*vR[Xb];)
-#endif
+}
 
     // Compute the flux from the left and right states
         if (vs >= 0.0) {
 #pragma unroll
-          for(int nv = 0 ; nv < Phys::nvar; nv++) {
+          for(int nv = 0 ; nv < NVAR_MAX; nv++) {
             Flux(nv,k,j,i) = fluxL[nv] + SL*(usL[nv] - uL[nv]);
           }
         } else {
 #pragma unroll
-          for(int nv = 0 ; nv < Phys::nvar; nv++) {
+          for(int nv = 0 ; nv < NVAR_MAX; nv++) {
             Flux(nv,k,j,i) = fluxR[nv] + SR*(usR[nv] - uR[nv]);
           }
         }

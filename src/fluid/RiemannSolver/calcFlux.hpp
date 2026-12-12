@@ -15,12 +15,10 @@
 #ifndef FLUID_RIEMANNSOLVER_CALCFLUX_HPP_
 #define FLUID_RIEMANNSOLVER_CALCFLUX_HPP_
 
-#if MHD == YES
 #include "hlldMHD.hpp"
 #include "hllMHD.hpp"
 #include "roeMHD.hpp"
 #include "tvdlfMHD.hpp"
-#endif
 
 #include "hllcHD.hpp"
 #include "hllHD.hpp"
@@ -37,6 +35,7 @@
 template <typename Phys>
 template <int dir>
 void RiemannSolver<Phys>::CalcFlux(IdefixArray4D<real> &flux) {
+  [[maybe_unused]] const Physics &physics = this->physics;
   idfx::pushRegion("RiemannSolver::CalcFlux");
   if constexpr(dir == IDIR) {
     // enable shock flattening
@@ -46,7 +45,7 @@ void RiemannSolver<Phys>::CalcFlux(IdefixArray4D<real> &flux) {
     }
   }
 
-  if constexpr(Phys::mhd) {
+  if(physics.mhd) {
     switch (mySolver) {
       case TVDLF_MHD:
         TvdlfMHD<dir>(flux);

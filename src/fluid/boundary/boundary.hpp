@@ -141,7 +141,8 @@ class Boundary {
 
  private:
   friend class Axis;
-  Fluid<Phys> *fluid;    // pointer to parent hydro object
+  Fluid<Phys> *fluid;
+  Physics physics;  ///< runtime physics config (copied from the Fluid)    // pointer to parent hydro object
   DataBlock *data;  // pointer to parent datablock
   int nVar;         // # of variables involved in the boundary conditions
 };
@@ -151,12 +152,13 @@ class Boundary {
 
 template<typename Phys>
 Boundary<Phys>::Boundary(Fluid<Phys>* fluid) {
+  physics = fluid->physics;
   idfx::pushRegion("Boundary::Boundary");
   this->fluid = fluid;
   this->data = fluid->data;
   this->Vc = fluid->Vc;
   this->Vs = fluid->Vs;
-  this->nVar = Phys::nvar;
+  this->nVar = physics.nvar;
   if(fluid->haveTracer) this->nVar += fluid->nTracer;
 
   // Do we have to take care of the axis?
@@ -229,7 +231,7 @@ Boundary<Phys>::Boundary(Fluid<Phys>* fluid) {
   // This is required since we skip some of the variables in Vc to limit the amount of data
   // being exchanged
   int mapNVars = nVar;
-  if(Phys::mhd) mapNVars -= DIMENSIONS;
+  if(physics.mhd) mapNVars -= DIMENSIONS;
 
   std::vector<int> mapVars;
 
@@ -238,7 +240,7 @@ Boundary<Phys>::Boundary(Fluid<Phys>* fluid) {
   for(int n = 0 ; n < mapNVars ; n++) {
     mapVars.push_back(ntarget);
     ntarget++;
-    if(Phys::mhd) {
+    if(physics.mhd) {
       // Skip centered field components if they are also defined in Vs
       #if DIMENSIONS >= 1
         if(ntarget==BX1) ntarget++;
@@ -253,7 +255,7 @@ Boundary<Phys>::Boundary(Fluid<Phys>* fluid) {
   }
 
   mpi.Init(data->mygrid, mapVars, data->nghost, data->np_int,
-           data->lbound, data->rbound, Phys::mhd);
+           data->lbound, data->rbound, physics.mhd);
 
 #endif // MPI
   idfx::popRegion();
@@ -306,6 +308,7 @@ void Boundary<Phys>::EnforceFluxBoundaries(int dir,const real t) {
 
 template<typename Phys>
 void Boundary<Phys>::SetBoundaries(real t) {
+  [[maybe_unused]] const Physics &physics = this->physics;
   idfx::pushRegion("Boundary::SetBoundaries");
   // set internal boundary conditions
   if(haveInternalBoundary) {
@@ -335,13 +338,13 @@ void Boundary<Phys>::SetBoundaries(real t) {
     }
     #endif
     EnforceBoundaryDir(t, dir);
-    if constexpr(Phys::mhd) {
+    if(physics.mhd) {
       // Reconstruct the normal field component when using CT
       ReconstructNormalField(dir);
     }
   } // Loop on dimension ends
 
-  if constexpr(Phys::mhd) {
+  if(physics.mhd) {
     // Remake the cell-centered field.
     ReconstructVcField(this->Vc);
   }
@@ -643,6 +646,7 @@ void Boundary<Phys>::EnrollInternalBoundary(InternalBoundaryFunc<Phys> myFunc) {
 
 template<typename Phys>
 void Boundary<Phys>::EnforcePeriodic(int dir, BoundarySide side ) {
+  [[maybe_unused]] const Physics &physics = this->physics;
   idfx::pushRegion("Boundary::EnforcePeriodic");
   IdefixArray4D<real> Vc = this->Vc;
   int nxi = data->np_int[IDIR];
@@ -673,7 +677,7 @@ void Boundary<Phys>::EnforcePeriodic(int dir, BoundarySide side ) {
           Vc(n,k,j,i) = Vc(n,kref,jref,iref);
         });
 
-  if constexpr(Phys::mhd) {
+  if(physics.mhd) {
     IdefixArray4D<real> Vs = this->Vs;
     BoundaryForX1s("BoundaryPeriodicX1s",dir,side,
     KOKKOS_LAMBDA (int k, int j, int i) {
@@ -743,6 +747,7 @@ void Boundary<Phys>::EnforcePeriodic(int dir, BoundarySide side ) {
 
 template<typename Phys>
 void Boundary<Phys>::EnforceReflective(int dir, BoundarySide side ) {
+  [[maybe_unused]] const Physics &physics = this->physics;
   idfx::pushRegion("Boundary::EnforceReflective");
   IdefixArray4D<real> Vc = this->Vc;
   const int nxi = data->np_int[IDIR];
@@ -767,7 +772,7 @@ void Boundary<Phys>::EnforceReflective(int dir, BoundarySide side ) {
           Vc(n,k,j,i) = sign * Vc(n,kref,jref,iref);
         });
 
-  if constexpr(Phys::mhd) {
+  if(physics.mhd) {
     IdefixArray4D<real> Vs = this->Vs;
     if(dir==JDIR || dir==KDIR) {
       BoundaryForX1s("BoundaryReflectiveX1s",dir,side,
@@ -806,6 +811,7 @@ void Boundary<Phys>::EnforceReflective(int dir, BoundarySide side ) {
 
 template<typename Phys>
 void Boundary<Phys>::EnforceOutflow(int dir, BoundarySide side ) {
+  [[maybe_unused]] const Physics &physics = this->physics;
   idfx::pushRegion("Boundary::EnforceOutflow");
   IdefixArray4D<real> Vc = this->Vc;
   const int nxi = data->np_int[IDIR];
@@ -835,7 +841,7 @@ void Boundary<Phys>::EnforceOutflow(int dir, BoundarySide side ) {
           }
         });
 
-  if constexpr(Phys::mhd) {
+  if(physics.mhd) {
     IdefixArray4D<real> Vs = this->Vs;
     if(dir==JDIR || dir==KDIR) {
       BoundaryForX1s("BoundaryOutflowX1s",dir,side,
@@ -878,6 +884,7 @@ void Boundary<Phys>::EnforceOutflow(int dir, BoundarySide side ) {
 
 template<typename Phys>
 void Boundary<Phys>::EnforceShearingBox(real t, int dir, BoundarySide side) {
+  [[maybe_unused]] const Physics &physics = this->physics;
   idfx::pushRegion("Boundary::EnforceShearingBox");
   if(dir != IDIR)
     IDEFIX_ERROR("Shearing box boundaries can only be applied along the X1 direction");
@@ -975,7 +982,7 @@ void Boundary<Phys>::EnforceShearingBox(real t, int dir, BoundarySide side) {
         });
 
   // Magnetised version of the same thing
-  if constexpr(Phys::mhd) {
+  if(physics.mhd) {
     IdefixArray4D<real> Vs = this->Vs;
     #if DIMENSIONS >= 2
       for(int component = BX2s ; component < DIMENSIONS ; component++) {

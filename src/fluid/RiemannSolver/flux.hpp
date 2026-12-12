@@ -34,7 +34,8 @@
  ********************************************************************************************/
 template<typename Phys, int DIR>
 KOKKOS_INLINE_FUNCTION void K_Flux(real *KOKKOS_RESTRICT F, const real *KOKKOS_RESTRICT V,
-                                   const real *KOKKOS_RESTRICT U, real Cs2Iso) {
+                                   const real *KOKKOS_RESTRICT U, real Cs2Iso,
+                                   const Physics &physics) {
   constexpr int Xn = DIR+MX1;
   [[maybe_unused]] constexpr int BXn = DIR+BX1;
 
@@ -42,7 +43,7 @@ KOKKOS_INLINE_FUNCTION void K_Flux(real *KOKKOS_RESTRICT F, const real *KOKKOS_R
   F[RHO] = U[Xn];
 
   // Momentum flux
-  if constexpr(Phys::mhd) {
+  if(physics.mhd) {
     EXPAND( F[MX1] = U[MX1]*V[Xn] - V[BXn]*V[BX1]; ,
             F[MX2] = U[MX2]*V[Xn] - V[BXn]*V[BX2]; ,
             F[MX3] = U[MX3]*V[Xn] - V[BXn]*V[BX3];)
@@ -53,7 +54,7 @@ KOKKOS_INLINE_FUNCTION void K_Flux(real *KOKKOS_RESTRICT F, const real *KOKKOS_R
   }
 
   // Magnetic flux
-  if constexpr(Phys::mhd) {
+  if(physics.mhd) {
     EXPAND(                                                 ,
             constexpr int Xt = (DIR == IDIR ? MX2 : MX1);  ,
             constexpr int Xb = (DIR == KDIR ? MX2 : MX3);  )
@@ -67,32 +68,32 @@ KOKKOS_INLINE_FUNCTION void K_Flux(real *KOKKOS_RESTRICT F, const real *KOKKOS_R
             F[BXb] = V[Xn]*V[BXb] - V[BXn]*V[Xb]; )
   }
 
-  if constexpr(Phys::pressure || Phys::isothermal) {
+  if(physics.haveEnergy || physics.isothermal) {
     // Pressure-related term
     real ptot;
-    if constexpr(Phys::mhd) {
+    if(physics.mhd) {
       ////////////////
       // MHD VERSION
       ///////////////
       real Bmag2 = EXPAND(V[BX1]*V[BX1] , + V[BX2]*V[BX2], + V[BX3]*V[BX3]);
-      if constexpr(Phys::pressure) {
+      if(physics.haveEnergy) {
         ptot  = V[PRS] + HALF_F*Bmag2;
         // Energy flux
         F[ENG]   = (U[ENG] + ptot)*V[Xn] - V[BXn] * (EXPAND( V[VX1]*V[BX1]   ,
                                                       + V[VX2]*V[BX2]  ,
                                                       + V[VX3]*V[BX3]  ));
 
-      } else if constexpr(Phys::isothermal) {
+      } else if(physics.isothermal) {
         ptot  = Cs2Iso * V[RHO] + HALF_F*Bmag2;
       }
     } else {
       ////////////////
       // Hydro VERSION
       ///////////////
-      if constexpr(Phys::pressure) {
+      if(physics.haveEnergy) {
         ptot = V[PRS];
         F[ENG]  = (U[ENG] + ptot)*V[Xn];
-      } else if constexpr(Phys::isothermal) {
+      } else if(physics.isothermal) {
         ptot  = Cs2Iso * V[RHO];
       }
     }

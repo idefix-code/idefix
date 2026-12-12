@@ -33,6 +33,7 @@
 
 class DataBlockHost {
  public:
+  Physics physics;  ///< runtime physics config (copy of the DataBlock one)
   // Local grid information
   std::array<IdefixHostArray1D<real>,3> x;   ///< geometrical central points
   std::array<IdefixHostArray1D<real>,3> xr;  ///< cell right interface
@@ -47,7 +48,6 @@ class DataBlockHost {
   bool haveDust{false};
   std::vector<IdefixHostArray4D<real>> dustVc; ///< Cell-centered primitive variables index for dust
 
-  #if MHD == YES
   IdefixHostArray4D<real> Vs;     ///< Main face-centered primitive variables index
   IdefixHostArray4D<real> Ve;     ///< Main edge-centered primitive variables index
   IdefixHostArray4D<real> J;      ///< Current (only when haveCurrent is enabled)
@@ -55,9 +55,6 @@ class DataBlockHost {
   IdefixHostArray3D<real> Ex1;    ///< x1 electric field
   IdefixHostArray3D<real> Ex2;    ///< x2 electric field
   IdefixHostArray3D<real> Ex3;    ///< x3 electric field
-
-  #endif
-
   bool haveRadiation{false};
   std::vector<IdefixHostArray4D<real>> RadVc; ///< Cell-centered primitive variables index
                                               ///< for radiation

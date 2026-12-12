@@ -23,9 +23,10 @@
 // Compute Corner EMFs from nonideal MHD
 template<typename Phys>
 void ConstrainedTransport<Phys>::CalcNonidealEMF(real t) {
+  [[maybe_unused]] const Physics &physics = this->physics;
   idfx::pushRegion("ConstrainedTransport::CalcNonidealEMF");
 
-#if MHD == YES
+if( physics.mhd) {
   // Corned EMFs
   IdefixArray3D<real> ex = this->ex;
   IdefixArray3D<real> ey = this->ey;
@@ -171,7 +172,7 @@ void ConstrainedTransport<Phys>::CalcNonidealEMF(real t) {
       }
     }
   );
-#endif
+}
 
   idfx::popRegion();
 }

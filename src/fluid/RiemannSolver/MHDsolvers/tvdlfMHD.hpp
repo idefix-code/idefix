@@ -28,6 +28,7 @@
 template <typename Phys>
 template<const int DIR>
 void RiemannSolver<Phys>::TvdlfMHD(IdefixArray4D<real> &Flux) {
+  [[maybe_unused]] const Physics &physics = this->physics;
   idfx::pushRegion("RiemannSolver::TVDLF_MHD");
 
   using EMF = ConstrainedTransport<Phys>;
@@ -97,8 +98,9 @@ void RiemannSolver<Phys>::TvdlfMHD(IdefixArray4D<real> &Flux) {
       dL = hydro->emf->dxL;
       dR = hydro->emf->dxR;
 
-      break;
 #if DIMENSIONS >= 2
+      break;
+
     case(JDIR):
       D_EXPAND(
                 st = +ONE_F;  ,
@@ -117,9 +119,10 @@ void RiemannSolver<Phys>::TvdlfMHD(IdefixArray4D<real> &Flux) {
       dL = hydro->emf->dyL;
       dR = hydro->emf->dyR;
 
-      break;
 #endif
 #if DIMENSIONS == 3
+      break;
+
     case(KDIR):
 
       D_EXPAND(
@@ -138,8 +141,9 @@ void RiemannSolver<Phys>::TvdlfMHD(IdefixArray4D<real> &Flux) {
 
       dL = hydro->emf->dzL;
       dR = hydro->emf->dzR;
-      break;
 #endif
+      break;
+
     default:
       IDEFIX_ERROR("Wrong direction");
   }
@@ -155,22 +159,22 @@ void RiemannSolver<Phys>::TvdlfMHD(IdefixArray4D<real> &Flux) {
               const int BXt = (DIR == IDIR ? BX2 : BX1);  ,
               const int BXb = (DIR == KDIR ? BX2 : BX3);   )
       // Primitive variables
-      real vL[Phys::nvar];
-      real vR[Phys::nvar];
-      real v[Phys::nvar];
+      real vL[NVAR_MAX];
+      real vR[NVAR_MAX];
+      real v[NVAR_MAX];
 
-      real uL[Phys::nvar];
-      real uR[Phys::nvar];
+      real uL[NVAR_MAX];
+      real uR[NVAR_MAX];
 
-      real fluxL[Phys::nvar];
-      real fluxR[Phys::nvar];
+      real fluxL[NVAR_MAX];
+      real fluxR[NVAR_MAX];
 
       // Load primitive variables
       extrapol.ExtrapolatePrimVar(i, j, k, vL, vR);
       vL[BXn] = Vs(DIR,k,j,i);
       vR[BXn] = vL[BXn];
 #pragma unroll
-      for(int nv = 0 ; nv < Phys::nvar; nv++) {
+      for(int nv = 0 ; nv < NVAR_MAX; nv++) {
         v[nv] = HALF_F*(vL[nv] + vR[nv]);
       }
 
@@ -182,16 +186,17 @@ void RiemannSolver<Phys>::TvdlfMHD(IdefixArray4D<real> &Flux) {
       // Init c2Isothermal (used only when isothermal approx is set)
       c2Iso = ZERO_F;
 
-#if HAVE_ENERGY
-      real gamma = eos.GetGamma(v[PRS],v[RHO]);
+real gamma;
+if( physics.haveEnergy) {
+      gamma = eos.GetGamma(v[PRS],v[RHO]);
       gpr=gamma*v[PRS];
-#else
+} else {
       c2Iso = HALF_F*(eos.GetWaveSpeed(k,j,i)
                     +eos.GetWaveSpeed(k-koffset,j-joffset,i-ioffset));
       c2Iso *= c2Iso;
 
       gpr = c2Iso*v[RHO];
-#endif
+}
       Bt2=EXPAND( ZERO_F           ,
                   + v[BXt]*v[BXt]  ,
                   + v[BXb]*v[BXb]  );
@@ -210,17 +215,17 @@ void RiemannSolver<Phys>::TvdlfMHD(IdefixArray4D<real> &Flux) {
 
 
       // 2-- Compute the conservative variables
-      K_PrimToCons<Phys>(uL, vL, &eos);
-      K_PrimToCons<Phys>(uR, vR, &eos);
+      K_PrimToCons<Phys>(uL, vL, &eos, physics);
+      K_PrimToCons<Phys>(uR, vR, &eos, physics);
 
       // 3-- Compute the left and right fluxes
-      K_Flux<Phys,DIR>(fluxL, vL, uL, c2Iso);
-      K_Flux<Phys,DIR>(fluxR, vR, uR, c2Iso);
+      K_Flux<Phys,DIR>(fluxL, vL, uL, c2Iso, physics);
+      K_Flux<Phys,DIR>(fluxR, vR, uR, c2Iso, physics);
 
 
       // 5-- Compute the flux from the left and right states
 #pragma unroll
-      for(int nv = 0 ; nv < Phys::nvar; nv++) {
+      for(int nv = 0 ; nv < NVAR_MAX; nv++) {
         Flux(nv,k,j,i) = HALF_F*(fluxL[nv] + fluxR[nv] + cmax*(uL[nv] - uR[nv]));
       }
 
@@ -230,19 +235,19 @@ void RiemannSolver<Phys>::TvdlfMHD(IdefixArray4D<real> &Flux) {
       // 7-- Store the flux in the emf components
       if (emfAverage==EMF::arithmetic
                 || emfAverage==EMF::uct0) {
-        K_StoreEMF<DIR>(i,j,k,st,sb,Flux,Et,Eb);
+        K_StoreEMF<DIR>(i,j,k,st,sb,Flux,Et,Eb, physics);
       } else if (emfAverage==EMF::uct_contact) {
-        K_StoreContact<DIR>(i,j,k,st,sb,Flux,Et,Eb,SV);
+        K_StoreContact<DIR>(i,j,k,st,sb,Flux,Et,Eb,SV, physics);
       } else if (emfAverage==EMF::uct_hll) {
-        K_StoreHLL<DIR>(i,j,k,st,sb,sl,sr,vL,vR,Et,Eb,aL,aR,dL,dR);
+        K_StoreHLL<DIR>(i,j,k,st,sb,sl,sr,vL,vR,Et,Eb,aL,aR,dL,dR, physics);
       }
       /*else if (emfAverage==EMF::uct_hlld) {
         // We do not have the Alfven speed in the HLL solver
-        K_StoreHLLD<DIR>(i,j,k,st,sb,c2Iso,sl,sr,vL,vR,uL,uR,Et,Eb,aL,aR,dL,dR);
+        K_StoreHLLD<DIR>(i,j,k,st,sb,c2Iso,sl,sr,vL,vR,uL,uR,Et,Eb,aL,aR,dL,dR, physics);
       } */
   });
 
   idfx::popRegion();
 }
 
-#endif // FLUID_RIEMANNSOLVER_MHDSOLVERS_TVDLFMHD_HPP_
+#endif  // FLUID_RIEMANNSOLVER_MHDSOLVERS_TVDLFMHD_HPP_

@@ -192,7 +192,7 @@ void Fargo::AddVelocityFluid(const real t, Fluid<Phys>* hydro ) {
   #elif GEOMETRY == SPHERICAL
     constexpr int Vadv = VX3;
   #endif
-  if constexpr (Phys::nvar > Vadv) {
+  if(data->physics.nvar > Vadv) {
     idefix_for("FargoAddVelocity",
                 0,data->np_tot[KDIR],
                 0,data->np_tot[JDIR],
@@ -228,7 +228,7 @@ void Fargo::SubstractVelocityFluid(const real t, Fluid<Phys>* hydro) {
   #elif GEOMETRY == SPHERICAL
     constexpr int Vadv = VX3;
   #endif
-  if constexpr (Phys::nvar > Vadv) {
+  if(data->physics.nvar > Vadv) {
     idefix_for("FargoSubstractVelocity",
               0,data->np_tot[KDIR],
               0,data->np_tot[JDIR],
@@ -256,7 +256,7 @@ void Fargo::StoreToScratch(Fluid<Phys>* hydro) {
   int maxShift = this->maxShift;
 
   idefix_for("Fargo:StoreUc",
-            0,Phys::nvar+hydro->nTracer,
+            0,data->physics.nvar+hydro->nTracer,
             data->beg[KDIR],data->end[KDIR],
             data->beg[JDIR],data->end[JDIR],
             data->beg[IDIR],data->end[IDIR],
@@ -272,7 +272,7 @@ void Fargo::StoreToScratch(Fluid<Phys>* hydro) {
               }
             });
 
-  if constexpr(Phys::mhd) {
+  if(data->physics.mhd) {
     #ifdef EVOLVE_VECTOR_POTENTIAL
       // Update Vs to its latest
       hydro->emf->ComputeMagFieldFromA(hydro->Ve,hydro->Vs);
@@ -357,7 +357,7 @@ void Fargo::ShiftFluid(const real t, const real dt, Fluid<Phys>* hydro) {
   StoreToScratch(hydro);
 
   idefix_for("Fargo:ShiftVc",
-              0,Phys::nvar+hydro->nTracer,
+              0,data->physics.nvar+hydro->nTracer,
               data->beg[KDIR],data->end[KDIR],
               data->beg[JDIR],data->end[JDIR],
               data->beg[IDIR],data->end[IDIR],
@@ -428,7 +428,7 @@ void Fargo::ShiftFluid(const real t, const real dt, Fluid<Phys>* hydro) {
                 #endif
               });
 
-  if constexpr(Phys::mhd) {
+  if(data->physics.mhd) {
     IdefixArray4D<real> scrhVs = this->scrhVs;
     IdefixArray3D<real> ex = hydro->emf->Ex1;
     IdefixArray3D<real> ey = hydro->emf->Ex2;

@@ -19,6 +19,7 @@
 #include <string>
 
 #include "idefix.hpp"
+#include "physics.hpp"
 #include "input.hpp"
 #include "grid.hpp"
 #include "fluid_defs.hpp"
@@ -29,6 +30,8 @@ template <typename Phys> class Fluid;
 class DataBlock;
 
 class BragViscosity {
+  Physics physics;  ///< runtime physics config
+
  public:
   template <typename Phys>
   BragViscosity(Input &, Grid &, Fluid<Phys> *);
@@ -81,6 +84,7 @@ BragViscosity::BragViscosity(Input &input, Grid &grid, Fluid<Phys> *hydroin):
                       Vs(hydroin->Vs),
                       dMax(hydroin->dMax),
                       status(hydroin->bragViscosityStatus) {
+  physics = hydroin->physics;
   idfx::pushRegion("BragViscosity::BragViscosity");
   // Save the parent hydro object
   this->data = hydroin->data;
@@ -178,6 +182,7 @@ BragViscosity::BragViscosity(Input &input, Grid &grid, Fluid<Phys> *hydroin):
 // and stored in this->bragViscSrc for later use (in calcRhs).
 template <PLMLimiter limTemplate>
 void BragViscosity::AddBragViscousFluxLim(int dir, const real t, const IdefixArray4D<real> &Flux) {
+  [[maybe_unused]] const Physics &physics = this->physics;
   idfx::pushRegion("BragViscosity::AddBragViscousFlux");
   IdefixArray4D<real> Vc = this->Vc;
   IdefixArray4D<real> Vs = this->Vs;
@@ -547,11 +552,11 @@ void BragViscosity::AddBragViscousFluxLim(int dir, const real t, const IdefixArr
                 Flux(MX2, k, j, i) -= tau_xy; ,
                 Flux(MX3, k, j, i) -= tau_xz; )
 
-        #if HAVE_ENERGY
+        if( physics.haveEnergy) {
         Flux(ENG, k, j, i) -= EXPAND(   0.5*(Vc(VX1,k,j,i) + Vc(VX1,k,j,i-1))*tau_xx  ,
                                       + 0.5*(Vc(VX2,k,j,i) + Vc(VX2,k,j,i-1))*tau_xy  ,
                                       + 0.5*(Vc(VX3,k,j,i) + Vc(VX3,k,j,i-1))*tau_xz);
-        #endif
+        }
 
         real locdmax = etaBrag/(0.5*(Vc(RHO,k,j,i)+Vc(RHO,k,j,i-1)));
         dMax(k,j,i) = FMAX(dMax(k,j,i),locdmax);
@@ -757,11 +762,11 @@ void BragViscosity::AddBragViscousFluxLim(int dir, const real t, const IdefixArr
                 Flux(MX2, k, j, i) -= tau_yy; ,
                 Flux(MX3, k, j, i) -= tau_yz; )
 
-        #if HAVE_ENERGY
+        if( physics.haveEnergy) {
         Flux(ENG, k, j, i) -= EXPAND(   0.5*(Vc(VX1,k,j,i) + Vc(VX1,k,j-1,i))*tau_xy  ,
                                       + 0.5*(Vc(VX2,k,j,i) + Vc(VX2,k,j-1,i))*tau_yy  ,
                                       + 0.5*(Vc(VX3,k,j,i) + Vc(VX3,k,j-1,i))*tau_yz);
-        #endif
+        }
 
         real locdmax = etaBrag/(0.5*(Vc(RHO,k,j,i)+Vc(RHO,k,j-1,i)));
         dMax(k,j,i) = FMAX(dMax(k,j,i),locdmax);
@@ -931,11 +936,11 @@ void BragViscosity::AddBragViscousFluxLim(int dir, const real t, const IdefixArr
                 Flux(MX2, k, j, i) -= tau_yz; ,
                 Flux(MX3, k, j, i) -= tau_zz; )
 
-        #if HAVE_ENERGY
+        if( physics.haveEnergy) {
         Flux(ENG, k, j, i) -= EXPAND(   0.5*(Vc(VX1,k,j,i) + Vc(VX1,k-1,j,i))*tau_xz  ,
                                       + 0.5*(Vc(VX2,k,j,i) + Vc(VX2,k-1,j,i))*tau_yz  ,
                                       + 0.5*(Vc(VX3,k,j,i) + Vc(VX3,k-1,j,i))*tau_zz);
-        #endif
+        }
 
         real locdmax = etaBrag/(0.5*(Vc(RHO,k,j,i)+Vc(RHO,k-1,j,i)));
         dMax(k,j,i) = FMAX(dMax(k,j,i),locdmax);

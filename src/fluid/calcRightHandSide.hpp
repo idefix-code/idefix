@@ -26,7 +26,10 @@ struct Fluid_CorrectFluxFunctor {
   //*****************************************************************
   // Functor constructor
   //*****************************************************************
+  Physics physics;
+
   explicit Fluid_CorrectFluxFunctor (Fluid<Phys> *hydro, real dt) {
+    physics = hydro->physics;
     Uc   = hydro->Uc;
     Vc   = hydro->Vc;
     Flux = hydro->FluxRiemann[dir];
@@ -149,7 +152,7 @@ struct Fluid_CorrectFluxFunctor {
 
         // Should do nothing along meanV direction, automatically satisfied
         // since in that case meanV=0
-        if constexpr(Phys::pressure) {
+        if(physics.haveEnergy) {
           // Mignone (2012): second and third term of rhs of (25)
           Flux(ENG,k,j,i) += meanV * (HALF_F*meanV*Flux(RHO,k,j,i) + Flux(MX1+meanDir,k,j,i));
         }
@@ -161,15 +164,15 @@ struct Fluid_CorrectFluxFunctor {
       // Define correction factor for the fluxes
       //////////////////////////////////////////////
 
-      real Ax[Phys::nvar]; // corrected Area
-      for(int nv = 0 ; nv < Phys::nvar ; nv++) Ax[nv] = A(k,j,i);
+      real Ax[NVAR_MAX]; // corrected Area
+      for(int nv = 0 ; nv < physics.nvar ; nv++) Ax[nv] = A(k,j,i);
 
       // Curvature terms
       #if    GEOMETRY == POLAR || GEOMETRY == CYLINDRICAL
         if constexpr (dir==IDIR) {
           // Conserve angular momentum, hence flux is R*Bphi
           Ax[iMPHI] *= FABS(x1m(i));
-          if constexpr(Phys::mhd) {
+          if(physics.mhd) {
             Ax[iBPHI] = 1.0;    // corrected Flux is simply Bphi
           }
         }
@@ -178,21 +181,21 @@ struct Fluid_CorrectFluxFunctor {
       #if GEOMETRY == SPHERICAL
         if constexpr(dir==IDIR) {
           Ax[iMPHI] *= FABS(x1m(i));
-          if constexpr(Phys::mhd) {
+          if(physics.mhd) {
             EXPAND(                                            ,
                 Ax[iBTH]  = x1m(i);  ,
                 Ax[iBPHI]  = x1m(i); )
-          }// Phys::mhd
+          }// physics.mhd
         } else if constexpr (dir==JDIR) {
               Ax[iMPHI] *= FABS(sinx2m(j));
-              if constexpr(Phys::mhd) {
+              if(physics.mhd) {
                 Ax[iBPHI] = 1.0; // corrected Flux is simply Bphi
               }
         }
       #endif // GEOMETRY == SPHERICAL
 
       // Finally correct the flux
-      for(int nv = 0 ; nv < Phys::nvar ; nv++) {
+      for(int nv = 0 ; nv < physics.nvar ; nv++) {
         Flux(nv,k,j,i) = Flux(nv,k,j,i) * Ax[nv];
       }
     }
@@ -205,7 +208,10 @@ struct Fluid_CalcRHSFunctor {
   //*****************************************************************
   // Functor constructor
   //*****************************************************************
+  Physics physics;
+
   explicit Fluid_CalcRHSFunctor (Fluid<Phys> *hydro, real dt) {
+    physics = hydro->physics;
     Uc   = hydro->Uc;
     Vc   = hydro->Vc;
     Flux = hydro->FluxRiemann[dir];
@@ -339,10 +345,10 @@ struct Fluid_CalcRHSFunctor {
     const int koffset = (dir==KDIR) ? 1 : 0;
 
     real dtdV=dt / dV(k,j,i);
-    real rhs[Phys::nvar];
+    real rhs[NVAR_MAX];
 
     #pragma unroll
-    for(int nv = 0 ; nv < Phys::nvar ; nv++) {
+    for(int nv = 0 ; nv < NVAR_MAX ; nv++) {
       rhs[nv] = -  dtdV*(Flux(nv, k+koffset, j+joffset, i+ioffset) - Flux(nv, k, j, i));
     }
 
@@ -351,7 +357,7 @@ struct Fluid_CalcRHSFunctor {
         #ifdef iMPHI
           rhs[iMPHI] = rhs[iMPHI] / x1(i);
         #endif
-        if constexpr(Phys::mhd) {
+        if(physics.mhd) {
           #if (GEOMETRY == POLAR || GEOMETRY == CYLINDRICAL) &&  (defined iBPHI)
             rhs[iBPHI] = - dt / dx(i) * (Flux(iBPHI, k, j, i+1) - Flux(iBPHI, k, j, i) );
 
@@ -365,7 +371,7 @@ struct Fluid_CalcRHSFunctor {
       } else if constexpr(dir==JDIR) {
         #if GEOMETRY == SPHERICAL
           rhs[iMPHI] /= FABS(sinx2(j));
-          if constexpr(Phys::mhd) {
+          if(physics.mhd) {
             rhs[iBPHI] = -dt / (x1(i)*dx(j)) * (Flux(iBPHI, k, j+1, i) - Flux(iBPHI, k, j, i));
           } // MHD
         #endif // GEOMETRY
@@ -405,7 +411,7 @@ struct Fluid_CalcRHSFunctor {
       // NB: MX1+meanDir = iMPHI
       // Mignone+2012, rhs of eq. 24, last term
       rhs[MX1+meanDir] -= meanV*rhs[RHO];
-      if constexpr(Phys::pressure) {
+      if(physics.haveEnergy) {
         // Mignone+2012, rhs of eq.25, 4th and 5th term. NB: rhs[MX1+meanDir] is alreay the
         // divergence of the *total* Momentum Flux F_my+w F_rho
         rhs[ENG] -= meanV * ( HALF_F*meanV*rhs[RHO] + rhs[MX1+meanDir]);
@@ -464,7 +470,7 @@ struct Fluid_CalcRHSFunctor {
       }
       rhs[MX1+dir] += dt * Vc(RHO,k,j,i) * dphi /dl;
 
-      if constexpr(Phys::pressure) {
+      if(physics.haveEnergy) {
         // Add gravitational force work as a source term
         // This is equivalent to rho * v . nabla(phi)
         // (note that Flux has already been multiplied by A)
@@ -483,7 +489,7 @@ struct Fluid_CalcRHSFunctor {
         }
       #endif
       rhs[MX1+dir] += dt * Vc(RHO,k,j,i) * bf;
-      if constexpr(Phys::pressure) {
+      if(physics.haveEnergy) {
         //  rho * v . f, where rhov is taken as a  volume average of Flux(RHO)
         rhs[ENG] += HALF_F * dtdV * dl *
                       (Flux(RHO,k,j,i) + Flux(RHO, k+koffset, j+joffset, i+ioffset)) * bf;
@@ -494,7 +500,7 @@ struct Fluid_CalcRHSFunctor {
         EXPAND(                                                           ,
                   rhs[MX2] += dt * Vc(RHO,k,j,i) * bodyForce(JDIR,k,j,i);   ,
                   rhs[MX3] += dt * Vc(RHO,k,j,i) * bodyForce(KDIR,k,j,i);    )
-        if constexpr(Phys::pressure) {
+        if(physics.haveEnergy) {
           rhs[ENG] += dt * (EXPAND( ZERO_F                                              ,
                                     + Vc(RHO,k,j,i) * Vc(VX2,k,j,i) * bodyForce(JDIR,k,j,i)   ,
                                     + Vc(RHO,k,j,i) * Vc(VX3,k,j,i) * bodyForce(KDIR,k,j,i) ));
@@ -504,7 +510,7 @@ struct Fluid_CalcRHSFunctor {
         // Only add this term once!
         if constexpr (dir==JDIR) {
           rhs[MX3] += dt * Vc(RHO,k,j,i) * bodyForce(KDIR,k,j,i);
-          if constexpr(Phys::pressure) {
+          if(physics.haveEnergy) {
             rhs[ENG] += dt * Vc(RHO,k,j,i) * Vc(VX3,k,j,i) * bodyForce(KDIR,k,j,i);
           }
         }
@@ -541,7 +547,7 @@ struct Fluid_CalcRHSFunctor {
 
     // Evolve the field components
     #pragma unroll
-    for(int nv = 0 ; nv < Phys::nvar ; nv++) {
+    for(int nv = 0 ; nv < NVAR_MAX ; nv++) {
       // Do not evolve the field components if they are computed by CT (i.e. if they are in Vs)
       D_EXPAND( if(nv == BX1) { continue; }  ,
                 if(nv == BX2) { continue; }  ,

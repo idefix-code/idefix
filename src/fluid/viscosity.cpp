@@ -106,6 +106,7 @@ void Viscosity::EnrollViscousDiffusivity(ViscousDiffusivityFunc myFunc) {
 // Associated source terms, present in non-cartesian geometry are also computed
 // and stored in this->viscSrc for later use (in calcRhs).
 void Viscosity::AddViscousFlux(int dir, const real t, const IdefixArray4D<real> &Flux) {
+  [[maybe_unused]] const Physics &physics = this->physics;
   idfx::pushRegion("Viscosity::AddViscousFlux");
   IdefixArray4D<real> Vc = this->Vc;
   IdefixArray4D<real> viscSrc = this->viscSrc;
@@ -124,11 +125,9 @@ void Viscosity::AddViscousFlux(int dir, const real t, const IdefixArray4D<real> 
   IdefixArray1D<real> dx3Array = this->data->dx[KDIR];
 
   // Fargo variables use to correct energy fluxes
-  #if HAVE_ENERGY
-    [[maybe_unused]] IdefixArray2D<real> fargoVelocity;
-    [[maybe_unused]] Fargo::FargoType fargoType;
-    bool haveFargo;
-  #endif
+  [[maybe_unused]] IdefixArray2D<real> fargoVelocity;
+  [[maybe_unused]] Fargo::FargoType fargoType;
+  bool haveFargo = false;
 
   #if GEOMETRY == SPHERICAL
   IdefixArray1D<real> sinx2 = this->data->sinx2;
@@ -157,14 +156,14 @@ void Viscosity::AddViscousFlux(int dir, const real t, const IdefixArray4D<real> 
     }
   }
 
-  #if HAVE_ENERGY
+  [[maybe_unused]] real sbS = this->sbS;
+  if( physics.haveEnergy) {
     haveFargo = this->data->haveFargo;
     if(haveFargo) {
       fargoVelocity = data->fargo->meanVelocity;
       fargoType = data->fargo->type;
     }
-    [[maybe_unused]] real sbS = this->sbS;
-  #endif
+  }
 
 
   int ibeg, iend, jbeg, jend, kbeg, kend;
@@ -386,7 +385,7 @@ void Viscosity::AddViscousFlux(int dir, const real t, const IdefixArray4D<real> 
                 Flux(MX2, k, j, i) -= tau_xy; ,
                 Flux(MX3, k, j, i) -= tau_xz; )
 
-        #if HAVE_ENERGY
+        if( physics.haveEnergy) {
           EXPAND( real vx1 = 0.5*(Vc(VX1,k,j,i) + Vc(VX1,k,j,i-1)); ,
                   real vx2 = 0.5*(Vc(VX2,k,j,i) + Vc(VX2,k,j,i-1)); ,
                   real vx3 = 0.5*(Vc(VX3,k,j,i) + Vc(VX3,k,j,i-1)); )
@@ -411,7 +410,7 @@ void Viscosity::AddViscousFlux(int dir, const real t, const IdefixArray4D<real> 
           Flux(ENG, k, j, i) -= EXPAND(   vx1*tau_xx  ,
                                         + vx2*tau_xy  ,
                                         + vx3*tau_xz);
-        #endif
+        }
 
         real locdmax = (FMAX(eta1,eta2))/(0.5*(Vc(RHO,k,j,i)+Vc(RHO,k,j,i-1)));
         dMax(k,j,i) = FMAX(dMax(k,j,i),locdmax);
@@ -617,8 +616,7 @@ void Viscosity::AddViscousFlux(int dir, const real t, const IdefixArray4D<real> 
               Flux(MX2, k, j, i) -= tau_yy; ,
               Flux(MX3, k, j, i) -= tau_yz; )
 
-      #if HAVE_ENERGY
-
+      if( physics.haveEnergy) {
       EXPAND( real vx1 = 0.5*(Vc(VX1,k,j-1,i) + Vc(VX1,k,j,i)); ,
                   real vx2 = 0.5*(Vc(VX2,k,j-1,i) + Vc(VX2,k,j,i)); ,
                   real vx3 = 0.5*(Vc(VX3,k,j-1,i) + Vc(VX3,k,j,i)); )
@@ -643,7 +641,7 @@ void Viscosity::AddViscousFlux(int dir, const real t, const IdefixArray4D<real> 
           Flux(ENG, k, j, i) -= EXPAND(   vx1*tau_xy  ,
                                         + vx2*tau_yy  ,
                                         + vx3*tau_yz);
-      #endif
+      }
 
       real locdmax = (FMAX(eta1,eta2))/(0.5*(Vc(RHO,k,j,i)+Vc(RHO,k,j-1,i)));
       dMax(k,j,i) = FMAX(dMax(k,j,i),locdmax);
@@ -784,8 +782,7 @@ void Viscosity::AddViscousFlux(int dir, const real t, const IdefixArray4D<real> 
               Flux(MX2, k, j, i) -= tau_yz; ,
               Flux(MX3, k, j, i) -= tau_zz; )
 
-      #if HAVE_ENERGY
-
+      if( physics.haveEnergy) {
         EXPAND( real vx1 = 0.5*(Vc(VX1,k-1,j,i) + Vc(VX1,k,j,i)); ,
                 real vx2 = 0.5*(Vc(VX2,k-1,j,i) + Vc(VX2,k,j,i)); ,
                 real vx3 = 0.5*(Vc(VX3,k-1,j,i) + Vc(VX3,k,j,i)); )
@@ -810,7 +807,7 @@ void Viscosity::AddViscousFlux(int dir, const real t, const IdefixArray4D<real> 
           Flux(ENG, k, j, i) -= EXPAND(   vx1*tau_xz  ,
                                         + vx2*tau_yz  ,
                                         + vx3*tau_zz);
-      #endif
+      }
 
       real locdmax = (FMAX(eta1,eta2))/(0.5*(Vc(RHO,k,j,i)+Vc(RHO,k-1,j,i)));
       dMax(k,j,i) = FMAX(dMax(k,j,i),locdmax);;

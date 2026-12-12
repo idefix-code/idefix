@@ -39,6 +39,8 @@ target_sources(idefix-core
   PRIVATE ${CMAKE_CURRENT_LIST_DIR}/input.hpp
   PRIVATE ${CMAKE_CURRENT_LIST_DIR}/loop.hpp
   PRIVATE ${CMAKE_CURRENT_LIST_DIR}/macros.hpp
+  PRIVATE ${CMAKE_CURRENT_LIST_DIR}/physics.cpp
+  PRIVATE ${CMAKE_CURRENT_LIST_DIR}/physics.hpp
   PRIVATE ${CMAKE_CURRENT_LIST_DIR}/profiler.cpp
   PRIVATE ${CMAKE_CURRENT_LIST_DIR}/profiler.hpp
   PRIVATE ${CMAKE_CURRENT_LIST_DIR}/real_types.hpp

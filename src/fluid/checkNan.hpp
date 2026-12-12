@@ -25,6 +25,7 @@
 
 template<typename Phys>
 int Fluid<Phys>::CheckNan()  {
+  [[maybe_unused]] const Physics &physics = this->physics;
   int nanVs=0;
   int nanVc=0;
 
@@ -32,7 +33,7 @@ int Fluid<Phys>::CheckNan()  {
   IdefixArray4D<real> Vc=this->Vc;
 
   idefix_reduce("checkNanVc",
-    0, Phys::nvar,
+    0, physics.nvar,
     data->beg[KDIR], data->end[KDIR],
     data->beg[JDIR], data->end[JDIR],
     data->beg[IDIR], data->end[IDIR],
@@ -41,7 +42,7 @@ int Fluid<Phys>::CheckNan()  {
     }, Kokkos::Sum<int>(nanVc) // reduction variable
   );
 
-  if constexpr(Phys::mhd) {
+  if(physics.mhd) {
     IdefixArray4D<real> Vs=this->Vs;
     idefix_reduce("checkNanVs",
       0, DIMENSIONS,
@@ -65,12 +66,12 @@ int Fluid<Phys>::CheckNan()  {
     if(nanVc+nanVs>0) {
       // Each datablock shows its findings to stdout
       std::cout << "Fluid<" << prefix << ">: rank " << idfx::prank
-                << " found " << nanVc << " Nans in Vc"
-      #if MHD == YES
-        << " and " << nanVs << " Nans in Vs"
-      #endif
-        << " in the current datablock. Details will be in corresponding process log file."
-        << std::endl;
+                << " found " << nanVc << " Nans in Vc";
+      if( data->physics.mhd) {
+        std::cout << " and " << nanVs << " Nans in Vs";
+      }
+      std::cout << " in the current datablock. Details will be in corresponding process log file."
+                << std::endl;
 
       // We need to make copies to find exactly where the thing is wrong
 
@@ -84,7 +85,7 @@ int Fluid<Phys>::CheckNan()  {
       for(int k = data->beg[KDIR] ; k < data->end[KDIR] ; k++) {
         for(int j = data->beg[JDIR] ; j < data->end[JDIR] ; j++) {
           for(int i = data->beg[IDIR] ; i < data->end[IDIR] ; i++) {
-            for(int n = 0 ; n < Phys::nvar ; n ++) {
+            for(int n = 0 ; n < physics.nvar ; n ++) {
               if(std::isnan(VcHost(n,k,j,i)) && nerrormax>0) {
                 nerrormax--;
                 idfx::cout << "rank " << idfx::prank << ": Nan found  in variable "
@@ -103,7 +104,7 @@ int Fluid<Phys>::CheckNan()  {
         }
       }
 
-      if constexpr(Phys::mhd) {
+      if(physics.mhd) {
         IdefixHostArray4D<real> VsHost = Kokkos::create_mirror_view(Kokkos::HostSpace(), this->Vs);
         Kokkos::deep_copy(VsHost,Vs);
         for(int k = data->beg[KDIR] ; k < data->end[KDIR]+KOFFSET ; k++) {

@@ -109,9 +109,9 @@ void Setup::InitFlow(DataBlock &data) {
           z=d.x[KDIR](k);
 
           d.Vc(RHO,k,j,i) = 1.0;
-          #if HAVE_ENERGY
+          if(d.physics.haveEnergy) {
             d.Vc(PRS,k,j,i) = 1.0;
-          #endif
+          }
           d.Vc(VX1,k,j,i) = qx*sin(kx*x+ky*y+kz*z);
           d.Vc(VX2,k,j,i) = qy*sin(kx*x+ky*y+kz*z);
           d.Vc(VX3,k,j,i) = qz*sin(kx*x+ky*y+kz*z);

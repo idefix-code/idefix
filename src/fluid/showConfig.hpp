@@ -24,13 +24,14 @@
 
 template<typename Phys>
 void Fluid<Phys>::ShowConfig() {
+  [[maybe_unused]] const Physics &physics = this->physics;
   idfx::cout << Phys::prefix << ": ";
-  if constexpr(Phys::dust) {
-    idfx::cout << "solving pressure-less dust equations." << std::endl;
-  } else if constexpr(Phys::radiation) {
+  if constexpr(Phys::radiation) {
     idfx::cout << "solving radiation equations." << std::endl;
+  } else if constexpr(Phys::dust) {
+    idfx::cout << "solving pressure-less dust equations." << std::endl;
   } else {
-    if constexpr(Phys::mhd) {
+    if(physics.mhd) {
       idfx::cout << "solving MHD equations." << std::endl;
       #ifdef EVOLVE_VECTOR_POTENTIAL
         idfx::cout << Phys::prefix << ": Using EXPERIMENTAL vector potential formulation for MHD."
@@ -145,12 +146,12 @@ void Fluid<Phys>::ShowConfig() {
     idfx::cout << Phys::prefix << ": user-defined source terms ENABLED." << std::endl;
   }
 
-  if constexpr(Phys::eos) {
+  if(physics.hasEos) {
     eos->ShowConfig();
   }
   rSolver->ShowConfig();
 
-  if constexpr(Phys::mhd) {
+  if(physics.mhd) {
     emf->ShowConfig();
   }
   if(haveRKLParabolicTerms) {

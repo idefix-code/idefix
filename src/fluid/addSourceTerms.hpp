@@ -23,12 +23,14 @@
 
 template<typename Phys>
 struct Fluid_AddSourceTermsFunctor {
+  Physics physics;
   /// @brief Functor for Add source terms
   /// @param hydro
   //*****************************************************************
   // Functor constructor
   //*****************************************************************
   explicit Fluid_AddSourceTermsFunctor(Fluid<Phys> *hydro, real dt) {
+  physics = hydro->physics;
     Uc = hydro->Uc;
     Vc = hydro->Vc;
     x1 = hydro->data->x[IDIR];
@@ -40,7 +42,7 @@ struct Fluid_AddSourceTermsFunctor {
       tanx2  = hydro->data->tanx2;
       rt = hydro->data->rt;
     #endif
-    if constexpr(Phys::isothermal) {
+    if(physics.isothermal) {
       eos = *(hydro->eos.get());
     }
     haveRotation = hydro->haveRotation;
@@ -137,15 +139,15 @@ struct Fluid_AddSourceTermsFunctor {
         Sm = Vc(RHO,k,j,i) * vphi*vphi; // Centrifugal
       }
       // Presure (because pressure is included in the flux, additional source terms arise)
-      if constexpr(Phys::isothermal) {
+      if(physics.isothermal) {
         real c2Iso = eos.GetWaveSpeed(k,j,i);
         c2Iso *= c2Iso;
 
         Sm += Vc(RHO,k,j,i)*c2Iso;
-      } else if constexpr(Phys::pressure) {
+      } else if(physics.haveEnergy) {
         Sm += Vc(PRS,k,j,i);
       }  // Pressure
-      if constexpr(Phys::mhd) {
+      if(physics.mhd) {
         Sm -=  Vc(iBPHI,k,j,i)*Vc(iBPHI,k,j,i); // Hoop stress
         // Magnetic pressure
         Sm += HALF_F*(EXPAND( Vc(BX1,k,j,i)*Vc(BX1,k,j,i)   ,
@@ -167,14 +169,14 @@ struct Fluid_AddSourceTermsFunctor {
       }
       // Pressure (because we're including pressure in the flux,
       // we need that to get the radial pressure gradient)
-      if constexpr(Phys::isothermal) {
+      if(physics.isothermal) {
         real c2Iso = eos.GetWaveSpeed(k,j,i);
         c2Iso *= c2Iso;
         Sm += Vc(RHO,k,j,i)*c2Iso;
-      } else if constexpr(Phys::pressure) {
+      } else if(physics.haveEnergy) {
         Sm += Vc(PRS,k,j,i);
       } // Pressure
-      if constexpr(Phys::mhd) {
+      if(physics.mhd) {
         Sm -=  Vc(iBPHI,k,j,i)*Vc(iBPHI,k,j,i); // Hoop stress
         // Magnetic pressus
         Sm += HALF_F*(EXPAND( Vc(BX1,k,j,i)*Vc(BX1,k,j,i)   ,
@@ -197,14 +199,14 @@ struct Fluid_AddSourceTermsFunctor {
       }
       // Pressure curvature
       [[maybe_unused]] real c2Iso{0};
-      if constexpr(Phys::isothermal) {
+      if(physics.isothermal) {
         c2Iso = eos.GetWaveSpeed(k,j,i);
         c2Iso *= c2Iso;
         Sm += 2.0*Vc(RHO,k,j,i)*c2Iso;
-      } else if constexpr(Phys::pressure) {
+      } else if(physics.haveEnergy) {
         Sm += 2.0*Vc(PRS,k,j,i);
       } // Pressure
-      if constexpr(Phys::mhd) {
+      if(physics.mhd) {
         // Hoop stress
         Sm -= EXPAND( ZERO_F   ,
                       + Vc(iBTH,k,j,i)*Vc(iBTH,k,j,i)    ,
@@ -226,12 +228,12 @@ struct Fluid_AddSourceTermsFunctor {
         Sm = Vc(RHO,k,j,i) * (EXPAND( ZERO_F, - Vc(iVTH,k,j,i)*Vc(iVR,k,j,i), + ct*vphi*vphi));
       }
       // Pressure curvature
-      if constexpr(Phys::isothermal) {
+      if(physics.isothermal) {
         Sm += ct * c2Iso * Vc(RHO,k,j,i);
-      } else if constexpr(Phys::pressure) {
+      } else if(physics.haveEnergy) {
         Sm += ct * Vc(PRS,k,j,i);
       }
-      if constexpr(Phys::mhd) {
+      if(physics.mhd) {
         // Hoop stress
         Sm += EXPAND( ZERO_F       ,
                       + Vc(iBTH,k,j,i)*Vc(iBR,k,j,i)        ,

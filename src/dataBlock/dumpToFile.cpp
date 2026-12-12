@@ -59,15 +59,13 @@ void DataBlock::DumpToFile(std::string filebase)  {
   //IdefixArray4D<real>::host_mirror_type locFlux = Kokkos::create_mirror_view(Kokkos::HostSpace(),
   //                                                                     this->hydro->FluxRiemann);
   //Kokkos::deep_copy(locFlux, this->FluxRiemann);
-#if MHD == YES
-
-
+if( physics.mhd) {
   IdefixArray4D<real>::host_mirror_type locJ;
   if(hydro->haveCurrent) {
     locJ = Kokkos::create_mirror_view(Kokkos::HostSpace(), this->hydro->J);
     Kokkos::deep_copy(locJ, this->hydro->J);
   }
-#endif
+}
 
   // Data format:
   // Similar to dump files, but no aggregation through cores
@@ -98,7 +96,7 @@ void DataBlock::DumpToFile(std::string filebase)  {
   dims[0] = this->np_tot[IDIR];
   dims[1] = this->np_tot[JDIR];
   dims[2] = this->np_tot[KDIR];
-  dims[3] = NVAR;
+  dims[3] = this->hydro->Vc.extent(0);
 
   std::snprintf(fieldName,NAMESIZE,"Vc");
 
@@ -119,7 +117,7 @@ void DataBlock::DumpToFile(std::string filebase)  {
   nx1=this->np_tot[IDIR];
   nx2=this->np_tot[JDIR];
   nx3=this->np_tot[KDIR];
-  nv=NVAR;
+  nv=this->hydro->Vc.extent(0);
 
   fwrite(&nx1, sizeof(real),1,fileHdl);
   fwrite(&nx2, sizeof(real),1,fileHdl);
@@ -130,7 +128,7 @@ void DataBlock::DumpToFile(std::string filebase)  {
   */
 
   // Write Vs
-#if MHD == YES
+if( physics.mhd) {
   // Write Vs
   IdefixArray4D<real>::host_mirror_type locVs = Kokkos::create_mirror_view(Kokkos::HostSpace(),
                                                                      this->hydro->Vs);
@@ -178,8 +176,7 @@ void DataBlock::DumpToFile(std::string filebase)  {
 
     WriteVariable(fileHdl, 4, dims, fieldName, locJ.data());
   }
-
-#endif
+}
 
   // Write end of file
   std::snprintf(fieldName,NAMESIZE,"eof");

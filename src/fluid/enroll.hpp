@@ -18,14 +18,11 @@
 #include "dataBlock.hpp"
 template<typename Phys>
 void Fluid<Phys>::EnrollIsoSoundSpeed(IsoSoundSpeedFunc myFunc) {
-  if constexpr(!Phys::isothermal) {
-    IDEFIX_ERROR("Isothermal sound speed enrollment requires ISOTHERMAL to be defined in"
-                 "definitions.hpp");
-  } else {
-    #ifdef ISOTHERMAL
-    eos->EnrollIsoSoundSpeed(myFunc);
-    #endif
+  [[maybe_unused]] const Physics &physics = this->physics;
+  if(!physics.isothermal) {
+    IDEFIX_ERROR("Isothermal sound speed enrollment requires eos=isothermal in the .ini file");
   }
+  eos->EnrollIsoSoundSpeed(myFunc);
 }
 
 template<typename Phys>
@@ -76,7 +73,8 @@ void Fluid<Phys>::EnrollUserSourceTerm(SrcTermFuncOld myFunc) {
 
 template<typename Phys>
 void Fluid<Phys>::EnrollEmfBoundary(EmfBoundaryFunc myFunc) {
-  if constexpr(!Phys::mhd) {
+  [[maybe_unused]] const Physics &physics = this->physics;
+  if(!physics.mhd) {
     IDEFIX_ERROR("This function can only be used with the MHD solver.");
   }
   this->emfBoundaryFunc = myFunc;
@@ -85,7 +83,8 @@ void Fluid<Phys>::EnrollEmfBoundary(EmfBoundaryFunc myFunc) {
 
 template<typename Phys>
 void Fluid<Phys>::EnrollOhmicDiffusivity(DiffusivityFunc myFunc) {
-  if constexpr(!Phys::mhd) {
+  [[maybe_unused]] const Physics &physics = this->physics;
+  if(!physics.mhd) {
     IDEFIX_ERROR("This function can only be used with the MHD solver.");
   }
   if(this->resistivityStatus.status < UserDefFunction) {
@@ -97,7 +96,8 @@ void Fluid<Phys>::EnrollOhmicDiffusivity(DiffusivityFunc myFunc) {
 
 template<typename Phys>
 void Fluid<Phys>::EnrollAmbipolarDiffusivity(DiffusivityFunc myFunc) {
-  if constexpr(!Phys::mhd) {
+  [[maybe_unused]] const Physics &physics = this->physics;
+  if(!physics.mhd) {
     IDEFIX_ERROR("This function can only be used with the MHD solver.");
   }
   if(this->ambipolarStatus.status < UserDefFunction) {
@@ -109,7 +109,8 @@ void Fluid<Phys>::EnrollAmbipolarDiffusivity(DiffusivityFunc myFunc) {
 
 template<typename Phys>
 void Fluid<Phys>::EnrollHallDiffusivity(DiffusivityFunc myFunc) {
-  if constexpr(!Phys::mhd) {
+  [[maybe_unused]] const Physics &physics = this->physics;
+  if(!physics.mhd) {
     IDEFIX_ERROR("This function can only be used with the MHD solver.");
   }
   if(this->hallStatus.status < UserDefFunction) {

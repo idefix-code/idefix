@@ -21,10 +21,11 @@
 #include "lim_fluxRad.hpp"
 
 template <typename Phys>
-KOKKOS_INLINE_FUNCTION void K_ConsToPrim(real Vc[], real Uc[], const EquationOfState *eos) {
+KOKKOS_INLINE_FUNCTION void K_ConsToPrim(real Vc[], real Uc[], const EquationOfState *eos,
+                                         const Physics &physics) {
   Vc[RHO] = Uc[RHO];
 
-  if constexpr(Phys::radiation) {
+  if(physics.radiation) {
       //Check radiation energy posivity
       #ifdef SMALL_ER
       if(Uc[ER]<= ZERO_F) {
@@ -44,19 +45,19 @@ KOKKOS_INLINE_FUNCTION void K_ConsToPrim(real Vc[], real Uc[], const EquationOfS
               Vc[VX3] = Uc[MX3]/Uc[RHO];  )
   }
 
-  if constexpr(Phys::mhd) {
+  if(physics.mhd) {
     EXPAND( Vc[BX1] = Uc[BX1];  ,
             Vc[BX2] = Uc[BX2];  ,
             Vc[BX3] = Uc[BX3];  )
   }
 
 
-  if constexpr(Phys::pressure) {
+  if(physics.haveEnergy) {
     real kin = HALF_F / Uc[RHO] * (EXPAND( Uc[MX1]*Uc[MX1]   ,
                                     + Uc[MX2]*Uc[MX2]  ,
                                     + Uc[MX3]*Uc[MX3]  ));
 
-    if constexpr(Phys::mhd) {
+    if(physics.mhd) {
       real mag = HALF_F * (EXPAND( Uc[BX1]*Uc[BX1]   ,
                           + Uc[BX2]*Uc[BX2]  ,
                           + Uc[BX3]*Uc[BX3]  ));
@@ -97,7 +98,8 @@ KOKKOS_INLINE_FUNCTION void K_ConsToPrim(real Vc[], real Uc[], const EquationOfS
 }
 
 template <typename Phys>
-KOKKOS_INLINE_FUNCTION void K_PrimToCons(real Uc[], real Vc[], const EquationOfState *eos) {
+KOKKOS_INLINE_FUNCTION void K_PrimToCons(real Uc[], real Vc[], const EquationOfState *eos,
+                                         const Physics &physics) {
   Uc[RHO] = Vc[RHO];
 
   if constexpr(Phys::radiation) {
@@ -112,15 +114,15 @@ KOKKOS_INLINE_FUNCTION void K_PrimToCons(real Uc[], real Vc[], const EquationOfS
               Uc[MX3] = Vc[VX3]*Vc[RHO];  )
   }
 
-  if constexpr(Phys::mhd) {
+  if(physics.mhd) {
     EXPAND( Uc[BX1] = Vc[BX1];  ,
             Uc[BX2] = Vc[BX2];  ,
             Uc[BX3] = Vc[BX3];  )
   }
 
 
-  if constexpr(Phys::pressure) {
-    if constexpr(Phys::mhd) {
+  if(physics.haveEnergy) {
+    if(physics.mhd) {
       Uc[ENG] = eos->GetInternalEnergy(Vc[PRS],Vc[RHO])
                 + HALF_F * Vc[RHO] * (EXPAND( Vc[VX1]*Vc[VX1]  ,
                                             + Vc[VX2]*Vc[VX2]  ,
@@ -141,16 +143,17 @@ KOKKOS_INLINE_FUNCTION void K_PrimToCons(real Uc[], real Vc[], const EquationOfS
 // Convect Conservative to Primitive variable
 template<typename Phys>
 void Fluid<Phys>::ConvertConsToPrim() {
+  [[maybe_unused]] const Physics &physics = this->physics;
   idfx::pushRegion("Fluid_"+prefix+"::ConvertConsToPrim");
 
   IdefixArray4D<real> Vc = this->Vc;
   IdefixArray4D<real> Uc = this->Uc;
   EquationOfState eos;
-  if constexpr(Phys::eos) {
+  if(physics.hasEos) {
     eos = *(this->eos.get());
   }
 
-  if constexpr(Phys::mhd) {
+  if(physics.mhd) {
     #ifdef EVOLVE_VECTOR_POTENTIAL
       emf->ComputeMagFieldFromA(Ve,Vs);
     #endif
@@ -162,18 +165,18 @@ void Fluid<Phys>::ConvertConsToPrim() {
              0,data->np_tot[JDIR],
              0,data->np_tot[IDIR],
     KOKKOS_LAMBDA (int k, int j, int i) {
-      real U[Phys::nvar];
-      real V[Phys::nvar];
+      real U[NVAR_MAX];
+      real V[NVAR_MAX];
 
 #pragma unroll
-      for(int nv = 0 ; nv < Phys::nvar; nv++) {
+      for(int nv = 0 ; nv < NVAR_MAX; nv++) {
         U[nv] = Uc(nv,k,j,i);
       }
 
-      K_ConsToPrim<Phys>(V,U,&eos);
+      K_ConsToPrim<Phys>(V,U,&eos,physics);
 
 #pragma unroll
-      for(int nv = 0 ; nv<Phys::nvar; nv++) {
+      for(int nv = 0 ; nv<NVAR_MAX; nv++) {
         Vc(nv,k,j,i) = V[nv];
       }
   });
@@ -188,12 +191,13 @@ void Fluid<Phys>::ConvertConsToPrim() {
 // Convert Primitive to conservative variables
 template<typename Phys>
 void Fluid<Phys>::ConvertPrimToCons() {
+  [[maybe_unused]] const Physics &physics = this->physics;
   idfx::pushRegion("Fluid_"+prefix+"::ConvertPrimToCons");
 
   IdefixArray4D<real> Vc = this->Vc;
   IdefixArray4D<real> Uc = this->Uc;
   EquationOfState eos;
-  if constexpr(Phys::eos) {
+  if(physics.hasEos) {
     eos = *(this->eos.get());
   }
 
@@ -202,18 +206,18 @@ void Fluid<Phys>::ConvertPrimToCons() {
              0,data->np_tot[JDIR],
              0,data->np_tot[IDIR],
     KOKKOS_LAMBDA (int k, int j, int i) {
-      real U[Phys::nvar];
-      real V[Phys::nvar];
+      real U[NVAR_MAX];
+      real V[NVAR_MAX];
 
 #pragma unroll
-      for(int nv = 0 ; nv < Phys::nvar; nv++) {
+      for(int nv = 0 ; nv < NVAR_MAX; nv++) {
         V[nv] = Vc(nv,k,j,i);
       }
 
-      K_PrimToCons<Phys>(U,V,&eos);
+      K_PrimToCons<Phys>(U,V,&eos,physics);
 
 #pragma unroll
-      for(int nv = 0 ; nv<Phys::nvar; nv++) {
+      for(int nv = 0 ; nv<NVAR_MAX; nv++) {
         Uc(nv,k,j,i) = U[nv];
       }
   });

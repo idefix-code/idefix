@@ -74,6 +74,7 @@ class RKLegendre {
 
   DataBlock *data;
   Fluid<Phys> *hydro;
+  Physics physics;  ///< runtime physics config (copied from the Fluid)
 
 #ifdef WITH_MPI
   Mpi mpi;                      // RKL-specific MPI layer
@@ -130,6 +131,7 @@ void RKLegendre<Phys>::Copy(IdefixArray4D<real> &out, IdefixArray4D<real> &in) {
 
 template<typename Phys>
 RKLegendre<Phys>::RKLegendre(Input &input, Fluid<Phys>* hydroin) {
+  physics = hydroin->physics;
   idfx::pushRegion("RKLegendre::Init");
 
   // Save the datablock to which we are attached from now on
@@ -157,9 +159,9 @@ RKLegendre<Phys>::RKLegendre(Input &input, Fluid<Phys>* hydroin) {
             AddVariable(MX2, varListHost);   ,
             AddVariable(MX3, varListHost);   )
 
-    #if HAVE_ENERGY
+    if( physics.haveEnergy) {
       AddVariable(ENG, varListHost);
-    #endif
+    }
   }
   // BragViscosity
   if(hydro->bragViscosityStatus.isRKL) {
@@ -167,13 +169,13 @@ RKLegendre<Phys>::RKLegendre(Input &input, Fluid<Phys>* hydroin) {
     EXPAND( AddVariable(MX1, varListHost);   ,
             AddVariable(MX2, varListHost);   ,
             AddVariable(MX3, varListHost);   )
-    #if HAVE_ENERGY
+    if( physics.haveEnergy) {
       AddVariable(ENG, varListHost);
-    #endif
+    }
   }
 
   // Thermal diffusion
-  #if HAVE_ENERGY
+  if( physics.haveEnergy) {
     if(hydro->thermalDiffusionStatus.isRKL) {
       haveVc = true;
       AddVariable(ENG, varListHost);
@@ -183,7 +185,7 @@ RKLegendre<Phys>::RKLegendre(Input &input, Fluid<Phys>* hydroin) {
       haveVc = true;
       AddVariable(ENG, varListHost);
     }
-  #endif
+  }
   // Ambipolar diffusion
   if(hydro->ambipolarStatus.isRKL || hydro->resistivityStatus.isRKL) {
     #if DIMENSIONS < 3
@@ -194,10 +196,10 @@ RKLegendre<Phys>::RKLegendre(Input &input, Fluid<Phys>* hydroin) {
       haveVc = true;
       AddVariable(BX2, varListHost);
     #endif
-    #if HAVE_ENERGY
+    if( physics.haveEnergy) {
       haveVc = true;
       AddVariable(ENG, varListHost);
-    #endif
+    }
     haveVs = true;
   }
 
@@ -213,13 +215,13 @@ RKLegendre<Phys>::RKLegendre(Input &input, Fluid<Phys>* hydroin) {
 
   // Variable allocation
 
-  dU = IdefixArray4D<real>("RKL_dU", NVAR,
+  dU = IdefixArray4D<real>("RKL_dU", hydro->Vc.extent(0),
                            data->np_tot[KDIR], data->np_tot[JDIR], data->np_tot[IDIR]);
-  dU0 = IdefixArray4D<real>("RKL_dU0", NVAR,
+  dU0 = IdefixArray4D<real>("RKL_dU0", hydro->Vc.extent(0),
                            data->np_tot[KDIR], data->np_tot[JDIR], data->np_tot[IDIR]);
-  Uc0 = IdefixArray4D<real>("RKL_Uc0", NVAR,
+  Uc0 = IdefixArray4D<real>("RKL_Uc0", hydro->Vc.extent(0),
                            data->np_tot[KDIR], data->np_tot[JDIR], data->np_tot[IDIR]);
-  Uc1 = IdefixArray4D<real>("RKL_Uc1", NVAR,
+  Uc1 = IdefixArray4D<real>("RKL_Uc1", hydro->Vc.extent(0),
                            data->np_tot[KDIR], data->np_tot[JDIR], data->np_tot[IDIR]);
 
   if(haveVs) {
@@ -583,7 +585,10 @@ void RKLegendre<Phys>::ResetFlux(int dir) {
 
 template<typename Phys>
 struct RKLegendre_ResetStageFunctor {
+  Physics physics;
+
   explicit RKLegendre_ResetStageFunctor(RKLegendre<Phys> *rkl) {
+    physics = rkl->hydro->physics;
     dU = rkl->dU;
     vars = rkl->varList;
     stage = rkl->stage;
@@ -591,7 +596,7 @@ struct RKLegendre_ResetStageFunctor {
     haveVc = rkl->haveVc || (rkl->stage ==1 );
     haveVs = rkl->haveVs;
     invDt = rkl->hydro->InvDt;
-    if constexpr(Phys::mhd) {
+    if(physics.mhd) {
       #ifdef EVOLVE_VECTOR_POTENTIAL
         dA = rkl->dA;
       #else
@@ -619,7 +624,7 @@ struct RKLegendre_ResetStageFunctor {
       }
     }
     if(stage == 1)   invDt(k,j,i) = ZERO_F;
-    if constexpr(Phys::mhd) {
+    if(physics.mhd) {
       if(haveVs) {
         #ifdef EVOLVE_VECTOR_POTENTIAL
           for(int n=0; n < AX3e+1; n++) {
@@ -729,6 +734,7 @@ void RKLegendre<Phys>::EvolveStage(real t) {
 template<typename Phys>
 template <int dir>
 void RKLegendre<Phys>::CalcParabolicRHS(real t) {
+  [[maybe_unused]] const Physics &physics = this->physics;
   idfx::pushRegion("RKLegendre::CalcParabolicRHS");
 
   IdefixArray4D<real> Flux = hydro->FluxRiemann[dir];
@@ -777,7 +783,7 @@ void RKLegendre<Phys>::CalcParabolicRHS(real t) {
           if(nv==iMPHI) {
             Ax *= FABS(x1m(i));
           }
-          if constexpr(Phys::mhd) {
+          if(physics.mhd) {
             if(nv==iBPHI) {
               // No area for this one
               Ax = 1;
@@ -793,7 +799,7 @@ void RKLegendre<Phys>::CalcParabolicRHS(real t) {
           Ax *= FABS(sm(j));
         }
 
-        if constexpr(Phys::mhd) {
+        if(physics.mhd) {
           if(dir == IDIR  && (nv==BX3 || nv == BX2)) {
             Ax = x1m(i);
           }
@@ -843,7 +849,7 @@ void RKLegendre<Phys>::CalcParabolicRHS(real t) {
     real dx_ = dx(i);
     real x1_ = x1(i);
 
-    if constexpr(Phys::mhd) {
+    if(physics.mhd) {
       #if (GEOMETRY == POLAR || GEOMETRY == CYLINDRICAL) &&  (defined iBPHI)
         if(nv==iBPHI) rhs = - 1 / dx_ * (Flux(iBPHI, k, j, i+1) - Flux(iBPHI, k, j, i) );
 
@@ -862,7 +868,7 @@ void RKLegendre<Phys>::CalcParabolicRHS(real t) {
       }
       real dx_ = dx(j);
       real rt_ = rt(i);
-      if constexpr(Phys::mhd) {
+      if(physics.mhd) {
         if(nv == iBPHI) {
           rhs = - 1 / (rt_*dx_) * (Flux(nv, k, j+1, i) - Flux(nv, k, j, i));
         }
@@ -935,10 +941,11 @@ void RKLegendre<Phys>::CalcParabolicRHS(real t) {
 
 template<typename Phys>
 void RKLegendre<Phys>::SetBoundaries(real t) {
+  [[maybe_unused]] const Physics &physics = this->physics;
   idfx::pushRegion("RKLegendre::SetBoundaries");
   if(data->haveGridCoarsening) {
     hydro->CoarsenFlow(hydro->Vc);
-    if constexpr(Phys::mhd) {
+    if(physics.mhd) {
       hydro->CoarsenMagField(hydro->Vs);
     }
   }
@@ -968,7 +975,7 @@ void RKLegendre<Phys>::SetBoundaries(real t) {
     }
     #endif
     hydro->boundary->EnforceBoundaryDir(t, dir);
-    if constexpr(Phys::mhd) {
+    if(physics.mhd) {
       // Reconstruct the normal field component when using CT
       if(haveVs) {
         hydro->boundary->ReconstructNormalField(dir);
@@ -976,7 +983,7 @@ void RKLegendre<Phys>::SetBoundaries(real t) {
     }
   } // Loop on dimension ends
 
-  if constexpr(Phys::mhd) {
+  if(physics.mhd) {
     // Remake the cell-centered field.
     if(haveVs) {
       hydro->boundary->ReconstructVcField(hydro->Vc);

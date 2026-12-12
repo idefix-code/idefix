@@ -72,7 +72,7 @@ void Analysis(DataBlock& data) {
     idfx::cout << " ; size: " << arr.extent(0) << " " << arr.extent(1) << " " << arr.extent(2) << std::endl;
 
   }
-  for(int n = 0; n < NVAR ; n++) {
+  for(int n = 0; n < data.physics.nvar ; n++) {
     std::snprintf(fieldName,20,"Vc-%s",data.hydro->VcName[n].c_str());
     if(auto it = image.arrays.find(std::string(fieldName)) ; it !=  image.arrays.end()) {
       idfx::cout << "doing " << std::string(fieldName) << std::endl;

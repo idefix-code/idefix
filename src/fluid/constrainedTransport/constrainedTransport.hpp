@@ -127,6 +127,7 @@ class ConstrainedTransport {
  private:
   DataBlock *data;
   Fluid<Phys> *hydro;
+  Physics physics;  ///< runtime physics config (copied from the Fluid)
 
 #ifdef WITH_MPI
   enum {faceRight, faceLeft};
@@ -165,6 +166,7 @@ class ConstrainedTransport {
 // Init the emf from a datablock pointer
 template<typename Phys>
 ConstrainedTransport<Phys>::ConstrainedTransport(Input &input, Fluid<Phys> *hydro) {
+  physics = hydro->physics;
   idfx::pushRegion("ConstrainedTransport::Init");
 
   if(input.CheckEntry("Hydro","emf")>=0) {
@@ -413,7 +415,7 @@ ConstrainedTransport<Phys>::ConstrainedTransport(Input &input, Fluid<Phys> *hydr
 // Destructor (clean up persistent communication channels)
 template<typename Phys>
 ConstrainedTransport<Phys>::~ConstrainedTransport() {
-  #if MHD == YES
+  if( physics.mhd) {
     #ifdef WITH_MPI
     // Properly clean up the mess
     idfx::cout << "Emf: Cleaning up MPI persistent communication channels" << std::endl;
@@ -432,7 +434,7 @@ ConstrainedTransport<Phys>::~ConstrainedTransport() {
     #endif
     }
     #endif
-  #endif
+  }
 }
 
 template<typename Phys>

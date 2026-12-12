@@ -32,6 +32,8 @@ class DataBlock;
 #define AXIS_BX2S_USE_ATHENA_REGULARISATION
 
 class Axis {
+  Physics physics;  ///< runtime physics config
+
  public:
   template <typename Phys>
   explicit Axis(Boundary<Phys> *);  // Initialisation
@@ -98,12 +100,13 @@ class Axis {
 
 template<typename Phys>
 Axis::Axis(Boundary<Phys> *boundary) {
+  physics = boundary->fluid->physics;
   Vc = boundary->Vc;
   Vs = boundary->Vs;
   J = boundary->fluid->J;
 
   data = boundary->data;
-  haveMHD = Phys::mhd;
+  haveMHD = physics.mhd;
   nVar = boundary->nVar;
   haveCurrent = boundary->fluid->haveCurrent;
 
@@ -150,7 +153,7 @@ Axis::Axis(Boundary<Phys> *boundary) {
   }
   Kokkos::deep_copy(symmetryVc, symmetryVcHost);
 
-  if constexpr(Phys::mhd) {
+  if(physics.mhd) {
     symmetryVs = IdefixArray1D<int>("Axis:SymmetryVs",DIMENSIONS);
     IdefixArray1D<int>::host_mirror_type symmetryVsHost = Kokkos::create_mirror_view(symmetryVs);
     // Init the array

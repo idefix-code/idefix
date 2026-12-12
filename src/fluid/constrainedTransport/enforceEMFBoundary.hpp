@@ -34,9 +34,9 @@
 template<typename Phys>
 void ConstrainedTransport<Phys>::EnforceEMFBoundary() {
   idfx::pushRegion("Emf::EnforceEMFBoundary");
-#if MHD == YES
-  if(data->hydro->haveEmfBoundary)
-    this->data->hydro->emfBoundaryFunc(*data, data->t);
+if( physics.mhd) {
+  if(data->hydro->HaveEmfBoundary())
+    data->hydro->GetEmfBoundaryFunc()(*data, data->t);
 
   if(this->data->hydro->haveAxis) {
     this->data->hydro->boundary->axis->RegularizeEMFs(this->ex, this->ey, this->ez);
@@ -59,7 +59,7 @@ void ConstrainedTransport<Phys>::EnforceEMFBoundary() {
   #ifdef ENFORCE_EMF_CONSISTENCY
   EnforceEMFBoundaryPeriodic(this->ex, this->ey, this->ez);
   #endif //ENFORCE_EMF_CONSISTENCY
-#endif // MHD==YES
+}
   idfx::popRegion();
 }
 
@@ -67,8 +67,9 @@ template<typename Phys>
 void ConstrainedTransport<Phys>::EnforceEMFBoundaryPeriodic(IdefixArray3D<real> ex,
                                                             IdefixArray3D<real> ey,
                                                             IdefixArray3D<real> ez) {
+  [[maybe_unused]] const Physics &physics = this->physics;
   idfx::pushRegion("Emf::EnforceEMFBoundaryPeriodic");
-  #if MHD == YES
+  if( physics.mhd) {
   for(int dir=0 ; dir < DIMENSIONS ; dir++ ) {
     if(data->lbound[dir] == periodic && data->rbound[dir] == periodic) {
       // If domain decomposed, periodicity is already enforced by ExchangeAll
@@ -107,15 +108,15 @@ void ConstrainedTransport<Phys>::EnforceEMFBoundaryPeriodic(IdefixArray3D<real> 
       }
     }
   }
-#endif // MHD==YES
+}
   idfx::popRegion();
 }
 
 template<typename Phys>
 void ConstrainedTransport<Phys>::SymmetrizeEMFShearingBox() {
+  [[maybe_unused]] const Physics &physics = this->physics;
   idfx::pushRegion("Emf::EnforceEMFBoundary");
-  #if MHD == YES
-
+  if( physics.mhd) {
     auto sbEyL = this->sbEyL.deviceView();
     auto sbEyR = this->sbEyR.deviceView();
     auto sbEyRL = this->sbEyRL.deviceView();
@@ -185,8 +186,7 @@ void ConstrainedTransport<Phys>::SymmetrizeEMFShearingBox() {
                                 ey(k,j,i) = 0.5*(sbEyR(k,j)+sbEyRL(k,j));
                               });
     }
-
-  #endif
+  }
   idfx::popRegion();
 }
 

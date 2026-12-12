@@ -242,7 +242,7 @@ using IdfxFileHandler = FILE*;
 
 // Types of boundary which can be treated
 enum BoundaryType { internal, periodic, reflective, outflow,shearingbox,
-                    axis, axis_rad, userdef, undefined};
+                    axis, userdef, undefined};
 enum BoundarySide { left, right};
 enum class SliceType {Cut, Average};
 

@@ -23,8 +23,8 @@
 
 template<typename Phys>
 void ConstrainedTransport<Phys>::EvolveVectorPotential(real dt, IdefixArray4D<real> &Vein) {
-  const int ndim = physics.ndim;
-  const Geometry geometry = physics.geometry;
+  [[maybe_unused]] const int ndim = physics.ndim;
+  [[maybe_unused]] const Geometry geometry = physics.geometry;
   #ifdef EVOLVE_VECTOR_POTENTIAL
     idfx::pushRegion("ConstrainedTransport::EvolveVectorPotential");
     IdefixArray4D<real> Ve = Vein;
@@ -55,8 +55,8 @@ void ConstrainedTransport<Phys>::EvolveVectorPotential(real dt, IdefixArray4D<re
 template<typename Phys>
 void ConstrainedTransport<Phys>::ComputeMagFieldFromA(IdefixArray4D<real> &Vein,
                                               IdefixArray4D<real> &Vsout) {
-  const int ndim = physics.ndim;
-  const Geometry geometry = physics.geometry;
+  [[maybe_unused]] const int ndim = physics.ndim;
+  [[maybe_unused]] const Geometry geometry = physics.geometry;
   #ifdef EVOLVE_VECTOR_POTENTIAL
     idfx::pushRegion("ConstrainedTransport::ComputeMagFieldfromA");
 

@@ -18,7 +18,7 @@
 
 template<typename Phys>
 void ConstrainedTransport<Phys>::EnforceVectorPotentialBoundary(IdefixArray4D<real> &Vein) {
-  const int ndim = physics.ndim;
+  [[maybe_unused]] const int ndim = physics.ndim;
   idfx::pushRegion("Emf::EnforceVectorPotentialBoundary");
 
 

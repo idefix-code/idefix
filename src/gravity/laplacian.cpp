@@ -25,7 +25,7 @@ Laplacian::Laplacian(DataBlock *datain, std::array<LaplacianBoundaryType,3> left
   idfx::pushRegion("Laplacian::Laplacian");
   // Save the parents data objects
   this->data = datain;
-  const int ndim = data->physics.ndim;
+  [[maybe_unused]] const int ndim = data->physics.ndim;
   const Geometry geometry = data->physics.geometry;
   this->havePreconditioner = havePreconditionnerIn;
 
@@ -507,7 +507,7 @@ void Laplacian::operator()(IdefixArray3D<real> array, IdefixArray3D<real> laplac
 
 void Laplacian::EnforceBoundary(int dir, BoundarySide side, LaplacianBoundaryType type,
                                   IdefixArray3D<real> &arr) {
-  const int ndim = data->physics.ndim;
+  [[maybe_unused]] const int ndim = data->physics.ndim;
   idfx::pushRegion("Laplacian::EnforceBoundary");
 
   IdefixArray3D<real> localVar = arr;

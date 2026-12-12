@@ -117,7 +117,7 @@ void ConstrainedTransport<Phys>::EnforceEMFBoundaryPeriodic(IdefixArray3D<real> 
 template<typename Phys>
 void ConstrainedTransport<Phys>::SymmetrizeEMFShearingBox() {
   [[maybe_unused]] const Physics &physics = this->physics;
-  const int ndim = physics.ndim;
+  [[maybe_unused]] const int ndim = physics.ndim;
   idfx::pushRegion("Emf::EnforceEMFBoundary");
   if( physics.mhd) {
     auto sbEyL = this->sbEyL.deviceView();

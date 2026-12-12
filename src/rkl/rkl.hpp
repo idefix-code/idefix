@@ -569,7 +569,7 @@ void RKLegendre<Phys>::Cycle() {
 
 template<typename Phys>
 void RKLegendre<Phys>::ResetFlux(int dir) {
-  const int ndim = physics.ndim;
+  [[maybe_unused]] const int ndim = physics.ndim;
   idfx::pushRegion("RKLegendre::ResetFlux");
   IdefixArray4D<real> Flux = hydro->FluxRiemann[dir];
   IdefixArray1D<int> vars = this->varList;
@@ -649,7 +649,7 @@ struct RKLegendre_ResetStageFunctor {
 
 template<typename Phys>
 void RKLegendre<Phys>::ResetStage() {
-  const int ndim = physics.ndim;
+  [[maybe_unused]] const int ndim = physics.ndim;
   idfx::pushRegion("RKLegendre::ResetStage");
 
   auto func = RKLegendre_ResetStageFunctor(this);
@@ -667,7 +667,7 @@ void RKLegendre<Phys>::ResetStage() {
 
 template<typename Phys>
 void RKLegendre<Phys>::ComputeDt() {
-  const int ndim = physics.ndim;
+  [[maybe_unused]] const int ndim = physics.ndim;
   idfx::pushRegion("RKLegendre::ComputeDt");
 
   IdefixArray3D<real> invDt = hydro->InvDt;
@@ -715,7 +715,7 @@ void RKLegendre<Phys>::LoopDir(real t) {
 
 template<typename Phys>
 void RKLegendre<Phys>::EvolveStage(real t) {
-  const int ndim = physics.ndim;
+  [[maybe_unused]] const int ndim = physics.ndim;
   idfx::pushRegion("RKLegendre::EvolveStage");
 
   ResetStage();
@@ -742,7 +742,7 @@ template<typename Phys>
 template <int dir>
 void RKLegendre<Phys>::CalcParabolicRHS(real t) {
   [[maybe_unused]] const Physics &physics = this->physics;
-  const int ndim = physics.ndim;
+  [[maybe_unused]] const int ndim = physics.ndim;
   const Geometry geometry = physics.geometry;
   idfx::pushRegion("RKLegendre::CalcParabolicRHS");
 

@@ -90,6 +90,14 @@ class EquationOfState {
     return mu;
   }
 
+  // Compile-time-EOS variants for hot kernels templated on KernelPhysics: the tag
+  // branch is resolved at compile time (if constexpr), so no runtime branch and no
+  // dead Kokkos::abort code remain in the kernel.
+  template<typename KP>
+  KOKKOS_INLINE_FUNCTION real GetGammaT(real P = 0.0, real rho = 0.0) const {
+    if constexpr(KP::isothermal) { return 1.0; } else { return gamma; }
+  }
+
   // Refresh the eos (recompute coefficients and tables)
   void Refresh(DataBlock &data, real t) {
     idfx::pushRegion("EquationOfState::Refresh");
@@ -134,6 +142,41 @@ class EquationOfState {
       return 0;
     }
     return Eint * (gamma-1.0);
+  }
+
+  // Compile-time-EOS variants (see GetGammaT)
+  template<typename KP>
+  KOKKOS_INLINE_FUNCTION real GetInternalEnergyT(real P, real rho) const {
+    if constexpr(KP::isothermal) {
+      Kokkos::abort("Internal energy is not defined in the isothermal EOS");
+      return 0;
+    } else {
+      return P/(gamma-1.0);
+    }
+  }
+
+  template<typename KP>
+  KOKKOS_INLINE_FUNCTION real GetPressureT(real Eint, real rho) const {
+    if constexpr(KP::isothermal) {
+      Kokkos::abort("Pressure is not defined in the isothermal EOS");
+      return 0;
+    } else {
+      return Eint * (gamma-1.0);
+    }
+  }
+
+  template<typename KP>
+  KOKKOS_INLINE_FUNCTION real GetWaveSpeedT(const int k, const int j, const int i) const {
+    if constexpr(KP::isothermal) {
+      if(haveIsoSoundSpeed == UserDefFunction) {
+        return isoSoundSpeedArray(k,j,i);
+      } else {
+        return isoSoundSpeed;
+      }
+    } else {
+      Kokkos::abort("GetWaveSpeed should be used only for isothermal EOS");
+      return 0;
+    }
   }
 
   // Enroll user-defined isothermal sound speed

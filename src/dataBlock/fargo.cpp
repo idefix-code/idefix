@@ -199,7 +199,7 @@ void Fargo::EnrollVelocity(FargoVelocityFunc myFunc) {
 
 // This function fetches Fargo velocity when required
 void Fargo::GetFargoVelocity(real t) {
-  const Geometry geometry = data->physics.geometry;
+  [[maybe_unused]] const Geometry geometry = data->physics.geometry;
   idfx::pushRegion("Fargo::GetFargoVelocity");
   if(type != userdef)
     IDEFIX_ERROR("Fargo::GetFargoVelocity should not be called when fargo != userdef");

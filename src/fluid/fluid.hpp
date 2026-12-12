@@ -74,7 +74,7 @@ class Fluid {
   // so that physics branches are compile-time (if constexpr) inside the kernels.
   template <typename KP> void ConvertConsToPrimKernel();
   template <typename KP> void ConvertPrimToConsKernel();
-  template <int dir, typename KP> void CalcRightHandSideKernels(real, real );
+  template <int dir, typename KP, int NDIM, Geometry G> void CalcRightHandSideKernels(real, real );
   void CalcCurrent();
   void AddSourceTerms(real, real );
   void CoarsenFlow(IdefixArray4D<real>&);
@@ -242,10 +242,10 @@ class Fluid {
   template <typename P>
   friend struct Fluid_AddSourceTermsFunctor;
 
-  template <typename P, int dir, typename KP>
+  template <typename P, int dir, typename KP, int NDIM, Geometry G>
   friend struct Fluid_CorrectFluxFunctor;
 
-  template <typename P, int dir, typename KP>
+  template <typename P, int dir, typename KP, int NDIM, Geometry G>
   friend struct Fluid_CalcRHSFunctor;
 
   template<typename P>

@@ -132,7 +132,7 @@ if(geometry == Geometry::Cylindrical) {
       if(haveRotation) vphi += OmegaZ*x1(i);
       if constexpr(Phys::radiation) {  // Radiation geometrical source terms
         Sm = 2.*Prad;
-        Sm += HALF_F*(3.*xi-1.)*Vc(ER,k,j,i)*Vc(iFPHI(geometry),k,j,i)*Vc(iFPHI(geometry),k,j,i)*inv_Fnorm2);
+        Sm += HALF_F*(3.*xi-1.)*Vc(ER,k,j,i)*Vc(iFPHI(geometry),k,j,i)*Vc(iFPHI(geometry),k,j,i)*inv_Fnorm2;
         Sm *= reduced_c;
       } else {
         Sm = Vc(RHO,k,j,i) * vphi*vphi; // Centrifugal

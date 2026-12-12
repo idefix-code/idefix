@@ -50,7 +50,7 @@ void RiemannSolver<Phys>::TvdlfHD(IdefixArray4D<real> &Flux) {
     KOKKOS_LAMBDA (int k, int j, int i) {
       // Hoisted capture: NVCC extended lambdas cannot first-capture a variable
       // inside a constexpr-if branch; eosP is used unconditionally here.
-      [[maybe_unused]] const EquationOfState *eosP = &eos;
+      [[maybe_unused]] const EquationOfState eosV = eos;
       // Unconditional use: NVCC extended lambdas cannot first-capture a variable
       // inside a constexpr-if branch (the offsets are used there for GetWaveSpeed)
       [[maybe_unused]] const int offsetsDummy = ioffset + joffset + koffset;
@@ -74,7 +74,7 @@ void RiemannSolver<Phys>::TvdlfHD(IdefixArray4D<real> &Flux) {
       real cRL, cmax;
 
       // 1-- Read primitive variables
-      extrapol.ExtrapolatePrimVar(i, j, k, vL, vR);
+      extrapol.template ExtrapolatePrimVar<KP>(i, j, k, vL, vR);
 
 #pragma unroll
       for(int nv = 0 ; nv < NVAR_MAX; nv++) {
@@ -83,17 +83,17 @@ void RiemannSolver<Phys>::TvdlfHD(IdefixArray4D<real> &Flux) {
 
       // 2-- Get the wave speed
 if constexpr(KP::haveEnergy) {
-      cRL = std::sqrt(eosP->GetGamma(vRL[PRS],vRL[RHO])*(vRL[PRS]/vRL[RHO]));
+      cRL = std::sqrt(eosV.GetGammaT<KP>(vRL[PRS],vRL[RHO])*(vRL[PRS]/vRL[RHO]));
 } else {
-      cRL = HALF_F*(eosP->GetWaveSpeed(k,j,i)
-                   +eosP->GetWaveSpeed(k-koffset,j-joffset,i-ioffset));
+      cRL = HALF_F*(eosV.GetWaveSpeedT<KP>(k,j,i)
+                   +eosV.GetWaveSpeedT<KP>(k-koffset,j-joffset,i-ioffset));
 }
       cmax = FMAX(FABS(vRL[Xn]+cRL),FABS(vRL[Xn]-cRL));
 
 
       // 3-- Compute the conservative variables
-      K_PrimToCons<Phys,KP>(uL, vL, eosP);
-      K_PrimToCons<Phys,KP>(uR, vR, eosP);
+      K_PrimToCons<Phys,KP>(uL, vL, eosV);
+      K_PrimToCons<Phys,KP>(uR, vR, eosV);
 
       // 4-- Compute the left and right fluxes
       K_Flux<Phys,DIR,KP>(fluxL, vL, uL, cRL*cRL);

@@ -15,6 +15,8 @@
 #define PHYSICS_HPP_
 
 #include <string>
+#include <type_traits>
+#include <utility>
 #include "idefix.hpp"
 
 class Input;
@@ -50,12 +52,50 @@ Physics ParsePhysics(Input &input);
 /// instead of generating dual-path kernels (see ADR 0003: template dispatch is
 /// reserved for profiled hotspots). The runtime Physics object is dispatched once
 /// on the host into one of these instantiations per kernel launch.
-template <bool MHD, bool HAVE_ENERGY, bool ISOTHERMAL>
+/// Only the mhd/energy bits live here: ndim and geometry are handled separately
+/// (tag-dispatch helpers below for the small RHS functors; runtime elsewhere, since
+/// they never index local arrays in the big kernels). ISOTHERMAL is !HAVE_ENERGY.
+template <bool MHD, bool HAVE_ENERGY>
 struct KernelPhysics {
   static constexpr bool mhd{MHD};
   static constexpr bool haveEnergy{HAVE_ENERGY};
-  static constexpr bool isothermal{ISOTHERMAL};
+  static constexpr bool isothermal{!HAVE_ENERGY};
 };
+
+/// Tag-dispatch helpers: turn the runtime Physics into compile-time tags, one axis
+/// at a time, so launch sites stay flat (no nested if/switch pyramids). Each helper
+/// invokes f(tag) exactly once with the tag matching the runtime value.
+template <typename F>
+void forEachGasPhysics(const Physics &p, F &&f) {
+  if(p.dust) {
+    f(KernelPhysics<false, false>{});
+  } else if(p.mhd) {
+    if(p.haveEnergy) f(KernelPhysics<true, true>{});
+    else             f(KernelPhysics<true, false>{});
+  } else {
+    if(p.haveEnergy) f(KernelPhysics<false, true>{});
+    else             f(KernelPhysics<false, false>{});
+  }
+}
+
+template <typename F>
+void forEachNDim(int ndim, F &&f) {
+  switch(ndim) {
+    case 1:  f(std::integral_constant<int, 1>{}); break;
+    case 2:  f(std::integral_constant<int, 2>{}); break;
+    default: f(std::integral_constant<int, 3>{}); break;
+  }
+}
+
+template <typename F>
+void forEachGeometry(Geometry g, F &&f) {
+  switch(g) {
+    case Geometry::Cartesian:    f(std::integral_constant<Geometry, Geometry::Cartesian>{});    break;
+    case Geometry::Cylindrical:  f(std::integral_constant<Geometry, Geometry::Cylindrical>{});  break;
+    case Geometry::Polar:        f(std::integral_constant<Geometry, Geometry::Polar>{});        break;
+    case Geometry::Spherical:    f(std::integral_constant<Geometry, Geometry::Spherical>{});    break;
+  }
+}
 
 // Physics traits: only the compile-time gas/dust distinction remains here.
 // Everything else (mhd, energy, eos, nvar) is runtime (see struct Physics above).

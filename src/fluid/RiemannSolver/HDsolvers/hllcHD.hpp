@@ -48,7 +48,7 @@ void RiemannSolver<Phys>::HllcHD(IdefixArray4D<real> &Flux) {
     KOKKOS_LAMBDA (int k, int j, int i) {
       // Hoisted capture: NVCC extended lambdas cannot first-capture a variable
       // inside a constexpr-if branch; eosP is used unconditionally here.
-      [[maybe_unused]] const EquationOfState *eosP = &eos;
+      [[maybe_unused]] const EquationOfState eosV = eos;
       // Unconditional use: NVCC extended lambdas cannot first-capture a variable
       // inside a constexpr-if branch (the offsets are used there for GetWaveSpeed)
       [[maybe_unused]] const int offsetsDummy = ioffset + joffset + koffset;
@@ -73,15 +73,15 @@ void RiemannSolver<Phys>::HllcHD(IdefixArray4D<real> &Flux) {
       real cL, cR, cmax;
 
       // 1-- Store the primitive variables on the left, right, and averaged states
-      extrapol.ExtrapolatePrimVar(i, j, k, vL, vR);
+      extrapol.template ExtrapolatePrimVar<KP>(i, j, k, vL, vR);
 
       // 2-- Get the wave speed
       if constexpr(KP::haveEnergy) {
-        cL = std::sqrt(eosP->GetGamma(vL[PRS],vL[RHO])*(vL[PRS]/vL[RHO]));
-        cR = std::sqrt(eosP->GetGamma(vR[PRS],vR[RHO])*(vR[PRS]/vR[RHO]));
+        cL = std::sqrt(eosV.GetGammaT<KP>(vL[PRS],vL[RHO])*(vL[PRS]/vL[RHO]));
+        cR = std::sqrt(eosV.GetGammaT<KP>(vR[PRS],vR[RHO])*(vR[PRS]/vR[RHO]));
       } else {
-        cL = HALF_F*(eosP->GetWaveSpeed(k,j,i)
-                    +eosP->GetWaveSpeed(k-koffset,j-joffset,i-ioffset));
+        cL = HALF_F*(eosV.GetWaveSpeedT<KP>(k,j,i)
+                    +eosV.GetWaveSpeedT<KP>(k-koffset,j-joffset,i-ioffset));
         cR = cL;
       }
 
@@ -97,8 +97,8 @@ void RiemannSolver<Phys>::HllcHD(IdefixArray4D<real> &Flux) {
       cmax  = FMAX(FABS(SL), FABS(SR));
 
       // 3-- Compute the conservative variables
-      K_PrimToCons<Phys,KP>(uL, vL, eosP);
-      K_PrimToCons<Phys,KP>(uR, vR, eosP);
+      K_PrimToCons<Phys,KP>(uL, vL, eosV);
+      K_PrimToCons<Phys,KP>(uR, vR, eosV);
 
       // 4-- Compute the left and right fluxes
       K_Flux<Phys,DIR,KP>(fluxL, vL, uL, cL*cL);

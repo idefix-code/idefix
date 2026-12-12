@@ -50,10 +50,10 @@ void RiemannSolver<Phys>::LFRRad(IdefixArray4D<real> &Flux) {
       constexpr int Xn = DIR+MX1;
 
       // Primitive variables
-      real vL[Phys::nvar];
-      real vR[Phys::nvar];
-      real v[Phys::nvar];
-      real voffset[Phys::nvar];
+      real vL[NVAR_MAX];
+      real vR[NVAR_MAX];
+      real v[NVAR_MAX];
+      real voffset[NVAR_MAX];
 
       for(int nv = 0 ; nv < Phys::nvar; nv++) {
         v[nv] = Vc(nv,k,j,i);
@@ -61,12 +61,12 @@ void RiemannSolver<Phys>::LFRRad(IdefixArray4D<real> &Flux) {
       }
 
       // Conservative variables
-      real uL[Phys::nvar];
-      real uR[Phys::nvar];
+      real uL[NVAR_MAX];
+      real uR[NVAR_MAX];
 
       // Flux (left and right)
-      real fluxL[Phys::nvar];
-      real fluxR[Phys::nvar];
+      real fluxL[NVAR_MAX];
+      real fluxR[NVAR_MAX];
 
       //VWave speeds
       real lambdaL[2];
@@ -76,7 +76,7 @@ void RiemannSolver<Phys>::LFRRad(IdefixArray4D<real> &Flux) {
       real xiL, xiR;
 
       // 1-- Store the primitive variables on the left, right, and averaged states
-      extrapol.ExtrapolatePrimVar(i, j, k, vL, vR);
+      extrapol.template ExtrapolatePrimVar<KernelPhysics<false,false>>(i, j, k, vL, vR);
 
       // Limit the fluxes after extrapolation to satisfy Fr<=Er
       K_LimitRadFlux<Phys>(vL,vR,v,voffset,rad_limiter);
@@ -96,8 +96,8 @@ void RiemannSolver<Phys>::LFRRad(IdefixArray4D<real> &Flux) {
       real cmax  = FMAX(FABS(SL), FABS(SR));
 
       // 3-- Compute the conservative variables: do this by extrapolation
-      K_PrimToCons<Phys, KernelPhysics<false,false,true>>(uL, vL, NULL);
-      K_PrimToCons<Phys, KernelPhysics<false,false,true>>(uR, vR, NULL);
+      K_PrimToCons<Phys, KernelPhysics<false,false>>(uL, vL, EquationOfState{});
+      K_PrimToCons<Phys, KernelPhysics<false,false>>(uR, vR, EquationOfState{});
 
       // 4-- Compute the left and right fluxes (wave speed is null)
       K_Flux<Phys,DIR>(fluxL, vL, uL, reduced_c,xiL);

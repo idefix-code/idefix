@@ -45,60 +45,11 @@ void RiemannSolver<Phys>::CalcFlux(IdefixArray4D<real> &flux) {
     }
   }
 
-  // Dispatch once on the host: the kernels are templated on KernelPhysics so that
-  // physics branches are compile-time (if constexpr) inside the device kernels.
-  if(physics.mhd) {
-    if(physics.haveEnergy) {
-      switch (mySolver) {
-        case TVDLF_MHD:
-          TvdlfMHD<dir, KernelPhysics<true,true,false>>(flux);
-          break;
-        case HLL_MHD:
-          HllMHD<dir, KernelPhysics<true,true,false>>(flux);
-          break;
-        case HLLD_MHD:
-          HlldMHD<dir, KernelPhysics<true,true,false>>(flux);
-          break;
-        case ROE_MHD:
-          RoeMHD<dir, KernelPhysics<true,true,false>>(flux);
-          break;
-        default:
-          break;
-      }
-    } else if constexpr(Phys::radiation) {
-      switch (mySolver) {
-        case HLLC_RAD:
-          HllcRad<dir>(flux);
-          break;
-        case HLL_RAD:
-          HllRad<dir>(flux);
-          break;
-        case LFR_RAD:
-          LFRRad<dir>(flux);
-          break;
-        default: // do nothing
-          IDEFIX_ERROR("Internal error: Unknown solver");
-          break;
-      }
-    } else {
-      switch (mySolver) {
-        case TVDLF_MHD:
-          TvdlfMHD<dir, KernelPhysics<true,false,true>>(flux);
-          break;
-        case HLL_MHD:
-          HllMHD<dir, KernelPhysics<true,false,true>>(flux);
-          break;
-        case HLLD_MHD:
-          HlldMHD<dir, KernelPhysics<true,false,true>>(flux);
-          break;
-        case ROE_MHD:
-          RoeMHD<dir, KernelPhysics<true,false,true>>(flux);
-          break;
-        default:
-          break;
-      }
-    }
-  } else {
+  // Dispatch once on the host into a compile-time KernelPhysics tag (see
+  // physics.hpp): physics branches are compile-time (if constexpr) inside the
+  // device kernels.
+  forEachGasPhysics(physics, [&](auto kpTag) {
+    using KP = std::decay_t<decltype(kpTag)>;
     if constexpr(Phys::dust) {
       switch (mySolver) {
         case HLL_DUST:
@@ -108,47 +59,36 @@ void RiemannSolver<Phys>::CalcFlux(IdefixArray4D<real> &flux) {
           IDEFIX_ERROR("Internal error: Unknown solver");
           break;
       }
+    } else if constexpr(Phys::radiation) {
+      switch (mySolver) {
+        case HLLC_RAD: HllcRad<dir>(flux); break;
+        case HLL_RAD:  HllRad<dir>(flux);  break;
+        case LFR_RAD:  LFRRad<dir>(flux);  break;
+        default: // do nothing
+          IDEFIX_ERROR("Internal error: Unknown solver");
+          break;
+      }
+    } else if constexpr(KP::mhd) {
+      switch (mySolver) {
+        case TVDLF_MHD: TvdlfMHD<dir, KP>(flux); break;
+        case HLL_MHD:   HllMHD<dir, KP>(flux);   break;
+        case HLLD_MHD:  HlldMHD<dir, KP>(flux);  break;
+        case ROE_MHD:   RoeMHD<dir, KP>(flux);   break;
+        default: break;
+      }
     } else {
       // Default hydro solvers
-      if(physics.haveEnergy) {
-        switch (mySolver) {
-          case TVDLF:
-            TvdlfHD<dir, KernelPhysics<false,true,false>>(flux);
-            break;
-          case HLL:
-            HllHD<dir, KernelPhysics<false,true,false>>(flux);
-            break;
-          case HLLC:
-            HllcHD<dir, KernelPhysics<false,true,false>>(flux);
-            break;
-          case ROE:
-            RoeHD<dir, KernelPhysics<false,true,false>>(flux);
-            break;
-          default: // do nothing
-            IDEFIX_ERROR("Internal error: Unknown solver");
-            break;
-        }
-      } else {
-        switch (mySolver) {
-          case TVDLF:
-            TvdlfHD<dir, KernelPhysics<false,false,true>>(flux);
-            break;
-          case HLL:
-            HllHD<dir, KernelPhysics<false,false,true>>(flux);
-            break;
-          case HLLC:
-            HllcHD<dir, KernelPhysics<false,false,true>>(flux);
-            break;
-          case ROE:
-            RoeHD<dir, KernelPhysics<false,false,true>>(flux);
-            break;
-          default: // do nothing
-            IDEFIX_ERROR("Internal error: Unknown solver");
-            break;
-        }
+      switch (mySolver) {
+        case TVDLF: TvdlfHD<dir, KP>(flux); break;
+        case HLL:   HllHD<dir, KP>(flux);   break;
+        case HLLC:  HllcHD<dir, KP>(flux);  break;
+        case ROE:   RoeHD<dir, KP>(flux);   break;
+        default: // do nothing
+          IDEFIX_ERROR("Internal error: Unknown solver");
+          break;
       }
-    }// Dust
-  }
+    }
+  });
   idfx::popRegion();
 }
 #endif // FLUID_RIEMANNSOLVER_CALCFLUX_HPP_

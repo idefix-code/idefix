@@ -36,7 +36,6 @@ class ExtrapolateToFaces {
  public:
   explicit ExtrapolateToFaces(RiemannSolver<Phys> *rSolver):
           Vc(rSolver->hydro->Vc),
-          physics(rSolver->physics),
           dx(rSolver->hydro->data->dx[dir]),
           shockFlattening(rSolver->haveShockFlattening),
           isRegularGrid(rSolver->hydro->data->mygrid->isRegularCartesian) {
@@ -80,6 +79,7 @@ class ExtrapolateToFaces {
 
 
 
+  template<typename KP>
   KOKKOS_FORCEINLINE_FUNCTION void ExtrapolatePrimVar(const int i,
                                                     const int j,
                                                     const int k,
@@ -208,7 +208,7 @@ class ExtrapolateToFaces {
               vL[nv] = Vc(nv,k-koffset,j-joffset,i-ioffset) + HALF_F*dv;
             }
           }
-          if(physics.haveEnergy) {
+          if constexpr(KP::haveEnergy) {
             if(nv==PRS) {
               // If face element is negative, revert to minmod
               if(vL[nv] <= 0.0) {
@@ -243,7 +243,7 @@ class ExtrapolateToFaces {
               vR[nv] = Vc(nv,k,j,i) - HALF_F*dv;
             }
           }
-          if(physics.haveEnergy) {
+          if constexpr(KP::haveEnergy) {
             if(nv==PRS) {
               // If face element is negative, revert to vanleer
               if(vR[nv] <= 0.0) {
@@ -272,7 +272,7 @@ class ExtrapolateToFaces {
               vr = v0+HALF_F*dv;
             }
           }
-          if(physics.haveEnergy) {
+          if constexpr(KP::haveEnergy) {
             if(nv==PRS) {
               // If face element is negative, revert to vanleer
               if(vr <= 0.0) {
@@ -301,7 +301,7 @@ class ExtrapolateToFaces {
               vl = v0-HALF_F*dv;
             }
           }
-          if(physics.haveEnergy) {
+          if constexpr(KP::haveEnergy) {
             if(nv==PRS) {
               // If face element is negative, revert to vanleer
               if(vl <= 0.0) {
@@ -317,7 +317,6 @@ class ExtrapolateToFaces {
   }
 
   IdefixArray4D<real> Vc;
-  Physics physics;
   IdefixArray1D<real> dx;
   IdefixArray3D<FlagShock> flags;
 

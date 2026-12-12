@@ -98,6 +98,12 @@ constexpr int BX3s = 2;
   constexpr int AX3e = 2;
 #endif
 
+//Shortcuts for radiation field
+constexpr int ER = 0;
+constexpr int FR1 = 1;
+constexpr int FR2 = 2;
+constexpr int FR3 = 3;
+
 // User-friendly component aliases in non-cartesian geometries.
 // The radial component is always X1; the mapping of the second and third
 // components to (theta/phi, phi/z) depends on the runtime geometry:

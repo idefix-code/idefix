@@ -20,16 +20,13 @@
 #include "dataBlock.hpp"
 #include "gravity.hpp"
 
-template<typename Phys, int dir, typename KP>
+template<typename Phys, int dir, typename KP, int NDIM, Geometry G>
 struct Fluid_CorrectFluxFunctor {
   // Correct the flux to take into account non-cartesian geometries and Fargo
   //*****************************************************************
   // Functor constructor
   //*****************************************************************
-  Physics physics;
-
   explicit Fluid_CorrectFluxFunctor (Fluid<Phys> *hydro, real dt) {
-    physics = hydro->physics;
     Uc   = hydro->Uc;
     Vc   = hydro->Vc;
     Flux = hydro->FluxRiemann[dir];
@@ -51,7 +48,7 @@ struct Fluid_CorrectFluxFunctor {
     // Rotation
     haveRotation = hydro->haveRotation;
     // disable rotation in cartesian geometry, as Coriolis is then treated as a source term
-    if(physics.geometry == Geometry::Cartesian) {
+    if constexpr(G == Geometry::Cartesian) {
       haveRotation = false;
     }
     Omega = hydro->OmegaZ;
@@ -93,8 +90,8 @@ struct Fluid_CorrectFluxFunctor {
   // Functor Operator
   //*****************************************************************
   KOKKOS_INLINE_FUNCTION void operator() (const int k, const int j,  const int i) const {
-      const int ndim = physics.ndim;
-      const Geometry geometry = physics.geometry;
+      constexpr int ndim = NDIM;
+      constexpr Geometry geometry = G;
       // Add Fargo velocity to the fluxes
       if(haveFargo || haveRotation) {
         // Set mean advection direction
@@ -216,15 +213,12 @@ struct Fluid_CorrectFluxFunctor {
 
 
 
-template<typename Phys, int dir, typename KP>
+template<typename Phys, int dir, typename KP, int NDIM, Geometry G>
 struct Fluid_CalcRHSFunctor {
   //*****************************************************************
   // Functor constructor
   //*****************************************************************
-  Physics physics;
-
   explicit Fluid_CalcRHSFunctor (Fluid<Phys> *hydro, real dt) {
-    physics = hydro->physics;
     Uc   = hydro->Uc;
     Vc   = hydro->Vc;
     Flux = hydro->FluxRiemann[dir];
@@ -281,7 +275,7 @@ struct Fluid_CalcRHSFunctor {
     // Rotation
     haveRotation = hydro->haveRotation;
     // disable rotation in cartesian geometry, as Coriolis is then treated as a source term
-    if(physics.geometry == Geometry::Cartesian) {
+    if constexpr(G == Geometry::Cartesian) {
       haveRotation = false;
     }
     Omega = hydro->OmegaZ;
@@ -353,8 +347,8 @@ struct Fluid_CalcRHSFunctor {
   // Functor Operator
   //*****************************************************************
   KOKKOS_INLINE_FUNCTION void operator() (const int k, const int j,  const int i) const {
-    const int ndim = physics.ndim;
-    const Geometry geometry = physics.geometry;
+    constexpr int ndim = NDIM;
+    constexpr Geometry geometry = G;
     const int ioffset = (dir==IDIR) ? 1 : 0;
     const int joffset = (dir==JDIR) ? 1 : 0;
     const int koffset = (dir==KDIR) ? 1 : 0;
@@ -570,8 +564,8 @@ struct Fluid_CalcRHSFunctor {
     for(int nv = 0 ; nv < NVAR_MAX ; nv++) {
       // Do not evolve the field components if they are computed by CT (i.e. if they are in Vs)
       if(nv == BX1) { continue; }
-      if(ndim>=2 && nv == BX2) { continue; }
-      if(ndim==3 && nv == BX3) { continue; }
+      if(NDIM>=2 && nv == BX2) { continue; }
+      if(NDIM==3 && nv == BX3) { continue; }
 
 
       Uc(nv,k,j,i) = Uc(nv,k,j,i) + rhs[nv];
@@ -593,27 +587,27 @@ void Fluid<Phys>::CalcRightHandSide(real t, real dt) {
   }
 
   const Physics &physics = this->physics;
-  // Dispatch once on the host: the functors are templated on KernelPhysics so that
-  // physics branches are compile-time (if constexpr) inside the device kernels.
-  if constexpr(Phys::dust) {
-    CalcRightHandSideKernels<dir, KernelPhysics<false,false,false>>(t, dt);
-  } else if(physics.mhd) {
-    if(physics.haveEnergy) CalcRightHandSideKernels<dir, KernelPhysics<true,true,false>>(t, dt);
-    else                    CalcRightHandSideKernels<dir, KernelPhysics<true,false,true>>(t, dt);
-  } else {
-    if(physics.haveEnergy) CalcRightHandSideKernels<dir, KernelPhysics<false,true,false>>(t, dt);
-    else                    CalcRightHandSideKernels<dir, KernelPhysics<false,false,true>>(t, dt);
-  }
+  // Dispatch once on the host into compile-time tags (see physics.hpp): the functors
+  // are templated on KernelPhysics/NDIM/geometry so that physics, ndim and geometry
+  // branches are compile-time (if constexpr) inside the device kernels.
+  forEachGasPhysics(physics, [&](auto kpTag) {
+    using KP = std::decay_t<decltype(kpTag)>;
+    forEachNDim(physics.ndim, [&](auto ndTag) {
+      forEachGeometry(physics.geometry, [&](auto gTag) {
+        this->template CalcRightHandSideKernels<dir, KP, ndTag.value, gTag.value>(t, dt);
+      });
+    });
+  });
 
   idfx::popRegion();
 }
 
 // RHS kernels (flux correction + conserved update), templated on the compile-time
-// physics flags
+// physics flags, active dimension count and geometry
 template<typename Phys>
-template<int dir, typename KP>
+template<int dir, typename KP, int NDIM, Geometry G>
 void Fluid<Phys>::CalcRightHandSideKernels(real t, real dt) {
-  auto fluxCorrection = Fluid_CorrectFluxFunctor<Phys,dir,KP>(this,dt);
+  auto fluxCorrection = Fluid_CorrectFluxFunctor<Phys,dir,KP,NDIM,G>(this,dt);
 
   /////////////////////////////////////////////////////////////////////////////
   // Flux correction (for fargo/non-cartesian geometry)
@@ -631,7 +625,7 @@ void Fluid<Phys>::CalcRightHandSideKernels(real t, real dt) {
   // If user has requested specific flux functions for the boundaries, here they come
   if(boundary->haveFluxBoundary) boundary->EnforceFluxBoundaries(dir,t);
 
-  auto calcRHS = Fluid_CalcRHSFunctor<Phys,dir,KP>(this,dt);
+  auto calcRHS = Fluid_CalcRHSFunctor<Phys,dir,KP,NDIM,G>(this,dt);
   /////////////////////////////////////////////////////////////////////////////
   // Final conserved quantity budget from fluxes divergence
   /////////////////////////////////////////////////////////////////////////////

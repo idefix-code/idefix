@@ -422,7 +422,7 @@ if(ndim == 3) {
 // Destructor (clean up persistent communication channels)
 template<typename Phys>
 ConstrainedTransport<Phys>::~ConstrainedTransport() {
-  const int ndim = physics.ndim;
+  [[maybe_unused]] const int ndim = physics.ndim;
   if( physics.mhd) {
     #ifdef WITH_MPI
     // Properly clean up the mess

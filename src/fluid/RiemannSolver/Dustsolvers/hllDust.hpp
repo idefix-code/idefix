@@ -62,7 +62,7 @@ void RiemannSolver<Phys>::HllDust(IdefixArray4D<real> &Flux) {
 
 
       // 1-- Store the primitive variables on the left, right, and averaged states
-      extrapol.ExtrapolatePrimVar(i, j, k, vL, vR);
+      extrapol.template ExtrapolatePrimVar<KernelPhysics<false,false>>(i, j, k, vL, vR);
 
       // 2-- Get the wave speed
 
@@ -72,12 +72,12 @@ void RiemannSolver<Phys>::HllDust(IdefixArray4D<real> &Flux) {
       real cmax  = FMAX(FABS(SL), FABS(SR));
 
       // 3-- Compute the conservative variables: do this by extrapolation
-      K_PrimToCons<Phys, KernelPhysics<false,false,false>>(uL, vL, NULL); // Set gamma to 0 implicitly
-      K_PrimToCons<Phys, KernelPhysics<false,false,false>>(uR, vR, NULL);
+      K_PrimToCons<Phys, KernelPhysics<false,false>>(uL, vL, EquationOfState{});
+      K_PrimToCons<Phys, KernelPhysics<false,false>>(uR, vR, EquationOfState{});
 
       // 4-- Compute the left and right fluxes (wave speed is null)
-      K_Flux<Phys,DIR, KernelPhysics<false,false,false>>(fluxL, vL, uL, 0);
-      K_Flux<Phys,DIR, KernelPhysics<false,false,false>>(fluxR, vR, uR, 0);
+      K_Flux<Phys,DIR, KernelPhysics<false,false>>(fluxL, vL, uL, 0);
+      K_Flux<Phys,DIR, KernelPhysics<false,false>>(fluxR, vR, uR, 0);
 
       // 5-- Compute the flux from the left and right states
       if (SL > 0) {

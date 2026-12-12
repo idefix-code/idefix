@@ -93,7 +93,7 @@ void RiemannSolver<Phys>::LFRRad(IdefixArray4D<real> &Flux) {
       real SR = FMAX(lambda_max_L,lambda_max_R);
       real SL = FMIN(lambda_min_L,lambda_min_R);
 
-      real cmax  = FABS(FMAX(SL, SR));
+      real cmax  = FMAX(FABS(SL), FABS(SR));
 
       // 3-- Compute the conservative variables: do this by extrapolation
       K_PrimToCons<Phys>(uL, vL, NULL);

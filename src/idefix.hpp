@@ -80,14 +80,15 @@ enum class LoopPattern { SIMDFOR, RANGE, MDRANGE, TPX, TPTTRTVR, UNDEFINED };
 
 // Shortcuts for fields used in the code
 
+// The number of vector components (velocity, magnetic field) is fixed to 3
 #define  RHO 0
 #define  MX1 1
-#define  MX2 (COMPONENTS >= 2 ? 2: 255)
-#define  MX3 (COMPONENTS == 3 ? 3: 254)
+#define  MX2 2
+#define  MX3 3
 #if MHD == YES
-#define  BX1 (COMPONENTS + 1 + HAVE_ENERGY)
-#define  BX2 (COMPONENTS >= 2 ? (BX1+1): 252)
-#define  BX3 (COMPONENTS == 3 ? (BX1+2): 251)
+#define  BX1 (3 + 1 + HAVE_ENERGY)
+#define  BX2 (BX1+1)
+#define  BX3 (BX1+2)
 
 #else
 #define  BX1 253
@@ -96,7 +97,7 @@ enum class LoopPattern { SIMDFOR, RANGE, MDRANGE, TPX, TPTTRTVR, UNDEFINED };
 #endif
 
 #if HAVE_ENERGY == 1
-  #define ENG  (COMPONENTS + 1)
+  #define ENG  4
 #else
   #define ENG   250
 #endif
@@ -107,11 +108,11 @@ enum class LoopPattern { SIMDFOR, RANGE, MDRANGE, TPX, TPTTRTVR, UNDEFINED };
 #define VX3   MX3
 
 #if MHD == YES
-  #define NFLX (1 + 2*COMPONENTS + HAVE_ENERGY)
+  #define NFLX (1 + 2*3 + HAVE_ENERGY)
   #define TRG   NFLX                  // Gas Tracer index
-  #define TRD  (NFLX-COMPONENTS)      // Dust Tracer index
+  #define TRD  (NFLX-3)               // Dust Tracer index
 #else
-  #define NFLX (1 + COMPONENTS + HAVE_ENERGY)
+  #define NFLX (1 + 3 + HAVE_ENERGY)
   #define TRG  NFLX
   #define TRD  NFLX
 #endif
@@ -137,77 +138,53 @@ enum class LoopPattern { SIMDFOR, RANGE, MDRANGE, TPX, TPTTRTVR, UNDEFINED };
 //Shortcuts for radiation field
 #define ER 0
 #define FR1 1
-#define FR2 (COMPONENTS >= 2 ? 2: 255)
-#define FR3 (COMPONENTS >= 3 ? 3: 254)
+#define FR2 2
+#define FR3 3
 
 // User-Friendly variables in non-cartesian geometry
 #if GEOMETRY == CYLINDRICAL
-  #if COMPONENTS >= 1
-    #define iVR    VX1
-    #define iMR    MX1
-    #define iBR    BX1
-    #define iFR    FR1
-  #endif
-
-  #if COMPONENTS >= 2
-    #define iVZ    VX2
-    #define iMZ    MX2
-    #define iBZ    BX2
-    #define iFZ    FR2
-  #endif
-
-  #if COMPONENTS >= 3
-    #define iVPHI  VX3
-    #define iMPHI  MX3
-    #define iBPHI  BX3
-    #define iFPHI  FR3
-  #endif
+  #define iVR    VX1
+  #define iMR    MX1
+  #define iBR    BX1
+  #define iFR    FR1
+  #define iVZ    VX2
+  #define iMZ    MX2
+  #define iBZ    BX2
+  #define iFZ    FR2
+  #define iVPHI  VX3
+  #define iMPHI  MX3
+  #define iBPHI  BX3
+  #define iFPHI  FR3
 #endif
 
 #if GEOMETRY == POLAR
-  #if COMPONENTS >= 1
-    #define iVR    VX1
-    #define iMR    MX1
-    #define iBR    BX1
-    #define iFR    FR1
-  #endif
-
-  #if COMPONENTS >= 2
-    #define iVPHI  VX2
-    #define iMPHI  MX2
-    #define iBPHI  BX2
-    #define iFPHI  FR2
-  #endif
-
-  #if COMPONENTS == 3
-    #define iVZ    VX3
-    #define iMZ    MX3
-    #define iBZ    BX3
-    #define iFZ    FR3
-  #endif
+  #define iVR    VX1
+  #define iMR    MX1
+  #define iBR    BX1
+  #define iFR    FR1
+  #define iVPHI  VX2
+  #define iMPHI  MX2
+  #define iBPHI  BX2
+  #define iFPHI  FR2
+  #define iVZ    VX3
+  #define iMZ    MX3
+  #define iBZ    BX3
+  #define iFZ    FR3
 #endif
 
 #if GEOMETRY == SPHERICAL
-  #if COMPONENTS >= 1
-    #define iVR    VX1
-    #define iMR    MX1
-    #define iBR    BX1
-    #define iFR    FR1
-  #endif
-
-  #if COMPONENTS >= 2
-    #define iVTH   VX2
-    #define iMTH   MX2
-    #define iBTH   BX2
-    #define iFTH   FR2
-  #endif
-
-  #if COMPONENTS == 3
-    #define iVPHI  VX3
-    #define iMPHI  MX3
-    #define iBPHI  BX3
-    #define iFPHI  FR3
-  #endif
+  #define iVR    VX1
+  #define iMR    MX1
+  #define iBR    BX1
+  #define iFR    FR1
+  #define iVTH   VX2
+  #define iMTH   MX2
+  #define iBTH   BX2
+  #define iFTH   FR2
+  #define iVPHI  VX3
+  #define iMPHI  MX3
+  #define iBPHI  BX3
+  #define iFPHI  FR3
 #endif
 
 // Some macro definitions

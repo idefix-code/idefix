@@ -21,20 +21,10 @@
 
 #include <cstdio>
 
-#if COMPONENTS == 1
-  #define EXPAND(a,b,c) a
-  #define SELECT(a,b,c) a
-#endif
-
-#if COMPONENTS == 2
-  #define EXPAND(a,b,c) a b
-  #define SELECT(a,b,c) b
-#endif
-
-#if COMPONENTS == 3
-  #define EXPAND(a,b,c) a b c
-  #define SELECT(a,b,c) c
-#endif
+// The number of components is fixed to 3: EXPAND pastes its three arguments,
+// SELECT picks the third one.
+#define EXPAND(a,b,c) a b c
+#define SELECT(a,b,c) c
 
 #if DIMENSIONS == 1
   #define D_EXPAND(a,b,c)  a

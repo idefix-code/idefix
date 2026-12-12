@@ -29,11 +29,9 @@ KOKKOS_FORCEINLINE_FUNCTION void K_StoreEMF( const int i, const int j, const int
                          constexpr int BXt = (DIR == IDIR ? BX2 : BX1);  ,
         [[maybe_unused]] constexpr int BXb = (DIR == KDIR ? BX2 : BX3);   )
 
-  #if COMPONENTS > 1
     D_EXPAND( Et(k,j,i) = st*Flux(BXt,k,j,i);  ,
                                                   ,
               Eb(k,j,i) = sb*Flux(BXb,k,j,i);  )
-  #endif
 }
 
 template <const int DIR>
@@ -208,11 +206,9 @@ KOKKOS_FORCEINLINE_FUNCTION void K_StoreHLLD( const int i, const int j, const in
     dL(k,j,i) = HALF_F*lambda;
   }
 
-  #if COMPONENTS > 1
   D_EXPAND( Et(k,j,i) = -st*(ar*vL[Xt] - al*vR[Xt])*scrh;  ,
                                                           ,
           Eb(k,j,i) = -sb*(ar*vL[Xb] - al*vR[Xb])*scrh;  );
-  #endif
 }
 
 #endif //FLUID_RIEMANNSOLVER_MHDSOLVERS_STOREFLUX_HPP_

@@ -165,8 +165,7 @@ struct Fluid_CorrectFluxFunctor {
       for(int nv = 0 ; nv < Phys::nvar ; nv++) Ax[nv] = A(k,j,i);
 
       // Curvature terms
-      #if    (GEOMETRY == POLAR       && COMPONENTS >= 2) \
-          || (GEOMETRY == CYLINDRICAL && COMPONENTS == 3)
+      #if    GEOMETRY == POLAR || GEOMETRY == CYLINDRICAL
         if constexpr (dir==IDIR) {
           // Conserve angular momentum, hence flux is R*Bphi
           Ax[iMPHI] *= FABS(x1m(i));
@@ -178,21 +177,17 @@ struct Fluid_CorrectFluxFunctor {
 
       #if GEOMETRY == SPHERICAL
         if constexpr(dir==IDIR) {
-          #if COMPONENTS == 3
-            Ax[iMPHI] *= FABS(x1m(i));
-          #endif // COMPONENTS == 3
+          Ax[iMPHI] *= FABS(x1m(i));
           if constexpr(Phys::mhd) {
             EXPAND(                                            ,
                 Ax[iBTH]  = x1m(i);  ,
                 Ax[iBPHI]  = x1m(i); )
           }// Phys::mhd
         } else if constexpr (dir==JDIR) {
-          #if COMPONENTS == 3
               Ax[iMPHI] *= FABS(sinx2m(j));
               if constexpr(Phys::mhd) {
                 Ax[iBPHI] = 1.0; // corrected Flux is simply Bphi
               }
-          #endif // COMPONENTS = 3
         }
       #endif // GEOMETRY == SPHERICAL
 
@@ -368,7 +363,7 @@ struct Fluid_CalcRHSFunctor {
           #endif
         } // MHD
       } else if constexpr(dir==JDIR) {
-        #if (GEOMETRY == SPHERICAL) && (COMPONENTS == 3)
+        #if GEOMETRY == SPHERICAL
           rhs[iMPHI] /= FABS(sinx2(j));
           if constexpr(Phys::mhd) {
             rhs[iBPHI] = -dt / (x1(i)*dx(j)) * (Flux(iBPHI, k, j+1, i) - Flux(iBPHI, k, j, i));
@@ -421,12 +416,12 @@ struct Fluid_CalcRHSFunctor {
       // Viscosity source terms
       if(haveViscosity) {
         #pragma unroll
-        for(int nv = 0 ; nv < COMPONENTS ; nv++) {
+        for(int nv = 0 ; nv < 3 ; nv++) {
           rhs[nv + VX1] += dt*viscSrc(nv,k,j,i);
         }
       } else if(haveBragViscosity) {
         #pragma unroll
-        for(int nv = 0 ; nv < COMPONENTS ; nv++) {
+        for(int nv = 0 ; nv < 3 ; nv++) {
           rhs[nv + VX1] += dt*bragViscSrc(nv,k,j,i);
         }
       }
@@ -495,7 +490,7 @@ struct Fluid_CalcRHSFunctor {
       } // Pressure
 
       // Particular cases if we do not sweep all of the components
-      #if DIMENSIONS == 1 && COMPONENTS > 1
+      #if DIMENSIONS == 1
         EXPAND(                                                           ,
                   rhs[MX2] += dt * Vc(RHO,k,j,i) * bodyForce(JDIR,k,j,i);   ,
                   rhs[MX3] += dt * Vc(RHO,k,j,i) * bodyForce(KDIR,k,j,i);    )
@@ -505,7 +500,7 @@ struct Fluid_CalcRHSFunctor {
                                     + Vc(RHO,k,j,i) * Vc(VX3,k,j,i) * bodyForce(KDIR,k,j,i) ));
         }
       #endif
-      #if DIMENSIONS == 2 && COMPONENTS == 3
+      #if DIMENSIONS == 2
         // Only add this term once!
         if constexpr (dir==JDIR) {
           rhs[MX3] += dt * Vc(RHO,k,j,i) * bodyForce(KDIR,k,j,i);

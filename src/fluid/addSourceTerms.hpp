@@ -126,7 +126,6 @@ struct Fluid_AddSourceTermsFunctor {
       }
 
 #if GEOMETRY == CYLINDRICAL
-  #if COMPONENTS == 3
       real vphi,Sm;
       vphi = Vc(iVPHI,k,j,i);
       if(haveRotation) vphi += OmegaZ*x1(i);
@@ -154,7 +153,6 @@ struct Fluid_AddSourceTermsFunctor {
                               +Vc(BX3,k,j,i)*Vc(BX3,k,j,i)  ));
       } // MHD
       Uc(MX1,k,j,i) += dt * Sm / x1(i);
-  #endif // COMPONENTS
 
 #elif GEOMETRY == POLAR
       real vphi,Sm;
@@ -217,7 +215,6 @@ struct Fluid_AddSourceTermsFunctor {
                       +Vc(BX3,k,j,i)*Vc(BX3,k,j,i)  );
       } //MHD
       Uc(MX1,k,j,i) += dt*Sm/rt(i);
-  #if COMPONENTS >= 2
       real ct = 1.0/tanx2(j);
        // Centrifugal
       if constexpr(Phys::radiation) {
@@ -245,7 +242,6 @@ struct Fluid_AddSourceTermsFunctor {
                                 +Vc(BX3,k,j,i)*Vc(BX3,k,j,i))  );
       } // MHD
       Uc(MX2,k,j,i) += dt*Sm / rt(i);
-  #endif // COMPONENTS
 #endif
     }
 };

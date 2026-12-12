@@ -254,8 +254,6 @@ void RiemannSolver<Phys>::RoeHD(IdefixArray4D<real> &Flux) {
       Rc[ENG][IE]        = HALF_F*vel2;
 #endif
 
-#if COMPONENTS > 1
-
       /*  ----  (u)  ----  */
 
       // nn++;
@@ -265,9 +263,6 @@ void RiemannSolver<Phys>::RoeHD(IdefixArray4D<real> &Flux) {
   #if HAVE_ENERGY
       Rc[ENG][I2] = um[Xt];
   #endif
-#endif
-
-#if COMPONENTS > 2
 
       /*  ----  (u)  ----  */
 
@@ -278,7 +273,6 @@ void RiemannSolver<Phys>::RoeHD(IdefixArray4D<real> &Flux) {
   #if HAVE_ENERGY
       Rc[ENG][I3] = um[Xb];
   #endif
-#endif
 
       /*  ----  get max eigenvalue  ----  */
 

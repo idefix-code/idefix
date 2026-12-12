@@ -34,10 +34,10 @@ struct DefaultPhysics {
   static constexpr bool eos = isothermal || pressure; // whether we have a eos
   #if MHD == YES
     static constexpr bool mhd{true};
-    static constexpr int nvar{1+2*COMPONENTS  + (pressure?1:0)};
+    static constexpr int nvar{1+2*3  + (pressure?1:0)};
   #else
     static constexpr bool mhd{false};
-    static constexpr int nvar{1+COMPONENTS  + (pressure?1:0)};
+    static constexpr int nvar{1+3  + (pressure?1:0)};
   #endif
 
   static constexpr bool radiation{false};
@@ -54,7 +54,7 @@ struct DustPhysics {
   static constexpr bool eos{false};
 
   static constexpr bool mhd{false};
-  static constexpr int nvar{1+COMPONENTS};
+  static constexpr int nvar{1+3};
 
   static constexpr bool radiation{false}; // No radiation for dust for now
 

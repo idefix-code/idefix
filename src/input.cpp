@@ -254,7 +254,7 @@ void Input::ShowConfig() {
   #endif
   // Show dimensionality and other general options:
   idfx::cout << "Input: DIMENSIONS=" << DIMENSIONS << "." << std::endl;
-  idfx::cout << "Input: COMPONENTS=" << COMPONENTS << "." << std::endl;
+  idfx::cout << "Input: COMPONENTS=3 (fixed)." << std::endl;
   #ifdef WITH_MPI
     idfx::cout << "Input: MPI ENABLED." << std::endl;
   #endif

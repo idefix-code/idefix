@@ -51,3 +51,6 @@ idefix-tests.junit.xml
 *~
 *\#
 *.tar.gz
+
+#agent files
+agent/**

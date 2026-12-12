@@ -93,7 +93,7 @@ Gravity::Gravity(Input &input, DataBlock *datain) {
     haveInitialisedPotential = true;
   }
   if(haveBodyForce && !haveInitialisedBodyForce) {
-    bodyForceVector = IdefixArray4D<real>("Gravity_bodyForce", COMPONENTS,
+    bodyForceVector = IdefixArray4D<real>("Gravity_bodyForce", 3,
                                 data->np_tot[KDIR], data->np_tot[JDIR], data->np_tot[IDIR]);
     haveInitialisedBodyForce = true;
   }

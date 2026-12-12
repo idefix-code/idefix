@@ -186,11 +186,11 @@ RKLegendre<Phys>::RKLegendre(Input &input, Fluid<Phys>* hydroin) {
   #endif
   // Ambipolar diffusion
   if(hydro->ambipolarStatus.isRKL || hydro->resistivityStatus.isRKL) {
-    #if COMPONENTS == 3 && DIMENSIONS < 3
+    #if DIMENSIONS < 3
       haveVc = true;
       AddVariable(BX3, varListHost);
     #endif
-    #if COMPONENTS >= 2 && DIMENSIONS < 2
+    #if DIMENSIONS < 2
       haveVc = true;
       AddVariable(BX2, varListHost);
     #endif
@@ -772,8 +772,7 @@ void RKLegendre<Phys>::CalcParabolicRHS(real t) {
       const int nv = varList(n);
 
       // Curvature terms
-      #if    (GEOMETRY == POLAR       && COMPONENTS >= 2) \
-      || (GEOMETRY == CYLINDRICAL && COMPONENTS == 3)
+      #if    GEOMETRY == POLAR || GEOMETRY == CYLINDRICAL
         if(dir==IDIR) {
           if(nv==iMPHI) {
             Ax *= FABS(x1m(i));
@@ -826,11 +825,11 @@ void RKLegendre<Phys>::CalcParabolicRHS(real t) {
                      - Flux(nv, k, j, i))/dV(k,j,i);
 
       // Viscosity source terms
-      if( haveViscosity && (nv-VX1 < COMPONENTS) && (nv-VX1>=0)) {
+      if( haveViscosity && (nv-VX1 < 3) && (nv-VX1>=0)) {
         rhs += viscSrc(nv-VX1,k,j,i);
       }
       // Braginskii Viscosity source terms
-      if (haveBragViscosity && (nv-VX1 < COMPONENTS) && (nv-VX1>=0)) {
+      if (haveBragViscosity && (nv-VX1 < 3) && (nv-VX1>=0)) {
         rhs += bragViscSrc(nv-VX1,k,j,i);
       }
 
@@ -857,7 +856,7 @@ void RKLegendre<Phys>::CalcParabolicRHS(real t) {
     } // MHD
   } // dir==IDIR
   if(dir==JDIR) {
-    #if (GEOMETRY == SPHERICAL) && (COMPONENTS == 3)
+    #if GEOMETRY == SPHERICAL
       if(nv == iMPHI) {
         rhs /= FABS(s(j));
       }

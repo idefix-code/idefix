@@ -66,7 +66,7 @@ void Viscosity::InitArrays() {
         dmu(j) = 1.0/scrch;
       });
   #endif
-  viscSrc = IdefixArray4D<real>("Viscosity_source", COMPONENTS, data->np_tot[KDIR],
+  viscSrc = IdefixArray4D<real>("Viscosity_source", 3, data->np_tot[KDIR],
                                                                 data->np_tot[JDIR],
                                                                 data->np_tot[IDIR]);
 }
@@ -293,9 +293,7 @@ void Viscosity::AddViscousFlux(int dir, const real t, const IdefixArray4D<real> 
         #endif // GEOMETRY == CYLINDRICAL
         #if GEOMETRY == POLAR
           real vx1i = 0.5*(Vc(VX1,k,j,i-1)+Vc(VX1,k,j,i));
-          #if COMPONENTS >= 2
-            real vx2i = 0.5*(Vc(VX2,k,j,i-1)+Vc(VX2,k,j,i));
-          #endif
+          real vx2i = 0.5*(Vc(VX2,k,j,i-1)+Vc(VX2,k,j,i));
 
           divV = D_EXPAND(vx1i/x1l(i) + dVxi, + dVyj/x1l(i), + dVzk);
 
@@ -342,9 +340,7 @@ void Viscosity::AddViscousFlux(int dir, const real t, const IdefixArray4D<real> 
           }
 
           real vx1i = 0.5*(Vc(VX1,k,j,i-1)+Vc(VX1,k,j,i));
-          #if COMPONENTS >= 2
-            real vx2i = 0.5*(Vc(VX2,k,j,i-1)+Vc(VX2,k,j,i));
-          #endif
+          real vx2i = 0.5*(Vc(VX2,k,j,i-1)+Vc(VX2,k,j,i));
           divV = D_EXPAND(2.0*vx1i/x1l(i) + dVxi,
                           + dVyj/x1l(i) + tan_1*vx2i/x1l(i),
                           + dVzk/x1l(i)*s_1 );
@@ -352,15 +348,11 @@ void Viscosity::AddViscousFlux(int dir, const real t, const IdefixArray4D<real> 
           tau_xx = 2.0*eta1*dVxi + (eta2 - (2.0/3.0)*eta1)*divV;
 
           tau_xy = dVxj/x1l(i) + dVyi;
-          #if COMPONENTS >= 2
           tau_xy += - vx2i/x1l(i);
-          #endif
           tau_xy *= eta1;
 
           tau_xz = dVxk*s_1/x1l(i) + dVzi;
-          #if COMPONENTS == 3
-            tau_xz += - 0.5*(Vc(VX3,k,j,i-1)+Vc(VX3,k,j,i))/x1l(i);
-          #endif
+          tau_xz += - 0.5*(Vc(VX3,k,j,i-1)+Vc(VX3,k,j,i))/x1l(i);
           tau_xz *= eta1;
 
           // Compute tau_yy and tau_zz at cell center
@@ -377,9 +369,7 @@ void Viscosity::AddViscousFlux(int dir, const real t, const IdefixArray4D<real> 
           tau_yy = 2.0*etaC1*tau_yy + (etaC2-2.0/3.0*etaC1)*divV;
 
           tau_zz = Vc(VX1,k,j,i)/x1(i);
-          #if COMPONENTS >= 2
-            tau_zz += Vc(VX2,k,j,i)*tan_1/x1(i);
-          #endif
+          tau_zz += Vc(VX2,k,j,i)*tan_1/x1(i);
           #if DIMENSIONS == 3
             tau_zz += 0.5*(Vc(VX3,k+1,j,i) - Vc(VX3,k-1,j,i))/dx3/x1(i)*s_1;
           #endif
@@ -577,9 +567,7 @@ void Viscosity::AddViscousFlux(int dir, const real t, const IdefixArray4D<real> 
         tau_yy = 2.0*eta1*(dVyj/x1(i) + vx1i/x1(i)) + (eta2 - (2.0/3.0)*eta1)*divV;
 
         tau_yz = dVzj/x1(i);
-        #if COMPONENTS == 3
-          tau_yz += -tan_1/x1(i)*0.5*(Vc(VX3,k,j-1,i)+Vc(VX3,k,j,i));
-        #endif
+        tau_yz += -tan_1/x1(i)*0.5*(Vc(VX3,k,j-1,i)+Vc(VX3,k,j,i));
         #if DIMENSIONS == 3
           tau_yz += s_1/x1(i)*dVyk;
         #endif
@@ -608,9 +596,7 @@ void Viscosity::AddViscousFlux(int dir, const real t, const IdefixArray4D<real> 
                           +0.5*(Vc(VX3,k+1,j,i) - Vc(VX3,k-1,j,i))/dx3/x1(i)*s_1 );
 
         tau_zz = Vc(VX1,k,j,i)/x1(i);
-        #if COMPONENTS >= 2
-          tau_zz += Vc(VX2,k,j,i)/x1(i)*tan_1;
-        #endif
+        tau_zz += Vc(VX2,k,j,i)/x1(i)*tan_1;
         #if DIMENSIONS == 3
           tau_zz += 0.5*(Vc(VX3,k+1,j,i) - Vc(VX3,k-1,j,i))/dx3/x1(i)*s_1;
         #endif

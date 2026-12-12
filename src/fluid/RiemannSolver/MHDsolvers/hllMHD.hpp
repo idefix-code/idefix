@@ -323,29 +323,21 @@ void RiemannSolver<Phys>::HllMHD(IdefixArray4D<real> &Flux) {
           Jx1 = AVERAGE_4D_XYZ(J, IDIR, kp1, jp1, i);
           Jx2 = AVERAGE_4D_Z(J, JDIR, kp1, j, i);
           Jx3 = AVERAGE_4D_Y(J, KDIR, k, jp1, i);
-          #if COMPONENTS >= 2
           fluxL[BX2] += -xH* (  Jx1*uL[BX2] - Jx2*uL[BX1] );
           fluxR[BX2] += -xH* (  Jx1*uR[BX2] - Jx2*uR[BX1] );
-          #endif
-          #if COMPONENTS == 3
           fluxL[BX3] += -xH* (  Jx1*uL[BX3] - Jx3*uL[BX1] );
           fluxR[BX3] += -xH* (  Jx1*uR[BX3] - Jx3*uR[BX1] );
-          #endif
         }
         if(DIR == JDIR) {
           Jx1 = AVERAGE_4D_Z(J, IDIR, kp1, j, i);
           Jx2 = AVERAGE_4D_XYZ(J, JDIR, kp1, j, ip1);
           Jx3 = AVERAGE_4D_X(J, KDIR, k, j, ip1);
 
-          #if COMPONENTS >= 2
           fluxL[BX1] += -xH* (  Jx2*uL[BX1] - Jx1*uL[BX2] );
           fluxR[BX1] += -xH* (  Jx2*uR[BX1] - Jx1*uR[BX2] );
-          #endif
 
-          #if COMPONENTS == 3
           fluxL[BX3] += -xH* (  Jx2*uL[BX3] - Jx3*uL[BX2] );
           fluxR[BX3] += -xH* (  Jx2*uR[BX3] - Jx3*uR[BX2] );
-          #endif
         }
         if(DIR == KDIR) {
           Jx1 = AVERAGE_4D_Y(J, IDIR, k, jp1, i);
@@ -355,40 +347,28 @@ void RiemannSolver<Phys>::HllMHD(IdefixArray4D<real> &Flux) {
           fluxL[BX1] += -xH* (  Jx3*uL[BX1]  );
           fluxR[BX1] += -xH* (  Jx3*uR[BX1]  );
 
-          #if COMPONENTS >= 2
           fluxL[BX2] += -xH* (  Jx3*uL[BX2]  );
           fluxR[BX2] += -xH* (  Jx3*uR[BX2]  );
 
-          #if COMPONENTS==3
           fluxL[BX1] += -xH* (   - Jx1*uL[BX3] );
           fluxR[BX1] += -xH* (   - Jx1*uR[BX3] );
 
           fluxL[BX2] += -xH* (   - Jx2*uL[BX3] );
           fluxR[BX2] += -xH* (   - Jx2*uR[BX3] );
-          #endif
-          #endif
         }
 
         #if HAVE_ENERGY
           real JB = EXPAND(uL[BX1]*Jx1,  +uL[BX2]*Jx2, +uL[BX3]*Jx3 );
           real b2 = HALF_F*(EXPAND(uL[BX1]*uL[BX1], +uL[BX2]*uL[BX2], +uL[BX3]*uL[BX3]));
           if(DIR == IDIR) fluxL[ENG] += -xH* (Jx1*b2 - JB*uL[BX1]);
-          #if COMPONENTS>=2
           if(DIR == JDIR) fluxL[ENG] += -xH* (Jx2*b2 - JB*uL[BX2]);
-          #endif
-          #if COMPONENTS >=3
           if(DIR == KDIR) fluxL[ENG] += -xH* (Jx3*b2 - JB*uL[BX3]);
-          #endif
 
           JB = EXPAND(uR[BX1]*Jx1,  +uR[BX2]*Jx2, +uR[BX3]*Jx3 );
           b2 = HALF_F*(EXPAND(uR[BX1]*uR[BX1], +uR[BX2]*uR[BX2], +uR[BX3]*uR[BX3]));
           if(DIR == IDIR) fluxR[ENG] += -xH* (Jx1*b2 - JB*uR[BX1]);
-          #if COMPONENTS>=2
           if(DIR == JDIR) fluxR[ENG] += -xH* (Jx2*b2 - JB*uR[BX2]);
-          #endif
-          #if COMPONENTS >=3
           if(DIR == KDIR) fluxR[ENG] += -xH* (Jx3*b2 - JB*uR[BX3]);
-          #endif
       #endif
       }
 
@@ -416,7 +396,7 @@ void RiemannSolver<Phys>::HllMHD(IdefixArray4D<real> &Flux) {
 
       if (SLb > 0) {
 #pragma unroll
-        for (int nv = BX1 ; nv < BX1+COMPONENTS; nv++) {
+        for (int nv = BX1 ; nv < BX1+3; nv++) {
           Flux(nv,k,j,i) = fluxL[nv];
         }
         if constexpr(Phys::pressure) {
@@ -424,7 +404,7 @@ void RiemannSolver<Phys>::HllMHD(IdefixArray4D<real> &Flux) {
         }
       } else if (SRb < 0) {
 #pragma unroll
-        for (int nv = BX1 ; nv < BX1+COMPONENTS; nv++) {
+        for (int nv = BX1 ; nv < BX1+3; nv++) {
           Flux(nv,k,j,i) = fluxR[nv];
         }
         if constexpr(Phys::pressure) {
@@ -432,7 +412,7 @@ void RiemannSolver<Phys>::HllMHD(IdefixArray4D<real> &Flux) {
         }
       } else {
 #pragma unroll
-        for(int nv = BX1 ; nv < BX1+COMPONENTS; nv++) {
+        for(int nv = BX1 ; nv < BX1+3; nv++) {
           Flux(nv,k,j,i) = SLb*SRb*uR[nv] - SLb*SRb*uL[nv] + SRb*fluxL[nv] - SLb*fluxR[nv];
           Flux(nv,k,j,i) *= (1.0 / (SRb - SLb));
         }

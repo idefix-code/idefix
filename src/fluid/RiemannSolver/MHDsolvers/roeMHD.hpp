@@ -384,14 +384,12 @@ void RiemannSolver<Phys>::RoeMHD(IdefixArray4D<real> &Flux) {
       }
 
       if (Btmag > 1.e-9) {
-        SELECT(                      ,
-                beta_y = DSIGN(By);  ,
-                beta_y = By/Btmag;
-                beta_z = Bz/Btmag;   )
+        beta_y = By/Btmag;
+        beta_z = Bz/Btmag;
       } else {
-        SELECT(                         ,
-                beta_y = 1.0;           ,
-                beta_z = beta_y = 1.0;  )
+        // Bt -> 0: the tangential direction is undefined; pick an arbitrary one
+        beta_y = 1.0;
+        beta_z = 1.0;
       }
 
       /* -------------------------------------------------------------------
@@ -505,7 +503,6 @@ void RiemannSolver<Phys>::RoeMHD(IdefixArray4D<real> &Flux) {
       lambda[kk] = u;
       eta[kk] = 0.0;
 
-#if COMPONENTS > 1
       // Slow wave:  u - c_s
 
       scrh = alpha_f*cf*sBx;
@@ -560,10 +557,6 @@ void RiemannSolver<Phys>::RoeMHD(IdefixArray4D<real> &Flux) {
 
       eta[kk] *= 0.5/a2;
 
-#endif // COMPONENTS > 1
-
-#if COMPONENTS == 3
-
       // Alfven wave:  u - c_a
 
       kk = KALFVM;
@@ -599,7 +592,6 @@ void RiemannSolver<Phys>::RoeMHD(IdefixArray4D<real> &Flux) {
               + sBx/sqrt_rho*(beta_y*dV[BXb] - beta_z*dV[BXt]);
 
       eta[kk] *= 0.5;
-#endif // COMPONENTS == 3
 
       // 6g. Compute maximum signal velocity
 
@@ -622,14 +614,12 @@ void RiemannSolver<Phys>::RoeMHD(IdefixArray4D<real> &Flux) {
       if (alambda[KFASTP] < 0.5*delta) {
         alambda[KFASTP] = lambda[KFASTP]*lambda[KFASTP]/delta + 0.25*delta;
       }
-#if COMPONENTS > 1
       if (alambda[KSLOWM] < 0.5*delta) {
         alambda[KSLOWM] = lambda[KSLOWM]*lambda[KSLOWM]/delta + 0.25*delta;
       }
       if (alambda[KSLOWP] < 0.5*delta) {
         alambda[KSLOWP] = lambda[KSLOWP]*lambda[KSLOWP]/delta + 0.25*delta;
       }
-#endif
 
       // 6j. Compute Roe numerical flux
 #pragma unroll

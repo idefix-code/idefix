@@ -57,10 +57,8 @@ void UserdefBoundary(Hydro *hydro, int dir, BoundarySide side, real t) {
                         Vc(VX1,k,j,i) = Vc(VX1,k,j,ighost);
                         Vc(VX2,k,j,i) = Vc(VX2,k,j,ighost);
                         Vc(BX2,k,j,i) = Vc(BX2,k,j,ighost);
-                        #if COMPONENTS == 3
                         Vc(VX3,k,j,i) = Vc(VX3,k,j,ighost);
                         Vc(BX3,k,j,i) = Vc(BX3,k,j,ighost);
-                        #endif
                         D_EXPAND(                          ,
                                     Vs(BX2s,k,j,i) = Vs(BX2s,k,j,ighost);  ,
                                     Vs(BX3s,k,j,i) = Vs(BX3s,k,j,ighost); )
@@ -83,10 +81,8 @@ void UserdefBoundary(Hydro *hydro, int dir, BoundarySide side, real t) {
                                 Vc(VX1,k,j,i) = -Vc(VX1,k,j,2*ighost-i+1);
                                 Vc(VX2,k,j,i) = Vc(VX2,k,j,2*ighost-i+1);
                                 Vc(BX2,k,j,i) = Vc(BX2,k,j,2*ighost-i+1);
-                                #if COMPONENTS == 3
                                 Vc(VX3,k,j,i) = Vc(VX3,k,j,2*ighost-i+1);
                                 Vc(BX3,k,j,i) = Vc(BX3,k,j,2*ighost-i+1);
-                                #endif
                                 D_EXPAND(                          ,
                                          Vs(BX2s,k,j,i) = Vs(BX2s,k,j,2*ighost-i+1);  ,
                                          Vs(BX3s,k,j,i) = Vs(BX3s,k,j,2*ighost-i+1); )

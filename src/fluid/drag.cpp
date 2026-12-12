@@ -40,7 +40,7 @@ void Drag::AddDragForce(const real dt) {
       real gamma = gammaDrag.GetGamma(k,j,i);  // The drag coefficient
 
       real dp = dt * gamma * VcDust(RHO,k,j,i) * VcGas(RHO,k,j,i);
-      for(int n = MX1 ; n < MX1+COMPONENTS ; n++) {
+      for(int n = MX1 ; n < MX1+3 ; n++) {
         real dv = VcDust(n,k,j,i) - VcGas(n,k,j,i);
         UcDust(n,k,j,i) -= dp*dv;
         if(feedback) {
@@ -104,7 +104,7 @@ void Drag::AddImplicitBackReaction(const real dt, IdefixArray3D<real> preFactor)
         preFactor(k,j,i) += factor;
       }
 
-      for(int n = MX1 ; n < MX1+COMPONENTS ; n++) {
+      for(int n = MX1 ; n < MX1+3 ; n++) {
         UcGas(n,k,j,i) +=  dt * gamma * UcGas(RHO,k,j,i) * UcDust(n,k,j,i) /
                                                                    (1 + UcGas(RHO,k,j,i)*dt*gamma);
       }
@@ -131,7 +131,7 @@ void Drag::NormalizeImplicitBackReaction(const real dt) {
   idefix_for("DragForce",0,data->np_tot[KDIR],0,data->np_tot[JDIR],0,data->np_tot[IDIR],
     KOKKOS_LAMBDA (int k, int j, int i) {
       const real factor = 1+preFactor(k,j,i);
-      for(int n = MX1 ; n < MX1+COMPONENTS ; n++) {
+      for(int n = MX1 ; n < MX1+3 ; n++) {
         UcGas(n,k,j,i) /= factor;
       }
     });
@@ -162,7 +162,7 @@ void Drag::AddImplicitFluidMomentum(const real dt) {
     KOKKOS_LAMBDA (int k, int j, int i) {
       real gamma = gammaDrag.GetGamma(k,j,i);  // The drag coefficient
 
-      for(int n = MX1 ; n < MX1+COMPONENTS ; n++) {
+      for(int n = MX1 ; n < MX1+3 ; n++) {
         real oldUc = UcDust(n,k,j,i);
         UcDust(n,k,j,i) = (oldUc + dt * gamma * UcDust(RHO,k,j,i) * UcGas(n,k,j,i)) /
                           (1 + UcGas(RHO,k,j,i)*dt*gamma);

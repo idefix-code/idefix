@@ -71,13 +71,11 @@ void Fluid<Phys>::CalcCurrent() {
       Bx1_0m0 = Vs(BX1s,k,j-1,i);
       Bx2_000 = Vs(BX2s,k,j,i);
       Bx2_m00 = Vs(BX2s,k,j,i-1);
-#elif COMPONENTS >= 2   // DIMENSIONS == 1 here!
+#else   // DIMENSIONS == 1 here!
       Bx2_000 = Vc(BX2,k,j,i);
       Bx2_m00 = Vc(BX2,k,j,i-1);
-  #if COMPONENTS == 3
       Bx3_000 = Vc(BX3,k,j,i);
       Bx3_m00 = Vc(BX3,k,j,i-1);
-  #endif
 #endif
 
 #if DIMENSIONS == 3
@@ -86,7 +84,7 @@ void Fluid<Phys>::CalcCurrent() {
       Bx3_000 = Vs(BX3s,k,j,i);
       Bx3_m00 = Vs(BX3s,k,j,i-1);
       Bx3_0m0 = Vs(BX3s,k,j-1,i);
-#elif COMPONENTS == 3  && DIMENSIONS == 2 // DIMENSIONS 2 here
+#elif DIMENSIONS == 2 // DIMENSIONS 2 here
       Bx3_000 = Vc(BX3,k,j,i);
       Bx3_m00 = Vc(BX3,k,j,i-1);
       Bx3_0m0 = Vc(BX3,k,j-1,i);
@@ -109,19 +107,15 @@ void Fluid<Phys>::CalcCurrent() {
 #if GEOMETRY == CYLINDRICAL
       d32 = d31 = ZERO_F;
       d13 = TWO_F / (FABS(r(i))*r(i) - FABS(r(i-1))*r(i-1));
-  #if COMPONENTS == 3
       a13Bx3_000 = Bx3_000 * FABS(r(i));
       a13Bx3_m00 = Bx3_m00 * FABS(r(i-1));
-  #endif
 
 #elif GEOMETRY == POLAR
       d23 /= r(i);
       d21 /= rm(i);
       d12 = TWO_F / (FABS(r(i))*r(i) - FABS(r(i-1))*r(i-1));
-  #if COMPONENTS >= 2
       a12Bx2_000 = Bx2_000 * r(i);
       a12Bx2_m00 = Bx2_m00 * r(i-1);
-  #endif
 
 #elif GEOMETRY == SPHERICAL
       real s = FABS(sinx2(j));
@@ -131,18 +125,14 @@ void Fluid<Phys>::CalcCurrent() {
               d21 /= rm(i);   d23 /= r(i)*sm;  ,
               d32 /= r(i)*sm; d31 /= rm(i)*s;  )
 
-  #if COMPONENTS >= 2
       a12Bx2_000 = Bx2_000 * r(i);
       a12Bx2_m00 = Bx2_m00 * r(i-1);
-  #endif
-  #if COMPONENTS == 3
       a13Bx3_000 = Bx3_000 * r(i);
       a13Bx3_m00 = Bx3_m00 * r(i-1);
     #if DIMENSIONS >= 2
       a23Bx3_000 = Bx3_000 * s;
       a23Bx3_0m0 = Bx3_0m0 * FABS(sinx2(j-1));
     #endif
-  #endif // COMPONENTS
 
 #endif
 
@@ -169,20 +159,16 @@ void Fluid<Phys>::CalcCurrent() {
 
     // Compute actual current
 
-#if COMPONENTS == 3
-  #if DIMENSIONS == 3
+#if DIMENSIONS == 3
       Jx +=  - (Bx2_000 - Bx2_00m)*d32;
       Jy +=  + (Bx1_000 - Bx1_00m)*d31;
-  #endif
-  #if DIMENSIONS >= 2
+#endif
+#if DIMENSIONS >= 2
       Jx += + (a23Bx3_000 - a23Bx3_0m0)*d23;
-  #endif
+#endif
       Jy += - (a13Bx3_000 - a13Bx3_m00)*d13;
-#endif
 
-#if COMPONENTS >= 2
       Jz += (a12Bx2_000 - a12Bx2_m00)*d12;
-#endif
 
 #if DIMENSIONS >= 2
       Jz += - (Bx1_000 - Bx1_0m0)*d21;

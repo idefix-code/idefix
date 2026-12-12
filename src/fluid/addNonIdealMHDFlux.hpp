@@ -132,10 +132,10 @@ void Fluid<Phys>::AddNonIdealMHDFlux(const real t) {
               eta = AVERAGE_3D_X(etaArr,k,j,i);
 
             // Do not update BX2 if BX2s is defined
-            #if (DIMENSIONS < 2 && COMPONENTS >= 2)
+            #if DIMENSIONS < 2
               Flux(BX2,k,j,i) += - eta * Jx3;
             #endif
-            #if (DIMENSIONS < 3 && COMPONENTS == 3)
+            #if DIMENSIONS < 3
               Flux(BX3,k,j,i) +=   eta * Jx2;
             #endif
 
@@ -156,15 +156,13 @@ void Fluid<Phys>::AddNonIdealMHDFlux(const real t) {
 
             [[maybe_unused]] real Fx2 = -xA * BdotB * Jx3;
             [[maybe_unused]] real Fx3 = xA * BdotB * Jx2;
-            #if COMPONENTS == 3
               real JdotB = Jx1 * Bx1 + Jx2 * Bx2 + Jx3 * Bx3;
               Fx2 += xA * JdotB * Bx3;
               Fx3 += -xA * JdotB * Bx2;
-            #endif
-            #if (DIMENSIONS < 2 && COMPONENTS >= 2)
+            #if DIMENSIONS < 2
               Flux(BX2,k,j,i) += Fx2;
             #endif
-            #if (DIMENSIONS < 3 && COMPONENTS == 3)
+            #if DIMENSIONS < 3
               Flux(BX3,k,j,i) += Fx3;
             #endif
 
@@ -197,7 +195,7 @@ void Fluid<Phys>::AddNonIdealMHDFlux(const real t) {
             //#if DIMENSIONS == 1
             //  Flux(BX1,k,j,i) += eta * Jx3;
             //#endif
-            #if (DIMENSIONS < 3 && COMPONENTS == 3)
+            #if DIMENSIONS < 3
               Flux(BX3,k,j,i) += - eta * Jx1;
             #endif
 
@@ -218,18 +216,16 @@ void Fluid<Phys>::AddNonIdealMHDFlux(const real t) {
 
             [[maybe_unused]] real Fx1 = xA * BdotB * Jx3;
             [[maybe_unused]] real Fx3 = -xA * BdotB * Jx1;
-            #if COMPONENTS == 3
               real JdotB = Jx1 * Bx1 + Jx2 * Bx2 + Jx3 * Bx3;
               Fx1 += -xA * JdotB * Bx3;
               Fx3 += xA * JdotB * Bx1;
-            #endif
 
             // This term is always overwritten by CT, since this sweep is performed whenver
             // DIMENSIONS>=2
             //#if DIMENSIONS == 1
             //  Flux(BX1,k,j,i) += Fx1;
             //#endif
-            #if (DIMENSIONS < 3 && COMPONENTS == 3)
+            #if DIMENSIONS < 3
               Flux(BX3,k,j,i) += Fx3;
             #endif
 
@@ -275,11 +271,9 @@ void Fluid<Phys>::AddNonIdealMHDFlux(const real t) {
 
             [[maybe_unused]] real Fx1 = -xA * BdotB * Jx2;
             [[maybe_unused]] real Fx2 = xA * BdotB * Jx1;
-            #if COMPONENTS == 3
               real JdotB = Jx1 * Bx1 + Jx2 * Bx2 + Jx3 * Bx3;
               Fx1 += xA * JdotB * Bx2;
               Fx2 += -xA * JdotB * Bx1;
-            #endif
             // This is never needed since this is overwritten by CT
             //Flux(BX1,k,j,i) += Fx1;
             //Flux(BX2,k,j,i) += Fx2;

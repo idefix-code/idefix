@@ -446,6 +446,12 @@ void DataBlock::InitPhysics(Grid & grid, Input & input) {
   if(input.CheckBlock("Rad")) {
     haveRadiation = true;
     int nFrequencies = input.Get<int>("Rad","nFrequencies",0);
+    if (nFrequencies < 1) {
+      std::stringstream msg;
+      msg << "nFrequencies should be a strictly positive integer." << std::endl
+          << "Set nFrequencies to 1 in your input file." << std::endl;
+      IDEFIX_ERROR(msg);
+    }
     if (nFrequencies >1) {
       std::stringstream msg;
       msg << "Only 1 frequency group is currently accepted." << std::endl;

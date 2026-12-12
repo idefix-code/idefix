@@ -44,9 +44,9 @@ void Setup::InitFlow(DataBlock &data) {
   for(int k = 0; k < d.np_tot[KDIR] ; k++) {
     for(int j = 0; j < d.np_tot[JDIR] ; j++) {
       for(int i = 0; i < d.np_tot[IDIR] ; i++) {
-        if (GEOMETRY==CARTESIAN){
+        if (d.physics.geometry == Geometry::Cartesian){
           r2 = EXPAND(d.x[IDIR](i)*d.x[IDIR](i),+d.x[JDIR](j)*d.x[JDIR](j),+d.x[KDIR](k)*d.x[KDIR](k));
-        } else if (GEOMETRY==SPHERICAL) {
+        } else if (d.physics.geometry == Geometry::Spherical) {
           r2 = d.x[IDIR](i)*d.x[IDIR](i);
         }
         d.Vc(RHO,k,j,i) = rho0;

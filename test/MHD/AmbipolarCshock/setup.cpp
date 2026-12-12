@@ -41,6 +41,9 @@ void AmbipolarFunction(DataBlock &data, real t, IdefixArray3D<real> &xAin ) {
 void UserdefBoundary(Hydro *hydro, int dir, BoundarySide side, real t) {
     auto *data = hydro->data;
     const bool haveEnergy = data->hydro->physics.haveEnergy;
+    // captured by value: must NOT dereference the host-side DataBlock pointer
+    // inside the device lambdas below
+    const int ndim = data->physics.ndim;
     if( (dir==IDIR) && (side == left)) {
         IdefixArray4D<real> Vc = hydro->Vc;
         IdefixArray4D<real> Vs = hydro->Vs;
@@ -60,7 +63,7 @@ void UserdefBoundary(Hydro *hydro, int dir, BoundarySide side, real t) {
                         Vc(BX2,k,j,i) = Vc(BX2,k,j,ighost);
                         Vc(VX3,k,j,i) = Vc(VX3,k,j,ighost);
                         Vc(BX3,k,j,i) = Vc(BX3,k,j,ighost);
-                        if(data->physics.ndim>=2) { Vs(BX2s,k,j,i) = Vs(BX2s,k,j,ighost); } if(data->physics.ndim==3) { Vs(BX3s,k,j,i) = Vs(BX3s,k,j,ighost); }
+                        if(ndim>=2) { Vs(BX2s,k,j,i) = Vs(BX2s,k,j,ighost); } if(ndim==3) { Vs(BX3s,k,j,i) = Vs(BX3s,k,j,ighost); }
         });
     }
     if( (dir==IDIR) && (side == right)) {
@@ -82,7 +85,7 @@ void UserdefBoundary(Hydro *hydro, int dir, BoundarySide side, real t) {
                                 Vc(BX2,k,j,i) = Vc(BX2,k,j,2*ighost-i+1);
                                 Vc(VX3,k,j,i) = Vc(VX3,k,j,2*ighost-i+1);
                                 Vc(BX3,k,j,i) = Vc(BX3,k,j,2*ighost-i+1);
-                                if(data->physics.ndim>=2) { Vs(BX2s,k,j,i) = Vs(BX2s,k,j,2*ighost-i+1); } if(data->physics.ndim==3) { Vs(BX3s,k,j,i) = Vs(BX3s,k,j,2*ighost-i+1); }
+                                if(ndim>=2) { Vs(BX2s,k,j,i) = Vs(BX2s,k,j,2*ighost-i+1); } if(ndim==3) { Vs(BX3s,k,j,i) = Vs(BX3s,k,j,2*ighost-i+1); }
 
             });
         }

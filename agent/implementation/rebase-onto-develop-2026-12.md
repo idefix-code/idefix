@@ -52,8 +52,10 @@ develop's radiation was built on `Fluid<Phys>` with `Phys::radiation` and a
 - New `test/Radiation/*` converted to runtime config: no macros in
   `definitions*.hpp`, lower-dim inis trimmed to active X-grids (runtime ndim),
   `geometry spherical` / `mhd yes` ini keys where needed, pulse's
-  definition-file variants → per-dimension ini variants (sph1D/2D/3D),
-  setup.cpp `GEOMETRY==`/`#if MHD` → `d.physics.geometry`/`d.physics.mhd`.
+  definition-file variants → 1D spherical + 3D Cartesian ini variants that keep
+  the pre-existing reference names (spherical 2D/3D have no dimension-specific
+  reference dumps and are not run), setup.cpp `GEOMETRY==`/`#if MHD` →
+  `d.physics.geometry`/`d.physics.mhd`.
 
 ## Restart fix (#422) / gtest (#426, #430)
 
@@ -73,4 +75,10 @@ HDF5 track-times off, `GetNCyclesThisRun()` all coexist with runtime physics.
   solvers, sub/super-Eddington; needed the NVAR_MAX array fix below — the rad
   solver local arrays must be NVAR_MAX-sized because ExtrapolatePrimVar<KP>
   writes all slots, while physics loops stay at Phys::nvar).
-- Full `python test.py` not run yet (long); do before merging.
+- Full `python test.py` scan (system Python): every non-pulse failure was a
+  `ModuleNotFoundError` for `scipy`/`pybind11` in the interpreter, not a code
+  failure. Re-ran the affected categories under `test/env`: HD/sod **14/14**,
+  IO/pydefix **2/2**, SelfGravity/JeansInstability **4/4**, and
+  Radiation/pulse **12/12** after restoring the 1D-sph/3D-cart naming.
+- Pulse's generic `definitions.hpp` and the 1D spherical inis are new files
+  under the ignored `test/**/` tree; they must be force-added (`git add -f`).

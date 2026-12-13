@@ -12,10 +12,10 @@
   "variants": [
     {
       "ini": [
-        "idefix-hllc-sph1D-thick.ini",
-        "idefix-hll-sph1D-thick.ini",
-        "idefix-hllc-sph1D-thin.ini",
-        "idefix-hll-sph1D-thin.ini"
+        "idefix-hllc-sph-thick.ini",
+        "idefix-hll-sph-thick.ini",
+        "idefix-hllc-sph-thin.ini",
+        "idefix-hll-sph-thin.ini"
       ],
       "dec": [
         2
@@ -25,43 +25,6 @@
       ],
       "mpi": [
         false
-      ]
-    },
-    {
-      "ini": [
-        "idefix-hllc-sph2D-thick.ini",
-        "idefix-hll-sph2D-thick.ini",
-        "idefix-hllc-sph2D-thin.ini",
-        "idefix-hll-sph2D-thin.ini"
-      ],
-      "dec": [
-        2,
-        2
-      ],
-      "reconstruction": [
-        2
-      ],
-      "mpi": [
-        false,
-        true
-      ]
-    },
-    {
-      "ini": [
-        "idefix-hllc-sph3D-thin.ini",
-        "idefix-hll-sph3D-thin.ini"
-      ],
-      "dec": [
-        2,
-        2,
-        1
-      ],
-      "reconstruction": [
-        2
-      ],
-      "mpi": [
-        false,
-        true
       ]
     },
     {

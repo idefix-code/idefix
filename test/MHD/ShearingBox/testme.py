@@ -56,7 +56,6 @@ if not test.all:
 else:
     test.noplot = True
     test.single = False
-    test.reconstruction = 2
     test.mpi = False
     testMe(test)
 

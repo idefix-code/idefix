@@ -186,8 +186,13 @@ void Dump::Init(DataBlock *datain) {
 
   // Register variables that are needed in restart dumps
   this->geometry = static_cast<int>(data->physics.geometry);
+  // The reconstruction order is initialised to the current runtime value *before*
+  // registration (ADR 0004): a dump written before this field existed therefore
+  // silently keeps the current value instead of triggering the notFound warning.
+  this->reconstruction = static_cast<int>(data->physics.reconstruction);
   this->RegisterVariable(&dumpFileNumber, "dumpFileNumber");
   this->RegisterVariable(&geometry, "geometry");
+  this->RegisterVariable(&reconstruction, "reconstruction");
   this->RegisterVariable(periodicity, "periodicity", 3);
 
   idfx::popRegion();
@@ -803,6 +808,10 @@ bool Dump::Read(Output& output, int readNumber ) {
       }
     }
   }
+  // The reconstruction field did not exist in dumps written before it was introduced:
+  // its value has been initialised to the current runtime value in Init(), so do not
+  // warn about it being absent from the restart file (ADR 0004).
+  notFound.erase("reconstruction");
   if (notFound.size() > 0) {
     std::stringstream msg {};
     msg << "The following fields were not found in " << filename << ": ";
@@ -827,6 +836,18 @@ bool Dump::Read(Output& output, int readNumber ) {
         << static_cast<int>(data->physics.geometry)
         << " ([Grid] geometry in the input file)." << std::endl;
     IDEFIX_ERROR(msg);
+  }
+
+  // A different reconstruction order on restart is a legitimate continuation (only
+  // interiors are dumped, ghost cells are recomputed, no field layout changes), so
+  // it only warns, naming both values (ADR 0004).
+  if(this->reconstruction != static_cast<int>(data->physics.reconstruction)) {
+    std::stringstream msg;
+    msg << "Restart dump was written with reconstruction order " << this->reconstruction
+        << " but the current run uses "
+        << static_cast<int>(data->physics.reconstruction)
+        << " ([Grid] reconstruction in the input file). Continuing anyway." << std::endl;
+    IDEFIX_WARNING(msg);
   }
 
   idfx::cout << "Restarting from t=" << data->t << "." << std::endl;

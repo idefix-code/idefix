@@ -4,6 +4,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+### Changed
+
+- the reconstruction scheme is now a runtime option: `[Grid] reconstruction = constant|plm|limo3|ppm`
+  (default `plm`) replaces the compile-time `-DIdefix_RECONSTRUCTION` CMake option and the `ORDER`
+  preprocessor macro; one binary now runs every order (ghost cells are still 3 for `ppm`, 2 otherwise).
+  The order is stored as an integer `reconstruction` field in restart dumps; restarting at a
+  different order warns and continues
+- `[Fargo] highOrder = yes|no` selects the PPM/PLM Fargo advection scheme at runtime, independently of
+  `[Grid] reconstruction` (the `-DIdefix_HIGH_ORDER_FARGO` CMake option now only sets the default)
+
+### Removed
+
+- `-DIdefix_RECONSTRUCTION` CMake option and the `ORDER` macro (set `[Grid] reconstruction` in the
+  input file instead)
+
 ## [2.4.0] 2026-09-23
 ### Changed
 

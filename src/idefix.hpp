@@ -43,6 +43,12 @@ enum class LoopPattern { SIMDFOR, RANGE, MDRANGE, TPX, TPTTRTVR, UNDEFINED };
 /// keep the same encoding.
 enum class Geometry : int { Cartesian = 1, Cylindrical = 2, Polar = 3, Spherical = 4 };
 
+/// Reconstruction scheme of the primitive variables, selected at runtime from
+/// [Grid] reconstruction. The integer values match the historical ORDER macro so that
+/// quantities stored as integers (e.g. the reconstruction field in dumps) keep the
+/// same encoding.
+enum class Reconstruction : int { Constant = 1, PLM = 2, LimO3 = 3, PPM = 4 };
+
 #define     IDIR    0
 #define     JDIR    1
 #define     KDIR    2
@@ -62,6 +68,11 @@ enum class Geometry : int { Cartesian = 1, Cylindrical = 2, Polar = 3, Spherical
 // Geometry is a runtime option ([Grid] geometry); the legacy GEOMETRY macro is gone.
 #ifdef GEOMETRY
 #error "The GEOMETRY macro has been removed: set [Grid] geometry in the input file instead"
+#endif
+// The reconstruction order is a runtime option ([Grid] reconstruction); the legacy
+// ORDER macro is gone.
+#ifdef ORDER
+#error "The ORDER macro has been removed: set [Grid] reconstruction in the input file instead"
 #endif
 
 

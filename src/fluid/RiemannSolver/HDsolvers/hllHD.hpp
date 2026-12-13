@@ -25,7 +25,7 @@
 
 // Compute Riemann fluxes from states using HLL solver
 template <typename Phys>
-template<const int DIR, typename KP>
+template<const int DIR, typename KP, Reconstruction REC>
 void RiemannSolver<Phys>::HllHD(IdefixArray4D<real> &Flux) {
   idfx::pushRegion("RiemannSolver::HLL_Solver");
 
@@ -72,7 +72,7 @@ void RiemannSolver<Phys>::HllHD(IdefixArray4D<real> &Flux) {
       real cL, cR, cmax;
 
       // 1-- Store the primitive variables on the left, right, and averaged states
-      extrapol.template ExtrapolatePrimVar<KP>(i, j, k, vL, vR);
+      extrapol.template ExtrapolatePrimVar<REC, KP>(i, j, k, vL, vR);
 
       // 2-- Get the wave speed
       if constexpr(KP::haveEnergy) {

@@ -55,12 +55,6 @@
               { "type": "array", "items": { "type": "boolean" } }
             ]
           },
-          "reconstruction": {
-            "anyOf": [
-              { "type": "integer" },
-              { "type": "array", "items": { "type": "integer" } }
-            ]
-          },
           "dec": { "type": "array", "items": { "type": "number"} },
           "single": {
             "anyOf": [
@@ -139,7 +133,6 @@
         "nonRegressionTest": { "type": "boolean" },
         "standardTest": { "type": "boolean" },
         "noplot": { "type": "boolean" },
-        "reconstruction": { "type": "integer" },
         "dec": { "type": "array", "items": { "type": "number"} },
         "single": { "type": "boolean" },
         "vectPot": { "type": "boolean" },

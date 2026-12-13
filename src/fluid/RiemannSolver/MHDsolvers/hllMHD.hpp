@@ -26,7 +26,7 @@
 
 // Compute Riemann fluxes from states using HLL solver
 template <typename Phys>
-template<const int DIR, typename KP>
+template<const int DIR, typename KP, Reconstruction REC>
 void RiemannSolver<Phys>::HllMHD(IdefixArray4D<real> &Flux) {
   [[maybe_unused]] const Physics &physics = this->physics;
   const int ndim = physics.ndim;
@@ -178,7 +178,7 @@ void RiemannSolver<Phys>::HllMHD(IdefixArray4D<real> &Flux) {
       c2Iso = ZERO_F;
 
       // 1-- Store the primitive variables on the left, right, and averaged states
-      extrapol.template ExtrapolatePrimVar<KP>(i, j, k, vL, vR);
+      extrapol.template ExtrapolatePrimVar<REC, KP>(i, j, k, vL, vR);
       vL[BXn] = Vs(DIR,k,j,i);
       vR[BXn] = vL[BXn];
 

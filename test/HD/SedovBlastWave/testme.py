@@ -38,7 +38,6 @@ if test.check:
 else:
     test.vectPot = False
     test.single = False
-    test.reconstruction = 2
     test.mpi = True
     # Cartesian validation
     test.configure(definitionFile="definitions.hpp")

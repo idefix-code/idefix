@@ -5,7 +5,6 @@
         "noplot": true,
         "vectPot": false,
         "single": false,
-        "reconstruction": 2,
         "dec": [2,2],
         "nonRegressionTest": false,
         "tolerance": 1e-13

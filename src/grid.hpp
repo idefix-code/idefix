@@ -48,6 +48,10 @@ class Grid {
 
   Geometry geometry{Geometry::Cartesian};  ///< coordinate system, parsed from [Grid] geometry
 
+  Reconstruction reconstruction{Reconstruction::PLM};  ///< reconstruction scheme, parsed
+                                                            ///< from [Grid] reconstruction; sizes
+                                                            ///< the ghost cells (3 for ppm, else 2)
+
   std::array<int,3> nghost;          ///< number of ghost cells
   std::array<BoundaryType,3> lbound;          ///< Boundary condition to the left
   std::array<BoundaryType,3> rbound;          ///< Boundary condition to the right

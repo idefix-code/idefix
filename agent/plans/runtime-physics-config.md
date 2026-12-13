@@ -4,7 +4,8 @@ Status: approved design (see `agent/adr/0003-runtime-physics-config.md`); this d
 the execution plan. Each phase ends with the **full `python test.py` suite green**.
 
 Macros being removed from `src/`: `COMPONENTS`, `DIMENSIONS`, `GEOMETRY`,
-`HAVE_ENERGY`, `MHD` (and the `ISOTHERMAL` define that derived `HAVE_ENERGY`).
+`HAVE_ENERGY`, `MHD` (and the `ISOTHERMAL` define that derived `HAVE_ENERGY`), and
+`ORDER` (phase 5, from CMake `-DIdefix_RECONSTRUCTION`; see ADR 0004).
 ~640 preprocessor guard sites in 63 `src/` files; code-generation macros
 `EXPAND/SELECT` (185 sites), `D_EXPAND/D_SELECT` (129), `IOFFSET/JOFFSET/KOFFSET`
 (141 lines), `AVERAGE_3D_*/4D_*` (3 files) in `src/macros.hpp`/`src/idefix.hpp`.
@@ -70,6 +71,8 @@ Macros being removed from `src/`: `COMPONENTS`, `DIMENSIONS`, `GEOMETRY`,
 | (implicit) | `[Grid]` | `X2-grid`/`X3-grid` presence ⇒ `ndim` | `DIMENSIONS` |
 | `mhd` | `[Hydro]` | `yes\|no` | `-DIdefix_MHD` + per-problem CMakeLists |
 | `eos` | `[Hydro]` | `adiabatic\|isothermal` (`gamma` / `csiso` entries unchanged) | `ISOTHERMAL` / `HAVE_ENERGY` |
+| `reconstruction` | `[Grid]` | `constant\|plm\|limo3\|ppm` (default `plm`; `ppm` ⇒ 3 ghost cells) | `ORDER` / `-DIdefix_RECONSTRUCTION` |
+| `highOrder` | `[Fargo]` | `yes\|no` (default: the `-DIdefix_HIGH_ORDER_FARGO` build value) | `HIGH_ORDER_FARGO` derived from `ORDER>=3` |
 
 ## Phases
 
@@ -144,10 +147,43 @@ Macros being removed from `src/`: `COMPONENTS`, `DIMENSIONS`, `GEOMETRY`,
 - Validate: full `python test.py` (see run log).
 - Implementation notes: `agent/implementation/phase-4-runtime-geometry.md` (gitignored).
 
-### Phase 5 — build & docs cleanup
+### Phase 5 — runtime `reconstruction` (`ORDER`) — DONE (2026-12-13)
+- Full design and file-by-file plan: `agent/adr/0004-runtime-order.md`.
+- Implementation notes: `agent/implementation/phase5-runtime-order.md`.
+- `enum class Reconstruction : int {Constant=1, PLM=2, LimO3=3, PPM=4}` in `idefix.hpp`
+  (integer values = legacy `ORDER`); `#error` if a `definitions.hpp` still defines `ORDER`.
+- `[Grid] reconstruction = constant|plm|limo3|ppm` (default `plm`) parsed and validated in
+  `Grid::Grid(Input&)`; `nghost = 3` only for `ppm`; copied into `Physics::reconstruction`
+  by `DataBlock`. `#if ORDER<1||ORDER>4` check, `showConfig.hpp` and `radsource.hpp`
+  guards become runtime.
+- Tag dispatch: `forEachReconstruction()` in `physics.hpp`, used **only** in
+  `RiemannSolver::CalcFlux` (nested inside `forEachGasPhysics`; `KernelPhysics` unchanged).
+  The order moves from the `ExtrapolateToFaces` class parameters to
+  `ExtrapolatePrimVar<REC,KP>`; solvers become `<DIR,KP,REC>` (dust/rad `<DIR,REC>`);
+  `CalcRiemannAverage<REC>` keeps two useful instantiations (PPM vs McLim) dispatched in
+  `CalcCornerEMF`.
+- Fargo decoupled from the scheme: `[Fargo] highOrder = yes|no` (default = the
+  `-DIdefix_HIGH_ORDER_FARGO` build value), `FargoFluxPLM`/`FargoFluxPPM` + runtime branch.
+- Dump: `reconstruction` integer field (initialised to the current value); a restart at a
+  different order warns and continues.
+- Build: `Idefix_RECONSTRUCTION`, its `add_compile_definitions("ORDER=…")` block and
+  `test/MHD/MTI`'s `set_idefix_property` removed.
+- Tests: order moves into the ini. 6 dirs sweep it (`HD/sod`, `HD/sod-iso`, `MHD/sod`,
+  `MHD/sod-iso`, `MHD/LinearWaveTest`, `MHD/OrszagTang`): +48 `<stem>-limo3|-ppm.ini` files,
+  `reconstruction = plm` in their base inis, `limo3` in `MHD/MTI`'s three inis, and **48
+  reference dumps renamed** (`git mv`, uncommitted in the `reference/` submodule — no new
+  dumps). The `reconstruction` variant key is removed from all 49 `testme.json`, from the
+  schema, from `pytools` (`-reconstruction` CLI, CMake mapping) and from the fixture unit
+  tests; `idfxTest.reconstruction` becomes ini-derived via `inifix` (no more log-string
+  matching) and still drives reference naming. The 6 `testme.py` get explicit ini lists.
+- Validate: bit-identical dumps for sod/OrszagTang at `plm|limo3|ppm`; unknown-value error;
+  restart-at-different-order warning; ghost counts 2/3; compile-time delta recorded; then
+  full `python test.py` + `--validate-testme-jsons` + `pytest pytools/tests`.
+
+### Phase 6 — build & docs cleanup
 - Top-level `CMakeLists.txt`: remove `option(Idefix_MHD)` and the
   `add_compile_definitions("MHD=…")`; `YES/NO` fallback in `idefix.hpp` removed.
-- `definitions.hpp` mechanism kept for user defines, but no longer carries the five
+- `definitions.hpp` mechanism kept for user defines, but no longer carries the removed
   macros; update `doc/source/reference/definitions.hpp.rst`, `doc/source/modules/eos.rst`,
   CHANGELOG.
 - Validate: full `python test.py` + `python test.py --validate-testme-jsons`.
@@ -159,7 +195,8 @@ Macros being removed from `src/`: `COMPONENTS`, `DIMENSIONS`, `GEOMETRY`,
   `DataBlock` (e.g. `d.physics.mhd`), including inside `KOKKOS_LAMBDA`s.
 - **Restart/dump**: name-based matching is unchanged; field names are stable because
   slots are fixed. Add an explicit runtime error if a restart dump's recorded
-  geometry/mhd/eos/ndim differ from the current run's config.
+  geometry/mhd/eos/ndim differ from the current run's config; a differing reconstruction
+  order only warns (phase 5, ADR 0004).
 - **MPI**: `-dec` token count validated against runtime `ndim`; `MPI_Cart_create` stays
   3-D with `nproc=1` in inactive dirs.
 - **Performance**: runtime branches accepted (Q8); measure hot spots (Riemann solvers,
@@ -174,6 +211,11 @@ Macros being removed from `src/`: `COMPONENTS`, `DIMENSIONS`, `GEOMETRY`,
 - De-templating `Fluid<Phys>` is the largest single diff (phase 2); enroll signatures
   (`SrcTermFunc<Phys>` etc.) lose their `Phys` parameter.
 - `EVOLVE_VECTOR_POTENTIAL` stays compile-time (out of scope).
-- `ORDER` / reconstruction order stays compile-time (out of scope).
+- Phase 5 instantiates the flux kernels once per reconstruction (≈96 → ≈400) and the EMF
+  kernel twice; compile time must be measured and recorded. Tracer advection (always PLM) and
+  the Braginskii flux limiters stay hard-wired to their own scheme — deliberately out of
+  scope (ADR 0004), at the cost of them ignoring `[Grid] reconstruction`.
+- `constant` (order 1) still has no reference dump; it becomes reachable from any ini but
+  stays untested.
 - sphBragViscosity test is the heaviest consumer of all macro families (59 EXPAND/D_EXPAND
   + 20 GEOMETRY + 9 DIMENSIONS sites) — treat it as the canary for phases 1/3/4.

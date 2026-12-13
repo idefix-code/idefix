@@ -26,10 +26,12 @@
 // |       cell i-1               interface i          cell i
 // |-----------------------------------|------------------------------------||
 //          Vc(i-1)           PrimL(i)  PrimR(i)       Vc(i)
+// The reconstruction order is NOT a class parameter anymore: it is a runtime option
+// ([Grid] reconstruction), dispatched once per launch into the REC template parameter of
+// ExtrapolatePrimVar (see forEachReconstruction in physics.hpp and ADR 0004).
 template<typename Phys,
          const int dir,
-         const PLMLimiter limiter = PLMLimiter::VanLeer,
-         const int order = ORDER>
+         const PLMLimiter limiter = PLMLimiter::VanLeer>
 class ExtrapolateToFaces {
   using SL = SlopeLimiter<limiter>;
 
@@ -79,7 +81,7 @@ class ExtrapolateToFaces {
 
 
 
-  template<typename KP>
+  template<Reconstruction REC, typename KP>
   KOKKOS_FORCEINLINE_FUNCTION void ExtrapolatePrimVar(const int i,
                                                     const int j,
                                                     const int k,
@@ -90,10 +92,10 @@ class ExtrapolateToFaces {
     constexpr int koffset = (dir==KDIR ? 1 : 0);
     #pragma unroll
     for(int nv = 0 ; nv < NVAR_MAX ; nv++) {
-      if constexpr(order == 1) {
+      if constexpr(REC == Reconstruction::Constant) {
         vL[nv] = Vc(nv,k-koffset,j-joffset,i-ioffset);
         vR[nv] = Vc(nv,k,j,i);
-      } else if constexpr(order == 2) {
+      } else if constexpr(REC == Reconstruction::PLM) {
         if(isRegularGrid) {
           /////////////////////////////////////
           // Regular Grid, PLM reconstruction
@@ -178,7 +180,7 @@ class ExtrapolateToFaces {
           vR[nv] = Vc(nv,k,j,i) - dmArray(index)*dv;
         } // Regular grid
 
-      } else if constexpr(order == 3) {
+      } else if constexpr(REC == Reconstruction::LimO3) {
           // 1D index along the chosen direction
           const int index = ioffset*i + joffset*j + koffset*k;
           real dvm = Vc(nv,k-koffset,j-joffset,i-ioffset)
@@ -252,7 +254,7 @@ class ExtrapolateToFaces {
               }
             }
           }
-      } else if constexpr(order == 4) {
+      } else if constexpr(REC == Reconstruction::PPM) {
           // Reconstruction in cell i-1
           real vm2 = Vc(nv,k-3*koffset,j-3*joffset,i-3*ioffset);;
           real vm1 = Vc(nv,k-2*koffset,j-2*joffset,i-2*ioffset);

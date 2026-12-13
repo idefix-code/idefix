@@ -4,7 +4,6 @@
         "ini": "idefix.ini",
         "noplot": true,
         "single": false,
-        "reconstruction": 2,
         "mpi": false,
         "standardTest": false,
         "tolerance": 0,

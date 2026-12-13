@@ -25,7 +25,7 @@
 
 // Compute Riemann fluxes from states using TVDLF solver
 template <typename Phys>
-template<const int DIR, typename KP>
+template<const int DIR, typename KP, Reconstruction REC>
 void RiemannSolver<Phys>::TvdlfHD(IdefixArray4D<real> &Flux) {
   idfx::pushRegion("RiemannSolver::TVDLF_Solver");
 
@@ -74,7 +74,7 @@ void RiemannSolver<Phys>::TvdlfHD(IdefixArray4D<real> &Flux) {
       real cRL, cmax;
 
       // 1-- Read primitive variables
-      extrapol.template ExtrapolatePrimVar<KP>(i, j, k, vL, vR);
+      extrapol.template ExtrapolatePrimVar<REC, KP>(i, j, k, vL, vR);
 
 #pragma unroll
       for(int nv = 0 ; nv < NVAR_MAX; nv++) {

@@ -63,9 +63,7 @@ if not test.all:
     else:
         testMe(test, test.mpi)
 else:
-    for rec in [2]:
-        test.vectPot = False
-        test.single = False
-        test.reconstruction = rec
-        test.mpi = False
-        testMe(test, test.mpi)
+    test.vectPot = False
+    test.single = False
+    test.mpi = False
+    testMe(test, test.mpi)

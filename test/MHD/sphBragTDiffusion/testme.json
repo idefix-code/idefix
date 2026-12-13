@@ -5,7 +5,6 @@
         "noplot": true,
         "vectPot": false,
         "single": false,
-        "reconstruction": 2,
         "mpi": false,
         "tolerance": 2e-15
     }

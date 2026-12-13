@@ -38,7 +38,14 @@ if( physics.mhd && ndim >= 2) {
     }
   }
   if(averaging==uct_hll || averaging==uct_hlld) {
-    CalcRiemannAverage();
+    // Dispatch the reconstruction order once per launch (ADR 0004): the EMF
+    // reconstruction only distinguishes PPM from everything else (McLim), so two
+    // instantiations are enough.
+    if(physics.reconstruction == Reconstruction::PPM) {
+      CalcRiemannAverage<Reconstruction::PPM>();
+    } else {
+      CalcRiemannAverage<Reconstruction::PLM>();
+    }
   }
 }
 

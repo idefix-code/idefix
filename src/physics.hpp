@@ -40,6 +40,10 @@ struct Physics {
   int nSlots{8};           ///< allocated field slots (fixed layout, always allocated)
   int ndim{3};             ///< active grid dimensions (1, 2 or 3)
   Geometry geometry{Geometry::Cartesian};  ///< coordinate system of the grid
+  Reconstruction reconstruction{Reconstruction::PLM};  ///< reconstruction scheme
+                                                           ///< (host-only use: the flux
+                                                           ///< kernels dispatch on it via
+                                                           ///< forEachReconstruction)
 };
 
 /// Parse the runtime physics configuration from the input file
@@ -94,6 +98,16 @@ void forEachGeometry(Geometry g, F &&f) {
     case Geometry::Cylindrical:  f(std::integral_constant<Geometry, Geometry::Cylindrical>{});  break;
     case Geometry::Polar:        f(std::integral_constant<Geometry, Geometry::Polar>{});        break;
     case Geometry::Spherical:    f(std::integral_constant<Geometry, Geometry::Spherical>{});    break;
+  }
+}
+
+template <typename F>
+void forEachReconstruction(Reconstruction r, F &&f) {
+  switch(r) {
+    case Reconstruction::Constant: f(std::integral_constant<Reconstruction, Reconstruction::Constant>{}); break;
+    case Reconstruction::PLM:      f(std::integral_constant<Reconstruction, Reconstruction::PLM>{});      break;
+    case Reconstruction::LimO3:   f(std::integral_constant<Reconstruction, Reconstruction::LimO3>{});   break;
+    case Reconstruction::PPM:      f(std::integral_constant<Reconstruction, Reconstruction::PPM>{});      break;
   }
 }
 

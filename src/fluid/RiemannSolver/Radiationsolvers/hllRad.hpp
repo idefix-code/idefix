@@ -20,7 +20,7 @@
 
 // Compute Riemann fluxes from states using HLL solver
 template <typename Phys>
-template<const int DIR>
+template<const int DIR, Reconstruction REC>
 void RiemannSolver<Phys>::HllRad(IdefixArray4D<real> &Flux) {
   idfx::pushRegion("RiemannSolver::HLL_Rad");
 
@@ -82,7 +82,7 @@ void RiemannSolver<Phys>::HllRad(IdefixArray4D<real> &Flux) {
       real xiL, xiR;
 
       // 1-- Store the primitive variables on the left, right, and averaged states
-      extrapol.template ExtrapolatePrimVar<KernelPhysics<false,false>>(i, j, k, vL, vR);
+      extrapol.template ExtrapolatePrimVar<REC, KernelPhysics<false,false>>(i, j, k, vL, vR);
 
       // Limit the fluxes after extrapolation to satisfy Fr<=Er
       K_LimitRadFlux<Phys>(vL,vR,v,voffset,rad_limiter);

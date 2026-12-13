@@ -41,16 +41,23 @@ void Fluid<Phys>::ShowConfig() {
       idfx::cout << "solving HD equations." << std::endl;
     }
   }
+  // The reconstruction scheme is a runtime option ([Grid] reconstruction); keep the
+  // historical banner strings so old logs stay comparable.
   idfx::cout << Phys::prefix << ": Reconstruction: ";
-  #if ORDER == 1
-    idfx::cout << "1st order (donor cell)" << std::endl;
-  #elif ORDER == 2
-    idfx::cout << "2nd order (PLM Van Leer)" << std::endl;
-  #elif ORDER == 3
-    idfx::cout << "3rd order (LimO3)" << std::endl;
-  #elif ORDER == 4
-    idfx::cout << "4th order (PPM)" << std::endl;
-  #endif
+  switch(physics.reconstruction) {
+    case Reconstruction::Constant:
+      idfx::cout << "1st order (donor cell)" << std::endl;
+      break;
+    case Reconstruction::PLM:
+      idfx::cout << "2nd order (PLM Van Leer)" << std::endl;
+      break;
+    case Reconstruction::LimO3:
+      idfx::cout << "3rd order (LimO3)" << std::endl;
+      break;
+    case Reconstruction::PPM:
+      idfx::cout << "4th order (PPM)" << std::endl;
+      break;
+  }
 
 
 

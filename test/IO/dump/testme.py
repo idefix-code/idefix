@@ -50,7 +50,6 @@ if not test.all:
     test.standardTest()
 else:
     test.vectPot = False
-    test.reconstruction = 2
     test.mpi = False
     testMe(test)
     test.standardTest()
@@ -62,7 +61,6 @@ else:
     # test with vector potential
     test.mpi = False
     test.vectPot = True
-    test.reconstruction = 2
     testMe(test)
     test.standardTest()
 
@@ -73,7 +71,6 @@ else:
     # test with other precision
     test.single = True
     test.vectPot = False
-    test.reconstruction = 2
     test.mpi = False
     testMe(test)
     test.standardTest()

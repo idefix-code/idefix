@@ -11,5 +11,3 @@
 //
 // Licensed under CeCILL 2.1 License, see COPYING for more information
 // ***********************************************************************************
-// Order of the scheme. 1=donnor cell, 2= linear reconstruction
-#define     ORDER           2

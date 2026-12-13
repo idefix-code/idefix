@@ -73,6 +73,15 @@ Fargo::Fargo(Input &input, int nmax, DataBlock *data) {
     }
   }
 
+  // High-order (PPM) advection scheme, independent of [Grid] reconstruction (ADR 0004).
+  // The default is the compile-time -DIdefix_HIGH_ORDER_FARGO build value.
+  #ifdef HIGH_ORDER_FARGO
+    const bool defaultHighOrder = true;
+  #else
+    const bool defaultHighOrder = false;
+  #endif
+  this->highOrderFargo = input.GetOrSet<bool>("Fargo", "highOrder",0, defaultHighOrder);
+
   if(geometry == Geometry::Cartesian || geometry == Geometry::Polar) {
     if(data->mygrid->ndim < 2)
       IDEFIX_ERROR("Fargo should be used with at least 2 active dimensions in Cartesian or Polar geometries");
@@ -177,11 +186,11 @@ void Fargo::ShowConfig() {
   } else {
     IDEFIX_ERROR("Something went wrong during Fargo initialisation");
   }
-  #ifdef HIGH_ORDER_FARGO
+  if(highOrderFargo) {
     idfx::cout << "Fargo: using high order PPM advection scheme." << std::endl;
-  #else
+  } else {
     idfx::cout << "Fargo: using standard PLM advection scheme." << std::endl;
-  #endif
+  }
   if(haveDomainDecomposition) {
     idfx::cout << "Fargo: using domain decomposition along the azimuthal direction"
                << " with maxShift=" << this->maxShift << std::endl;

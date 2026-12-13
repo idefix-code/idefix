@@ -34,6 +34,7 @@ Grid::Grid(SubGrid * subgrid) {
 
   ndim = subgrid->parentGrid->ndim;
   geometry = subgrid->parentGrid->geometry;
+  reconstruction = subgrid->parentGrid->reconstruction;
   isRegularCartesian = subgrid->parentGrid->isRegularCartesian;
 
   np_tot = subgrid->parentGrid->np_tot;
@@ -80,6 +81,27 @@ Grid::Grid(Input &input) {
   }
   isRegularCartesian = (geometry == Geometry::Cartesian);
 
+  // Reconstruction scheme is a runtime option read from [Grid] reconstruction.
+  // It must be parsed before the nghost/npoints loop below because it sizes
+  // the ghost cells.
+  {
+    std::string reconstructionString = input.GetOrSet<std::string>("Grid","reconstruction",0,"plm");
+    if(reconstructionString.compare("constant") == 0) {
+      reconstruction = Reconstruction::Constant;
+    } else if(reconstructionString.compare("plm") == 0) {
+      reconstruction = Reconstruction::PLM;
+    } else if(reconstructionString.compare("limo3") == 0) {
+      reconstruction = Reconstruction::LimO3;
+    } else if(reconstructionString.compare("ppm") == 0) {
+      reconstruction = Reconstruction::PPM;
+    } else {
+      std::stringstream msg;
+      msg << "Unknown reconstruction \"" << reconstructionString << "\" in [Grid]."
+          << " Use \"constant\", \"plm\", \"limo3\" or \"ppm\"." << std::endl;
+      IDEFIX_ERROR(msg);
+    }
+  }
+
   // Active dimensions are derived from which X?-grid entries are present:
   // no X2-grid/X3-grid -> 1D, no X3-grid -> 2D, otherwise 3D
   ndim = 1;
@@ -101,11 +123,8 @@ Grid::Grid(Input &input) {
 
 
     if(dir<ndim) {
-      #if ORDER < 4
-        nghost[dir] = 2;
-      #else
-        nghost[dir] = 3;
-      #endif
+      // PPM (order 4) needs one extra ghost cell on each side
+      nghost[dir] = (reconstruction == Reconstruction::PPM) ? 3 : 2;
       npoints[dir] = 0;
       int numPatch = input.Get<int>("Grid",label,0);
       for(int patch = 0; patch < numPatch ; patch++) {
@@ -379,6 +398,18 @@ void Grid::ShowConfig() {
     case Geometry::Spherical:   idfx::cout << "spherical";   break;
   }
   idfx::cout << ", active dimensions: " << ndim << std::endl;
+  idfx::cout << "Grid: reconstruction is ";
+  switch(reconstruction) {
+    case Reconstruction::Constant: idfx::cout << "constant (1st order)";   break;
+    case Reconstruction::PLM:      idfx::cout << "plm (2nd order)";        break;
+    case Reconstruction::LimO3:   idfx::cout << "limo3 (3rd order)";      break;
+    case Reconstruction::PPM:    idfx::cout << "ppm (4th order)";        break;
+  }
+  idfx::cout << ", ghost cells: ";
+  for(int dir = 0 ; dir < ndim ; dir++) {
+    idfx::cout << nghost[dir] << ((dir < ndim-1) ? "," : "");
+  }
+  idfx::cout << std::endl;
   idfx::cout << "Grid: full grid size is " << std::endl;
   for(int dir = 0 ; dir < ndim ; dir++) {
     std::string lboundString, rboundString;

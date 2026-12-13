@@ -191,8 +191,8 @@ RadSource::RadSource(Input &input, Fluid<Phys> *hydroin):
                       eos{*(hydroin->data->hydro->eos.get())} {
   idfx::pushRegion("RadSource::RadSource");
 
-  //do not yet support ORDER=3 with Radiation support
-  if (ORDER == 3) {
+  //do not yet support LimO3 reconstruction with Radiation support
+  if (hydroin->physics.reconstruction == Reconstruction::LimO3) {
     IDEFIX_ERROR("ORDER=3 is not yet valid when used in conjunction with Radiation support !");
   }
 

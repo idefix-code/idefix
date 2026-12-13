@@ -412,10 +412,6 @@ Fluid<Phys>::Fluid(Grid &grid, Input &input, DataBlock *datain, int n) {
   // Keep the instance # for later use
   instanceNumber = n;
 
-  #if ORDER < 1 || ORDER > 4
-     IDEFIX_ERROR("Reconstruction at chosen order is not implemented. Check your definitions file");
-  #endif
-
   // Source terms (always activated when non-cartesian geometry because of curvature source terms)
   this->haveSourceTerms = (physics.geometry != Geometry::Cartesian);
 

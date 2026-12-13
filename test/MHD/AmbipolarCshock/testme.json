@@ -4,7 +4,6 @@
     "dumpname": "dump.0001.dmp",
     "noplot": true,
     "single": false,
-    "reconstruction": 2,
     "mpi": false,
     "tolerance": 0
   },

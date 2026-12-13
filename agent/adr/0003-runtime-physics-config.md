@@ -44,12 +44,12 @@ file, carried as a device-copyable POD (`PhysicsConfig`) passed by value into ke
 
 The change is **phased**, each phase validated by the full test suite, in this order:
 1. `COMPONENTS=3`, 2. runtime `MHD`/`HAVE_ENERGY`, 3. runtime `DIMENSIONS`,
-4. runtime `GEOMETRY`, 5. build cleanup (drop `-DIdefix_MHD` and the macros from
-   `definitions.hpp`). There is **no fallback to the legacy macros**: each phase updates
-   the affected tests in place — runtime options added to each test's `.ini`, macros
-   removed from its `definitions.hpp`, `testme.json` adjusted where needed. The
-   directory organisation under `test/` is unchanged; each test still builds its own
-   executable.
+4. runtime `GEOMETRY`, 5. runtime reconstruction order (`ORDER`, now `[Grid] reconstruction`
+— see the addendum below and ADR 0004), 6. build cleanup (drop `-DIdefix_MHD` and the
+macros from `definitions.hpp`). There is **no fallback to the legacy macros**: each phase
+updates the affected tests in place — runtime options added to each test's `.ini`, macros
+removed from its `definitions.hpp`, `testme.json` adjusted where needed. The directory
+organisation under `test/` is unchanged; each test still builds its own executable.
 
 ## Alternatives considered
 
@@ -76,3 +76,16 @@ The change is **phased**, each phase validated by the full test suite, in this o
   mis-reading.
 - During the transition the old macros only supply defaults; no `#if` on them remains
   in `src/` once the corresponding phase lands.
+
+## Addendum (2026-12) — reconstruction order joins the runtime configuration
+
+The phase-5 slot originally reserved for build cleanup is now taken by the reconstruction
+order: `ORDER` (CMake `-DIdefix_RECONSTRUCTION`) becomes `[Grid] reconstruction =
+constant|plm|limo3|ppm`, an enum carried in the runtime `Physics` configuration and turned
+into a compile-time tag only in the flux and constrained-transport EMF kernels (same
+tag-dispatch pattern as `KernelPhysics`). `HIGH_ORDER_FARGO`, previously derived from
+`ORDER >= 3`, becomes the independent `[Fargo] highOrder` runtime key. The build & docs
+cleanup moves to phase 6. Full design, test migration (per-order ini files, reference
+renames) and validation gate: **ADR 0004** (`0004-runtime-order.md`). The principle of this
+ADR extends to it unchanged: the input file alone selects the configuration, tests are
+updated in place, and no fallback to the macro is kept.

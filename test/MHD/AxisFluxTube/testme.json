@@ -4,7 +4,6 @@
     "dumpname": "dump.0001.dmp",
     "noplot": true,
     "single": false,
-    "reconstruction": 2,
     "vectPot": false,
     "standardTest": false,
     "tolerance": 1e-14

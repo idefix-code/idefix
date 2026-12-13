@@ -58,7 +58,6 @@ else:
 
     test.vectPot = False
     test.single = False
-    test.reconstruction = 2
     test.mpi = False
     testMe(test)
 

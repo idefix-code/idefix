@@ -26,6 +26,7 @@
 using SL = SlopeLimiter<>;
 
 template<typename Phys>
+template<Reconstruction REC>
 void ConstrainedTransport<Phys>::CalcRiemannAverage() {
   const int ndim = physics.ndim;
   idfx::pushRegion("ConstrainedTransport::calcRiemannAverage");
@@ -78,7 +79,7 @@ if(ndim >= 2) {
       dL = HALF_F*(dxL(k,jm,i) + dxL(k,jm+1,i));
       dR = HALF_F*(dxR(k,jm,i) + dxR(k,jm+1,i));
 
-      #if ORDER == 4
+      if constexpr(REC == Reconstruction::PPM) {
         SL::getPPMStates( Vs(BX2s,k,j,im-2),
                           Vs(BX2s,k,j,im-1),
                           Vs(BX2s,k,j,im),
@@ -92,7 +93,7 @@ if(ndim >= 2) {
                           Vs(BX2s,k,j,i+1),
                           Vs(BX2s,k,j,i+2),
                           bR, db); // We don't use the right value at i
-      #else
+      } else {
         db = SL::McLim(Vs(BX2s,k,j,im+1) - Vs(BX2s,k,j,im),
                        Vs(BX2s,k,j,im)   - Vs(BX2s,k,j,im-1));
         bL = Vs(BX2s,k,j,im) + HALF_F*db;
@@ -100,10 +101,9 @@ if(ndim >= 2) {
         db = SL::McLim(Vs(BX2s,k,j,i+1) - Vs(BX2s,k,j,i),
                        Vs(BX2s,k,j,i)   - Vs(BX2s,k,j,i-1));
         bR = Vs(BX2s,k,j,i) - HALF_F*db;
+      }
 
-      #endif
-
-      #if ORDER == 4
+      if constexpr(REC == Reconstruction::PPM) {
         SL::getPPMStates( ezj(k,j,im-2),
                           ezj(k,j,im-1),
                           ezj(k,j,im),
@@ -117,7 +117,7 @@ if(ndim >= 2) {
                           ezj(k,j,i+1),
                           ezj(k,j,i+2),
                           vR, dv); // We don't use the right value at i
-      #else
+      } else {
         dv = SL::McLim(ezj(k,j,im+1) - ezj(k,j,im),
                        ezj(k,j,im)   - ezj(k,j,im-1));
         vL = ezj(k,j,im) + HALF_F*dv;
@@ -125,7 +125,7 @@ if(ndim >= 2) {
         dv = SL::McLim(ezj(k,j,i+1) - ezj(k,j,i),
                        ezj(k,j,i)   - ezj(k,j,i-1));
         vR = ezj(k,j,i) - HALF_F*dv;
-      #endif
+      }
 
       phi = dR*bR - dL*bL;
       ez(k,j,i) = (aL*vL*bL + aR*vR*bR) + phi;
@@ -138,7 +138,7 @@ if(ndim == 3) {
       dL = HALF_F*(dxL(km,j,i) + dxL(km+1,j,i));
       dR = HALF_F*(dxR(km,j,i) + dxR(km+1,j,i));
 
-      #if ORDER == 4
+      if constexpr(REC == Reconstruction::PPM) {
         SL::getPPMStates( Vs(BX3s,k,j,im-2),
                           Vs(BX3s,k,j,im-1),
                           Vs(BX3s,k,j,im),
@@ -152,7 +152,7 @@ if(ndim == 3) {
                           Vs(BX3s,k,j,i+1),
                           Vs(BX3s,k,j,i+2),
                           bR, db); // We don't use the right value at i
-      #else
+      } else {
         db = SL::McLim(Vs(BX3s,k,j,im+1) - Vs(BX3s,k,j,im),
                        Vs(BX3s,k,j,im)   - Vs(BX3s,k,j,im-1));
         bL = Vs(BX3s,k,j,im) + HALF_F*db;
@@ -160,9 +160,9 @@ if(ndim == 3) {
         db = SL::McLim(Vs(BX3s,k,j,i+1) - Vs(BX3s,k,j,i),
                        Vs(BX3s,k,j,i)   - Vs(BX3s,k,j,i-1));
         bR = Vs(BX3s,k,j,i) - HALF_F*db;
-      #endif
+      }
 
-      #if ORDER == 4
+      if constexpr(REC == Reconstruction::PPM) {
         SL::getPPMStates( eyk(k,j,im-2),
                           eyk(k,j,im-1),
                           eyk(k,j,im),
@@ -176,7 +176,7 @@ if(ndim == 3) {
                           eyk(k,j,i+1),
                           eyk(k,j,i+2),
                           vR, dv); // We don't use the right value at i
-      #else
+      } else {
         dv = SL::McLim(eyk(k,j,im+1) - eyk(k,j,im),
                        eyk(k,j,im)   - eyk(k,j,im-1));
         vL = eyk(k,j,im) + HALF_F*dv;
@@ -184,7 +184,7 @@ if(ndim == 3) {
         dv = SL::McLim(eyk(k,j,i+1) - eyk(k,j,i),
                        eyk(k,j,i)   - eyk(k,j,i-1));
         vR = eyk(k,j,i) - HALF_F*dv;
-      #endif
+      }
 
       phi = dR*bR - dL*bL;
       ey(k,j,i) = (aL*vL*bL + aR*vR*bR) - phi;
@@ -199,7 +199,7 @@ if(ndim >= 2) {
       dL = HALF_F*(dyL(km,j,i) + dyL(km+1,j,i));
       dR = HALF_F*(dyR(km,j,i) + dyR(km+1,j,i));
 
-      #if ORDER == 4
+      if constexpr(REC == Reconstruction::PPM) {
         SL::getPPMStates(Vs(BX3s,k,jm-2,i),
                      Vs(BX3s,k,jm-1,i),
                      Vs(BX3s,k,jm,i),
@@ -213,7 +213,7 @@ if(ndim >= 2) {
                      Vs(BX3s,k,j+1,i),
                      Vs(BX3s,k,j+2,i),
                      bR, db);
-      #else
+      } else {
         db = SL::McLim(Vs(BX3s,k,jm+1,i) - Vs(BX3s,k,jm,i),
                     Vs(BX3s,k,jm,i)   - Vs(BX3s,k,jm-1,i));
         bL = Vs(BX3s,k,jm,i) + HALF_F*db;
@@ -221,9 +221,9 @@ if(ndim >= 2) {
         db = SL::McLim(Vs(BX3s,k,j+1,i) - Vs(BX3s,k,j,i),
                     Vs(BX3s,k,j,i)   - Vs(BX3s,k,j-1,i));
         bR = Vs(BX3s,k,j,i) - HALF_F*db;
-      #endif
+      }
 
-      #if ORDER == 4
+      if constexpr(REC == Reconstruction::PPM) {
         SL::getPPMStates(exk(k,jm-2,i),
                      exk(k,jm-1,i),
                      exk(k,jm,i),
@@ -237,7 +237,7 @@ if(ndim >= 2) {
                      exk(k,j+1,i),
                      exk(k,j+2,i),
                      vR, dv);
-      #else
+      } else {
         dv = SL::McLim(exk(k,jm+1,i) - exk(k,jm,i),
                     exk(k,jm,i)   - exk(k,jm-1,i));
         vL = exk(k,jm,i) + HALF_F*dv;
@@ -245,7 +245,7 @@ if(ndim >= 2) {
         dv = SL::McLim(exk(k,j+1,i) - exk(k,j,i),
                     exk(k,j,i)   - exk(k,j-1,i));
         vR = exk(k,j,i) - HALF_F*dv;
-      #endif
+      }
 
       phi = dR*bR - dL*bL;
       ex(k,j,i) = (aL*vL*bL + aR*vR*bR) + phi;
@@ -257,7 +257,7 @@ if(ndim >= 2) {
       dL = HALF_F*(dyL(k,j,im) + dyL(k,j,im+1));
       dR = HALF_F*(dyR(k,j,im) + dyR(k,j,im+1));
 
-      #if ORDER == 4
+      if constexpr(REC == Reconstruction::PPM) {
         SL::getPPMStates(Vs(BX1s,k,jm-2,i),
                      Vs(BX1s,k,jm-1,i),
                      Vs(BX1s,k,jm,i),
@@ -271,7 +271,7 @@ if(ndim >= 2) {
                      Vs(BX1s,k,j+1,i),
                      Vs(BX1s,k,j+2,i),
                      bR, db);
-      #else
+      } else {
         db = SL::McLim(Vs(BX1s,k,jm+1,i) - Vs(BX1s,k,jm,i),
                     Vs(BX1s,k,jm,i)   - Vs(BX1s,k,jm-1,i));
         bL = Vs(BX1s,k,jm,i) + HALF_F*db;
@@ -279,9 +279,9 @@ if(ndim >= 2) {
         db = SL::McLim(Vs(BX1s,k,j+1,i) - Vs(BX1s,k,j,i),
                     Vs(BX1s,k,j,i)   - Vs(BX1s,k,j-1,i));
         bR = Vs(BX1s,k,j,i) - HALF_F*db;
-      #endif
+      }
 
-      #if ORDER == 4
+      if constexpr(REC == Reconstruction::PPM) {
         SL::getPPMStates(ezi(k,jm-2,i),
                      ezi(k,jm-1,i),
                      ezi(k,jm,i),
@@ -295,7 +295,7 @@ if(ndim >= 2) {
                      ezi(k,j+1,i),
                      ezi(k,j+2,i),
                      vR, dv);
-      #else
+      } else {
         dv = SL::McLim(ezi(k,jm+1,i) - ezi(k,jm,i),
                     ezi(k,jm,i)   - ezi(k,jm-1,i));
         vL = ezi(k,jm,i) + HALF_F*dv;
@@ -303,7 +303,7 @@ if(ndim >= 2) {
         dv = SL::McLim(ezi(k,j+1,i) - ezi(k,j,i),
                     ezi(k,j,i)   - ezi(k,j-1,i));
         vR = ezi(k,j,i) - HALF_F*dv;
-      #endif
+      }
 
       phi = dR*bR - dL*bL;
       ez(k,j,i) += (aL*vL*bL + aR*vR*bR) - phi;
@@ -317,7 +317,7 @@ if(ndim == 3) {
       dL = HALF_F*(dzL(k,j,im) + dzL(k,j,im+1));
       dR = HALF_F*(dzR(k,j,im) + dzR(k,j,im+1));
 
-      #if ORDER == 4
+      if constexpr(REC == Reconstruction::PPM) {
         SL::getPPMStates(Vs(BX1s,km-2,j,i),
                      Vs(BX1s,km-1,j,i),
                      Vs(BX1s,km,j,i),
@@ -331,7 +331,7 @@ if(ndim == 3) {
                      Vs(BX1s,k+1,j,i),
                      Vs(BX1s,k+2,j,i),
                      bR, db);
-      #else
+      } else {
         db = SL::McLim(Vs(BX1s,km+1,j,i) - Vs(BX1s,km,j,i),
                       Vs(BX1s,km,j,i)   - Vs(BX1s,km-1,j,i));
         bL = Vs(BX1s,km,j,i) + HALF_F*db;
@@ -339,9 +339,9 @@ if(ndim == 3) {
         db = SL::McLim(Vs(BX1s,k+1,j,i) - Vs(BX1s,k,j,i),
                       Vs(BX1s,k,j,i)   - Vs(BX1s,k-1,j,i));
         bR = Vs(BX1s,k,j,i) - HALF_F*db;
-      #endif
+      }
 
-      #if ORDER == 4
+      if constexpr(REC == Reconstruction::PPM) {
         SL::getPPMStates(eyi(km-2,j,i),
                      eyi(km-1,j,i),
                      eyi(km,j,i),
@@ -355,7 +355,7 @@ if(ndim == 3) {
                      eyi(k+1,j,i),
                      eyi(k+2,j,i),
                      vR, dv);
-      #else
+      } else {
         dv = SL::McLim(eyi(km+1,j,i) - eyi(km,j,i),
                     eyi(km,j,i)   - eyi(km-1,j,i));
         vL = eyi(km,j,i) + HALF_F*dv;
@@ -363,7 +363,7 @@ if(ndim == 3) {
         dv = SL::McLim(eyi(k+1,j,i) - eyi(k,j,i),
                     eyi(k,j,i)   - eyi(k-1,j,i));
         vR = eyi(k,j,i) - HALF_F*dv;
-      #endif
+      }
 
       phi = dR*bR - dL*bL;
       ey(k,j,i) += (aL*vL*bL + aR*vR*bR) + phi;
@@ -374,7 +374,7 @@ if(ndim == 3) {
       dL = HALF_F*(dzL(k,jm,i) + dzL(k,jm+1,i));
       dR = HALF_F*(dzR(k,jm,i) + dzR(k,jm+1,i));
 
-      #if ORDER == 4
+      if constexpr(REC == Reconstruction::PPM) {
         SL::getPPMStates(Vs(BX2s,km-2,j,i),
                      Vs(BX2s,km-1,j,i),
                      Vs(BX2s,km,j,i),
@@ -388,7 +388,7 @@ if(ndim == 3) {
                      Vs(BX2s,k+1,j,i),
                      Vs(BX2s,k+2,j,i),
                      bR, db);
-      #else
+      } else {
         db = SL::McLim(Vs(BX2s,km+1,j,i) - Vs(BX2s,km,j,i),
                     Vs(BX2s,km,j,i)   - Vs(BX2s,km-1,j,i));
         bL = Vs(BX2s,km,j,i) + HALF_F*db;
@@ -396,9 +396,9 @@ if(ndim == 3) {
         db = SL::McLim(Vs(BX2s,k+1,j,i) - Vs(BX2s,k,j,i),
                     Vs(BX2s,k,j,i)   - Vs(BX2s,k-1,j,i));
         bR = Vs(BX2s,k,j,i) - HALF_F*db;
-      #endif
+      }
 
-      #if ORDER == 4
+      if constexpr(REC == Reconstruction::PPM) {
         SL::getPPMStates(exj(km-2,j,i),
                      exj(km-1,j,i),
                      exj(km,j,i),
@@ -412,7 +412,7 @@ if(ndim == 3) {
                      exj(k+1,j,i),
                      exj(k+2,j,i),
                      vR, dv);
-      #else
+      } else {
         dv = SL::McLim(exj(km+1,j,i) - exj(km,j,i),
                     exj(km,j,i)   - exj(km-1,j,i));
         vL = exj(km,j,i) + HALF_F*dv;
@@ -420,7 +420,7 @@ if(ndim == 3) {
         dv = SL::McLim(exj(k+1,j,i) - exj(k,j,i),
                     exj(k,j,i)   - exj(k-1,j,i));
         vR = exj(k,j,i) - HALF_F*dv;
-      #endif
+      }
 
       phi = dR*bR - dL*bL;
       ex(k,j,i) += (aL*vL*bL + aR*vR*bR) - phi;

@@ -37,9 +37,10 @@ DataBlock::DataBlock(Grid &grid, Input &input, bool init_phys) {
 
   // Parse the runtime physics configuration (mhd, eos, ...) from the input file
   this->physics = ParsePhysics(input);
-  // Active dimensions and geometry come from the grid
+  // Active dimensions, geometry and reconstruction come from the grid
   this->physics.ndim = grid.ndim;
   this->physics.geometry = grid.geometry;
+  this->physics.reconstruction = grid.reconstruction;
 
   // Make a local copy of the grid for future usage.
   GridHost gridHost(grid);

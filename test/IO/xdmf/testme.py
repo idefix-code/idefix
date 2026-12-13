@@ -50,7 +50,6 @@ if not test.dec:
 if not test.check:
     test.vectPot = False
     test.single = False
-    test.reconstruction = 2
     test.mpi = False
     # Only check that the test runs.
     test.configure(definitionFile="definitions.hpp")

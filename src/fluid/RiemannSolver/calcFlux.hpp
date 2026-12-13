@@ -45,49 +45,55 @@ void RiemannSolver<Phys>::CalcFlux(IdefixArray4D<real> &flux) {
     }
   }
 
-  // Dispatch once on the host into a compile-time KernelPhysics tag (see
-  // physics.hpp): physics branches are compile-time (if constexpr) inside the
-  // device kernels.
+  // Dispatch once on the host into compile-time tags (see physics.hpp): physics
+  // branches are compile-time (if constexpr) inside the device kernels. The
+  // reconstruction order is a separate axis (ADR 0004): it only enters the flux
+  // kernels, so it is dispatched here, nested inside the physics dispatch
+  // (KernelPhysics itself is deliberately not extended, since it is shared with
+  // kernels that never reconstruct).
   forEachGasPhysics(physics, [&](auto kpTag) {
     using KP = std::decay_t<decltype(kpTag)>;
-    if constexpr(Phys::dust) {
-      switch (mySolver) {
-        case HLL_DUST:
-          HllDust<dir>(flux);
-          break;
-        default: // do nothing
-          IDEFIX_ERROR("Internal error: Unknown solver");
-          break;
+    forEachReconstruction(physics.reconstruction, [&](auto recTag) {
+      constexpr Reconstruction REC = decltype(recTag)::value;
+      if constexpr(Phys::dust) {
+        switch (mySolver) {
+          case HLL_DUST:
+            HllDust<dir, REC>(flux);
+            break;
+          default: // do nothing
+            IDEFIX_ERROR("Internal error: Unknown solver");
+            break;
+        }
+      } else if constexpr(Phys::radiation) {
+        switch (mySolver) {
+          case HLLC_RAD: HllcRad<dir, REC>(flux); break;
+          case HLL_RAD:  HllRad<dir, REC>(flux);  break;
+          case LFR_RAD:  LFRRad<dir, REC>(flux);  break;
+          default: // do nothing
+            IDEFIX_ERROR("Internal error: Unknown solver");
+            break;
+        }
+      } else if constexpr(KP::mhd) {
+        switch (mySolver) {
+          case TVDLF_MHD: TvdlfMHD<dir, KP, REC>(flux); break;
+          case HLL_MHD:   HllMHD<dir, KP, REC>(flux);   break;
+          case HLLD_MHD:  HlldMHD<dir, KP, REC>(flux);  break;
+          case ROE_MHD:   RoeMHD<dir, KP, REC>(flux);   break;
+          default: break;
+        }
+      } else {
+        // Default hydro solvers
+        switch (mySolver) {
+          case TVDLF: TvdlfHD<dir, KP, REC>(flux); break;
+          case HLL:   HllHD<dir, KP, REC>(flux);   break;
+          case HLLC:  HllcHD<dir, KP, REC>(flux);  break;
+          case ROE:   RoeHD<dir, KP, REC>(flux);   break;
+          default: // do nothing
+            IDEFIX_ERROR("Internal error: Unknown solver");
+            break;
+        }
       }
-    } else if constexpr(Phys::radiation) {
-      switch (mySolver) {
-        case HLLC_RAD: HllcRad<dir>(flux); break;
-        case HLL_RAD:  HllRad<dir>(flux);  break;
-        case LFR_RAD:  LFRRad<dir>(flux);  break;
-        default: // do nothing
-          IDEFIX_ERROR("Internal error: Unknown solver");
-          break;
-      }
-    } else if constexpr(KP::mhd) {
-      switch (mySolver) {
-        case TVDLF_MHD: TvdlfMHD<dir, KP>(flux); break;
-        case HLL_MHD:   HllMHD<dir, KP>(flux);   break;
-        case HLLD_MHD:  HlldMHD<dir, KP>(flux);  break;
-        case ROE_MHD:   RoeMHD<dir, KP>(flux);   break;
-        default: break;
-      }
-    } else {
-      // Default hydro solvers
-      switch (mySolver) {
-        case TVDLF: TvdlfHD<dir, KP>(flux); break;
-        case HLL:   HllHD<dir, KP>(flux);   break;
-        case HLLC:  HllcHD<dir, KP>(flux);  break;
-        case ROE:   RoeHD<dir, KP>(flux);   break;
-        default: // do nothing
-          IDEFIX_ERROR("Internal error: Unknown solver");
-          break;
-      }
-    }
+    });
   });
   idfx::popRegion();
 }

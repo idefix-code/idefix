@@ -20,9 +20,6 @@
       "dec": [
         2
       ],
-      "reconstruction": [
-        2
-      ],
       "mpi": [
         false
       ]
@@ -38,9 +35,6 @@
         2,
         2,
         1
-      ],
-      "reconstruction": [
-        2
       ],
       "mpi": [
         false,

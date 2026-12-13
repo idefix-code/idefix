@@ -3,7 +3,6 @@
   "default": {
     "dumpname": "dump.0001.dmp",
     "vectPot": false,
-    "reconstruction": 2,
     "single": false,
     "mpi": true,
     "dec": [2, 2, 2 ],

@@ -90,6 +90,10 @@ class ConstrainedTransport {
   void ShowConfig();
 
   // Different flavors of EMF average schemes
+  // CalcRiemannAverage is templated on the reconstruction order (ADR 0004): only two
+  // instantiations are useful (PPM vs McLim for every other order), dispatched once
+  // per launch in CalcCornerEMF.
+  template<Reconstruction REC>
   void CalcRiemannAverage();
   void CalcArithmeticAverage();
   void CalcCellCenteredEMF();

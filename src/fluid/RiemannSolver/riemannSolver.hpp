@@ -53,32 +53,32 @@ class RiemannSolver {
   // Gas solvers are templated on the compile-time KernelPhysics flags (dispatched
   // once on the host in CalcFlux from the runtime Physics), so that physics branches
   // inside the kernels are resolved at compile time (see ADR 0003).
-  template<const int, typename KP>
+  template<const int, typename KP, Reconstruction REC>
     void HlldMHD(IdefixArray4D<real> &);
-  template<const int, typename KP>
+  template<const int, typename KP, Reconstruction REC>
     void HllMHD(IdefixArray4D<real> &);
-  template<const int, typename KP>
+  template<const int, typename KP, Reconstruction REC>
     void RoeMHD(IdefixArray4D<real> &);
-  template<const int, typename KP>
+  template<const int, typename KP, Reconstruction REC>
     void TvdlfMHD(IdefixArray4D<real> &);
 
-  template<const int, typename KP>
+  template<const int, typename KP, Reconstruction REC>
     void HllcHD(IdefixArray4D<real> &);
-  template<const int, typename KP>
+  template<const int, typename KP, Reconstruction REC>
     void HllHD(IdefixArray4D<real> &);
-  template<const int, typename KP>
+  template<const int, typename KP, Reconstruction REC>
     void RoeHD(IdefixArray4D<real> &);
-  template<const int, typename KP>
+  template<const int, typename KP, Reconstruction REC>
     void TvdlfHD(IdefixArray4D<real> &);
 
-  template<const int>
+  template<const int, Reconstruction REC>
     void HllDust(IdefixArray4D<real> &);
 
-  template<const int>
+  template<const int, Reconstruction REC>
     void HllRad(IdefixArray4D<real> &);
-  template<const int>
+  template<const int, Reconstruction REC>
     void LFRRad(IdefixArray4D<real> &);
-  template<const int>
+  template<const int, Reconstruction REC>
     void HllcRad(IdefixArray4D<real> &);
 
 
@@ -89,7 +89,7 @@ class RiemannSolver {
   std::unique_ptr<ShockFlattening<Phys>> shockFlattening;
 
  private:
-  template <typename P, int dir, PLMLimiter L, int O>
+  template <typename P, int dir, PLMLimiter L>
   friend class ExtrapolateToFaces;
 
   IdefixArray4D<real> Vc;

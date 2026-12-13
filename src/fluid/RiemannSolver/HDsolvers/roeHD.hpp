@@ -37,7 +37,7 @@
 
 // Compute Riemann fluxes from states using ROE solver
 template <typename Phys>
-template<const int DIR, typename KP>
+template<const int DIR, typename KP, Reconstruction REC>
 void RiemannSolver<Phys>::RoeHD(IdefixArray4D<real> &Flux) {
   [[maybe_unused]] const Physics &physics = this->physics;
   const int ndim = physics.ndim;
@@ -88,7 +88,7 @@ void RiemannSolver<Phys>::RoeHD(IdefixArray4D<real> &Flux) {
       real um[NVAR_MAX];
 
       // 1-- Store the primitive variables on the left, right, and averaged states
-      extrapol.template ExtrapolatePrimVar<KP>(i, j, k, vL, vR);
+      extrapol.template ExtrapolatePrimVar<REC, KP>(i, j, k, vL, vR);
 #pragma unroll
       for(int nv = 0 ; nv < NVAR_MAX; nv++) {
         dv[nv] = vR[nv] - vL[nv];

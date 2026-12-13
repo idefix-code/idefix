@@ -10,7 +10,6 @@
   "variants": [
     {
       "ini": ["idefix_usertable_kappa.ini"],
-      "reconstruction": [2],
       "mpi": [false]
     }
   ],

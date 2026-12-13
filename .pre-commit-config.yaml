@@ -65,3 +65,4 @@ repos:
         - matplotlib >= 3.5.0
         - pytest >= 6.0
         - jsonschema >= 4.26.0
+        - inifix >= 7.0.1

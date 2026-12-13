@@ -12,7 +12,7 @@
    cmake $IDEFIX_DIR [-DOPTION=...]
    make -j8
    ```
-- **CMake options**: Use `cmake $IDEFIX_DIR -LH` to list all options. Key ones: `-DIdefix_MPI=ON`, `-DKokkos_ENABLE_OPENMP=ON`, `-DIdefix_RECONSTRUCTION=Parabolic`, `-DIdefix_DEBUG=ON` (slow).
+- **CMake options**: Use `cmake $IDEFIX_DIR -LH` to list all options. Key ones: `-DIdefix_MPI=ON`, `-DKokkos_ENABLE_OPENMP=ON`, `-DIdefix_DEBUG=ON` (slow).
 - **MPI runs**: Domain decomposition (`-dec`) is mandatory unless all of `NX`, `NY`, `NZ`, and `nproc` are powers of 2. Example: `mpirun -np 4 ./idefix -dec 2 2`.
 - **GPU MPI**: Add `--kokkos-num-devices=N` to specify GPUs per node: `mpirun -np 8 ./idefix -dec 1 2 4 --kokkos-num-devices=4`.
 - **Profiling**: Add `-profile` flag at runtime (no recompile needed): `./idefix -profile`.

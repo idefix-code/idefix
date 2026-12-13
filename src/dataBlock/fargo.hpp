@@ -82,20 +82,22 @@ class Fargo {
                                         //< when domain decomposition is enabled
   bool velocityHasBeenComputed{false};
   bool haveDomainDecomposition{false};
+  bool highOrderFargo{
+    #ifdef HIGH_ORDER_FARGO
+      true
+    #else
+      false
+    #endif
+  };  ///< use the PPM advection scheme ([Fargo] highOrder; default: the
+      ///< -DIdefix_HIGH_ORDER_FARGO build value)
 
   FargoVelocityFunc fargoVelocityFunc{NULL};  // The user-defined fargo velocity function
 };
 
 
-// If no high order fargo, then choose the order according to reconstruction
-#ifndef HIGH_ORDER_FARGO
-  #if ORDER >= 3
-  #define HIGH_ORDER_FARGO
-  #endif
-#endif
-
-#ifdef HIGH_ORDER_FARGO
-KOKKOS_INLINE_FUNCTION real FargoFlux(const IdefixArray4D<real> &Vin, int n, int k, int j, int i,
+// The two Fargo advection schemes (ADR 0004): FargoFluxPPM is selected at runtime by
+// [Fargo] highOrder = yes, independently of [Grid] reconstruction.
+KOKKOS_INLINE_FUNCTION real FargoFluxPPM(const IdefixArray4D<real> &Vin, int n, int k, int j, int i,
                                       int so, int ds, int sbeg, real eps,
                                       bool haveDomainDecomposition, Geometry geometry) {
   // compute shifted indices, taking into account the fact that we're periodic
@@ -143,8 +145,7 @@ KOKKOS_INLINE_FUNCTION real FargoFlux(const IdefixArray4D<real> &Vin, int n, int
   return(F);
 }
 
-#else// HIGH_ORDER_FARGO
-KOKKOS_INLINE_FUNCTION real FargoFlux(const IdefixArray4D<real> &Vin, int n, int k, int j, int i,
+KOKKOS_INLINE_FUNCTION real FargoFluxPLM(const IdefixArray4D<real> &Vin, int n, int k, int j, int i,
                                       int so, int ds, int sbeg, real eps,
                                       bool haveDomainDecomposition, Geometry geometry) {
   // compute shifted indices, taking into account the fact that we're periodic
@@ -168,7 +169,6 @@ KOKKOS_INLINE_FUNCTION real FargoFlux(const IdefixArray4D<real> &Vin, int n, int
   return(F);
 }
 
-#endif // HIGH_ORDER_FARGO
 
 KOKKOS_INLINE_FUNCTION int modPositive(int x, int divisor) {
   int m = x % divisor;
@@ -336,6 +336,7 @@ void Fargo::ShiftFluid(const real t, const real dt, Fluid<Phys>* hydro) {
   [[maybe_unused]] FargoType fargoType = type;
   [[maybe_unused]] real sbS = hydro->sbS;
   bool haveDomainDecomposition = this->haveDomainDecomposition;
+  const bool highOrderFargo = this->highOrderFargo;
   int maxShift = this->maxShift;
 
   real Lphi;
@@ -411,13 +412,25 @@ void Fargo::ShiftFluid(const real t, const real dt, Fluid<Phys>* hydro) {
                 if(eps>=ZERO_F) {
                   int som1 = so-1;
                   if(!haveDomainDecomposition && som1-sbeg< 0 ) som1 = som1+ds;
-                  Fl = FargoFlux(scrh, n, k, j, i, som1, ds, sbeg, eps, haveDomainDecomposition, geometry);
-                  Fr = FargoFlux(scrh, n, k, j, i, so, ds, sbeg, eps, haveDomainDecomposition, geometry);
+                  Fl = (highOrderFargo ? FargoFluxPPM(scrh, n, k, j, i, som1, ds, sbeg, eps,
+                                            haveDomainDecomposition, geometry)
+                                      : FargoFluxPLM(scrh, n, k, j, i, som1, ds, sbeg, eps,
+                                            haveDomainDecomposition, geometry));
+                  Fr = (highOrderFargo ? FargoFluxPPM(scrh, n, k, j, i, so, ds, sbeg, eps,
+                                            haveDomainDecomposition, geometry)
+                                      : FargoFluxPLM(scrh, n, k, j, i, so, ds, sbeg, eps,
+                                            haveDomainDecomposition, geometry));
                 } else {
                   int sop1 = so+1;
                   if(!haveDomainDecomposition && sop1-sbeg >= ds) sop1 = sop1-ds;
-                  Fl = FargoFlux(scrh, n, k, j, i, so, ds, sbeg, eps, haveDomainDecomposition, geometry);
-                  Fr = FargoFlux(scrh, n, k, j, i, sop1, ds, sbeg, eps, haveDomainDecomposition, geometry);
+                  Fl = (highOrderFargo ? FargoFluxPPM(scrh, n, k, j, i, so, ds, sbeg, eps,
+                                            haveDomainDecomposition, geometry)
+                                      : FargoFluxPLM(scrh, n, k, j, i, so, ds, sbeg, eps,
+                                            haveDomainDecomposition, geometry));
+                  Fr = (highOrderFargo ? FargoFluxPPM(scrh, n, k, j, i, sop1, ds, sbeg, eps,
+                                            haveDomainDecomposition, geometry)
+                                      : FargoFluxPLM(scrh, n, k, j, i, sop1, ds, sbeg, eps,
+                                            haveDomainDecomposition, geometry));
                 }
 
                 if(geometry == Geometry::Cartesian || geometry == Geometry::Polar) {
@@ -497,12 +510,14 @@ void Fargo::ShiftFluid(const real t, const real dt, Fluid<Phys>* hydro) {
             } else {
               som1 = sbeg + modPositive(so-1-sbeg,n);
             }
-            ek(k,s,i) = FargoFlux(scrhVs, BX1s, k, j, i, som1,
-                                  n, sbeg, eps, haveDomainDecomposition, geometry);
+            ek(k,s,i) = (highOrderFargo ? FargoFluxPPM(scrhVs, BX1s, k, j, i, som1,
+                                  n, sbeg, eps, haveDomainDecomposition, geometry) : FargoFluxPLM(scrhVs, BX1s, k, j, i, som1,
+                                  n, sbeg, eps, haveDomainDecomposition, geometry));
 
           } else {
-            ek(k,s,i) = FargoFlux(scrhVs, BX1s, k, j, i, so,
-                                  n, sbeg, eps, haveDomainDecomposition, geometry);
+            ek(k,s,i) = (highOrderFargo ? FargoFluxPPM(scrhVs, BX1s, k, j, i, so,
+                                  n, sbeg, eps, haveDomainDecomposition, geometry) : FargoFluxPLM(scrhVs, BX1s, k, j, i, so,
+                                  n, sbeg, eps, haveDomainDecomposition, geometry));
           }
           if(m>0) {
             for(int ss = s-m ; ss < s ; ss++) {
@@ -533,12 +548,14 @@ void Fargo::ShiftFluid(const real t, const real dt, Fluid<Phys>* hydro) {
             } else {
               som1 = sbeg + modPositive(so-1-sbeg,n);
             }
-            ek(s,j,i) = FargoFlux(scrhVs, BX1s, k, j, i, som1,
-                                  n, sbeg, eps, haveDomainDecomposition, geometry);
+            ek(s,j,i) = (highOrderFargo ? FargoFluxPPM(scrhVs, BX1s, k, j, i, som1,
+                                  n, sbeg, eps, haveDomainDecomposition, geometry) : FargoFluxPLM(scrhVs, BX1s, k, j, i, som1,
+                                  n, sbeg, eps, haveDomainDecomposition, geometry));
 
           } else {
-            ek(s,j,i) = FargoFlux(scrhVs, BX1s, k, j, i, so,
-                                  n, sbeg, eps, haveDomainDecomposition, geometry);
+            ek(s,j,i) = (highOrderFargo ? FargoFluxPPM(scrhVs, BX1s, k, j, i, so,
+                                  n, sbeg, eps, haveDomainDecomposition, geometry) : FargoFluxPLM(scrhVs, BX1s, k, j, i, so,
+                                  n, sbeg, eps, haveDomainDecomposition, geometry));
           }
           if(m>0) {
             for(int ss = s-m ; ss < s ; ss++) {
@@ -627,11 +644,13 @@ void Fargo::ShiftFluid(const real t, const real dt, Fluid<Phys>* hydro) {
             } else {
               som1 = sbeg + modPositive(so-1-sbeg,n);
             }
-            ei(k,s,i) = FargoFlux(scrhVs, BX3s, k, j, i, som1,
-                                  n, sbeg, eps, haveDomainDecomposition, geometry);
+            ei(k,s,i) = (highOrderFargo ? FargoFluxPPM(scrhVs, BX3s, k, j, i, som1,
+                                  n, sbeg, eps, haveDomainDecomposition, geometry) : FargoFluxPLM(scrhVs, BX3s, k, j, i, som1,
+                                  n, sbeg, eps, haveDomainDecomposition, geometry));
           } else {
-            ei(k,s,i) = FargoFlux(scrhVs, BX3s, k, j, i, so,
-                                  n, sbeg, eps, haveDomainDecomposition, geometry);
+            ei(k,s,i) = (highOrderFargo ? FargoFluxPPM(scrhVs, BX3s, k, j, i, so,
+                                  n, sbeg, eps, haveDomainDecomposition, geometry) : FargoFluxPLM(scrhVs, BX3s, k, j, i, so,
+                                  n, sbeg, eps, haveDomainDecomposition, geometry));
           }
           if(m>0) {
             for(int ss = s-m ; ss < s ; ss++) {
@@ -662,11 +681,13 @@ void Fargo::ShiftFluid(const real t, const real dt, Fluid<Phys>* hydro) {
           } else {
             som1 = sbeg + modPositive(so-1-sbeg,n);
           }
-          ei(s,j,i) = FargoFlux(scrhVs, BX2s, k, j, i, som1,
-                                n, sbeg, eps, haveDomainDecomposition, geometry);
+          ei(s,j,i) = (highOrderFargo ? FargoFluxPPM(scrhVs, BX2s, k, j, i, som1,
+                                n, sbeg, eps, haveDomainDecomposition, geometry) : FargoFluxPLM(scrhVs, BX2s, k, j, i, som1,
+                                n, sbeg, eps, haveDomainDecomposition, geometry));
         } else {
-          ei(s,j,i) = FargoFlux(scrhVs, BX2s, k, j, i, so,
-                                n, sbeg, eps, haveDomainDecomposition, geometry);
+          ei(s,j,i) = (highOrderFargo ? FargoFluxPPM(scrhVs, BX2s, k, j, i, so,
+                                n, sbeg, eps, haveDomainDecomposition, geometry) : FargoFluxPLM(scrhVs, BX2s, k, j, i, so,
+                                n, sbeg, eps, haveDomainDecomposition, geometry));
         }
         if(m>0) {
           for(int ss = s-m ; ss < s ; ss++) {

@@ -210,7 +210,7 @@ void RiemannSolver<Phys>::RoeMHD(IdefixArray4D<real> &Flux) {
         // These are actually not used, but are initialised to avoid warnings
         a2L = ONE_F;
         a2R = ONE_F;
-        gamma = eosV.GetGammaT<KP>(0.5*(vL[RHO]+vR[RHO]),0.5*(vL[PRS]+vR[PRS]));
+        gamma = eosV.GetGammaT<KP>(0.5*(vL[PRS]+vR[PRS]),0.5*(vL[RHO]+vR[RHO]));
       } else {
         a2L = HALF_F*(eosV.GetWaveSpeedT<KP>(k,j,i)
                     +eosV.GetWaveSpeedT<KP>(k-koffset,j-joffset,i-ioffset));

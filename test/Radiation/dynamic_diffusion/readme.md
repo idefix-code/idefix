@@ -18,3 +18,8 @@ because it is usually comparable to the numerical error — can become relevant.
 a probe of that neglected correction for advected optically thick structures.
 
 (Work in progress: only `definitions.hpp` and `setup.cpp` are committed; no `.ini` file yet.)
+
+## Not included in CI Example tests
+
+Radiation examples deliberately left out of the smoke test (cannot run standalone for a few cycles)
+due to no idefix.ini committed yet (work in progress).

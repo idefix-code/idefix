@@ -14,7 +14,7 @@
 void RadSource::SourceFullImplicit(const real dt) {
   idfx::pushRegion("RadSource::Source_full_implicit");
   const int nvarGas = data->physics.nvar;
-  const Physics physicsGas = data->physics;
+  [[maybe_unused]] const Physics physicsGas = data->physics;
 
   // Ensure that radiation cannot be run with isothermal eos
   if(data->physics.eos == EosType::Adiabatic) {

@@ -190,7 +190,8 @@ class EquationOfState {
 
  private:
   EosType type{EosType::Adiabatic};
-  real gamma{5.0/3.0};
+  real gamma = 5.0/3.0;   // copy-init: brace-init would narrow double->real (float), which
+                         // clang/icpx reject with -Wc++11-narrowing in single precision
   real mu{1.0};
   real isoSoundSpeed{0};
   HydroModuleStatus haveIsoSoundSpeed{Disabled};

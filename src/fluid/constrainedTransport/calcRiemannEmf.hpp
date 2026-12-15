@@ -67,6 +67,11 @@ IdefixArray3D<real> dzR = this->dzR;
              data->beg[JDIR],data->end[JDIR]+dirOffset(JDIR,ndim),
              data->beg[IDIR],data->end[IDIR]+dirOffset(IDIR,ndim),
     KOKKOS_LAMBDA (int k, int j, int i) {
+      // nvcc workaround: an extended __host__ __device__ lambda cannot first-capture
+      // a variable inside an `if constexpr` block. Force the capture here of the
+      // views that are first used in the `if constexpr(REC == ...)` branches below.
+      (void)Vs; (void)ezj; (void)eyk; (void)exk; (void)ezi; (void)eyi; (void)exj;
+
       // IDIR
       [[maybe_unused]] real phi, vL, vR, dv, bL, bR, db;
       [[maybe_unused]] real aL, aR, dL, dR;

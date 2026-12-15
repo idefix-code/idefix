@@ -62,8 +62,10 @@ void Viscosity::InitArrays() {
     IdefixArray1D<real> th = data->x[JDIR];
     idefix_for("ViscousInitGeometry",1,data->np_tot[JDIR],
       KOKKOS_LAMBDA(int j) {
-        real scrch =  FABS((1.0-cos(th(j)))*(sin(th(j)) >= 0.0 ? 1.0:-1.0)
-                     -(1.0-cos(th(j-1))) * (sin(th(j-1)) > 0.0 ? 1.0:-1.0));
+        // ONE_F/COS/SIN keep the expression in `real`: with double literals, fabsf would
+        // be given a double argument and icpx -Wabsolute-value (with -Werror) fails
+        real scrch =  FABS((ONE_F-COS(th(j)))*(SIN(th(j)) >= 0.0 ? ONE_F:-ONE_F)
+                     -(ONE_F-COS(th(j-1))) * (SIN(th(j-1)) > 0.0 ? ONE_F:-ONE_F));
         dmu(j) = 1.0/scrch;
       });
   }

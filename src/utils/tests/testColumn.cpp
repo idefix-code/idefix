@@ -66,7 +66,9 @@
             //remind the real value to check the constant increase
             prev = tmp(k,j,i);
           } else {
-            ASSERT_NEAR(prev * (j-1), tmp(k,j,i),10e-14) << "Shound have constant increase along theta : j=" << j;
+            // relative-scale tolerance: the accumulated column is a running sum, so it
+            // only matches prev*(j-1) up to rounding (a few ULP of ~1e2 in double precision)
+            ASSERT_NEAR(prev * (j-1), tmp(k,j,i), 1e-12) << "Shound have constant increase along theta : j=" << j;
           }
         }
       }

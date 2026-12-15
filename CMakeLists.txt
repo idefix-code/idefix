@@ -331,6 +331,7 @@ target_include_directories(idefix-core PUBLIC
                            src/fluid/RiemannSolver/Dustsolvers
                            src/fluid/RiemannSolver/Radiationsolvers
                            src/fluid/tracer
+                           src/forcing
                            src/output
                            src/rkl
                            src/gravity

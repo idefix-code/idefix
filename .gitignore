@@ -11,6 +11,8 @@ doc/env/*
 *.pyc
 **/idefix
 
+build**
+
 # generated files
 *.log
 src/version.hpp

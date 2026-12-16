@@ -26,7 +26,6 @@ template<typename Phys>
 void ConstrainedTransport<Phys>::ExchangeAll(IdefixArray3D<real> ex,
                                              IdefixArray3D<real> ey,
                                              IdefixArray3D<real> ez) {
-  const int ndim = physics.ndim;
   if(data->mygrid->nproc[IDIR]>1) this->ExchangeX1(ey,ez);
   if(data->mygrid->nproc[JDIR]>1) this->ExchangeX2(ex,ez);
   if(data->mygrid->nproc[KDIR]>1) this->ExchangeX3(ex,ey);

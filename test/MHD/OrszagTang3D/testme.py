@@ -58,7 +58,6 @@ if not test.all:
         testMe(test)
 else:
     test.vectPot = False
-    test.reconstruction = 2
     test.mpi = False
     testMe(test)
     # test in MPI mode
@@ -68,7 +67,6 @@ else:
     # test with vector potential
     test.mpi = False
     test.vectPot = True
-    test.reconstruction = 2
     testMe(test)
 
     test.mpi = True
@@ -77,7 +75,6 @@ else:
     # test with other precision
     test.single = True
     test.vectPot = False
-    test.reconstruction = 2
     test.mpi = False
     testMe(test)
     # test in MPI mode

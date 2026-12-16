@@ -28,9 +28,9 @@ void Setup::InitFlow(DataBlock &data) {
           d.Vc(VX2,k,j,i) = 0.0;
           d.Vc(VX3,k,j,i) = 0.0;
 
-          #ifndef ISOTHERMAL
-          d.Vc(PRS,k,j,i) = 1.0;
-          #endif
+          if(data.physics.haveEnergy) {
+            d.Vc(PRS,k,j,i) = 1.0;
+          }
         }
       }
     }

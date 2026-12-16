@@ -20,7 +20,6 @@
         "idefix-hllc-c001_super.ini",
         "idefix-hllc-c00001_super.ini"
       ],
-      "reconstruction": [2],
       "mpi": [false]
     }
   ]

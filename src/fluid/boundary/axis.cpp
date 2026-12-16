@@ -34,8 +34,7 @@ void Axis::ShowConfig() {
 
 
 void Axis::SymmetrizeEx1Side(int jref, IdefixArray3D<real> Ex1) {
-#if DIMENSIONS == 3
-
+if(physics.ndim == 3) {
   auto Ex1Avg = this->Ex1Avg.deviceView();
 
   // Deterministic reduction: one thread per i, fixed k loop order
@@ -72,8 +71,7 @@ void Axis::SymmetrizeEx1Side(int jref, IdefixArray3D<real> Ex1) {
   KOKKOS_LAMBDA(int k,int i) {
     Ex1(k,jref,i) = Ex1Avg(i)/((real) ncells);
   });
-
-#endif
+}
 }
 
 // Ex3 (=Ephi) on the axis is ill-defined. However, the length of cell edges along the phi
@@ -93,7 +91,7 @@ void Axis::RegularizeEx3side(int jref, IdefixArray3D<real> Ex3) {
 
 void Axis::RegularizeCurrentSide(int side) {
   // Compute the values of Jx, Jy and Jz that are consistent for all cells touching the axis
-  #if DIMENSIONS == 3
+  if(physics.ndim == 3) {
     IdefixArray4D<real> J = this->J;
     IdefixArray4D<real> Vs = this->Vs;
     int js = 0;
@@ -152,8 +150,7 @@ void Axis::RegularizeCurrentSide(int side) {
           real fact = 2*sign/(deltaPhi*x1(i)*dx2(jc));
           J(IDIR, k,js,i) = BAvg(i)*fact;
         });
-
-  #endif // DIMENSIONS
+  }
 }
 
 // Average the Emf component along the axis
@@ -195,7 +192,7 @@ void Axis::RegularizeCurrent() {
 
 void Axis::FixBx2sAxis(int side) {
   // Compute the values of Bx and By that are consistent with BX2 along the axis
-  #if DIMENSIONS == 3
+  if(physics.ndim == 3) {
     IdefixArray4D<real> Vs = this->Vs;
     auto BAvg = this->BAvg.deviceView();
     IdefixArray1D<real> phi = data->x[KDIR];
@@ -264,7 +261,7 @@ void Axis::FixBx2sAxis(int side) {
 
           Vs(BX2s,k,jaxe,i) = sign*(cos(phi(k))*Bx + sin(phi(k))*By);
         });
-  #endif // DIMENSIONS
+  }
 }
 
 
@@ -275,7 +272,7 @@ void Axis::FixBx2sAxisGhostAverage(int side) {
   // the first active cell (for the left-side bondary, conversely for the
   // right-side boundary)
 
-  #if DIMENSIONS == 3
+  if(physics.ndim == 3) {
     IdefixArray4D<real> Vs = this->Vs;
 
     int jaxis = 0;
@@ -291,7 +288,7 @@ void Axis::FixBx2sAxisGhostAverage(int side) {
         KOKKOS_LAMBDA(int k,int i) {
           Vs(BX2s,k,jaxis,i) = HALF_F*(Vs(BX2s,k,jaxis-1,i) + Vs(BX2s,k,jaxis+1,i));
         });
-  #endif // DIMENSIONS
+  }
 }
 
 
@@ -351,7 +348,7 @@ void Axis::EnforceAxisBoundary(int side) {
     IdefixArray4D<real> Vs = this->Vs;
     IdefixArray1D<int> sVs = this->symmetryVs;
 
-    for(int component=0; component<DIMENSIONS; component++) {
+    for(int component=0; component<physics.ndim; component++) {
       int ieb,jeb,keb;
       if(component == IDIR)
         ieb=iend+1;
@@ -393,8 +390,9 @@ void Axis::EnforceAxisBoundary(int side) {
 // Reconstruct Bx2s taking care of the sides where an axis is lying
 
 void Axis::RegularizeBX2s() {
+  [[maybe_unused]] const Physics &physics = this->physics;
   idfx::pushRegion("Axis::RegularizeBX2s");
-#if DIMENSIONS >= 2 && MHD == YES
+if(physics.ndim >= 2 && physics.mhd) {
   IdefixArray4D<real> Vs = this->Vs;
 
     // Set BX2s on the axis to the average of the two agacent cells
@@ -425,7 +423,7 @@ void Axis::RegularizeBX2s() {
             }
           );
     }
-#endif
+}
   idfx::popRegion();
 }
 
@@ -588,7 +586,7 @@ void Axis::InitMPI() {
   // This is required since we skip some of the variables in Vc to limit the amount of data
   // being exchanged
   if (haveMHD) {
-    this->mapNVars = this->nVar - DIMENSIONS; // We don't send B components (already in Vs)
+    this->mapNVars = this->nVar - physics.ndim; // We don't send B components (already in Vs)
   } else {
     this->mapNVars = this->nVar;
   }
@@ -601,15 +599,15 @@ void Axis::InitMPI() {
     ntarget++;
     if (haveMHD) {
       // Skip centered field components if they are also defined in Vs
-      #if DIMENSIONS >= 1
+      if(physics.ndim >= 1) {
         if(ntarget==BX1) ntarget++;
-      #endif
-      #if DIMENSIONS >= 2
+      }
+      if(physics.ndim >= 2) {
         if(ntarget==BX2) ntarget++;
-      #endif
-      #if DIMENSIONS == 3
+      }
+      if(physics.ndim == 3) {
         if(ntarget==BX3) ntarget++;
-      #endif
+      }
     } // MHD
   }
 
@@ -619,9 +617,9 @@ void Axis::InitMPI() {
   if (haveMHD) {
     // IDIR
     bufferSize += (data->np_tot[IDIR]+1) * data->nghost[JDIR] * data->np_int[KDIR];
-    #if DIMENSIONS==3
+    if(physics.ndim == 3) {
     bufferSize += data->np_tot[IDIR] * data->nghost[JDIR] * (data->np_int[KDIR]+1);
-    #endif  // DIMENSIONS
+    }
   }
 
   //build buffers

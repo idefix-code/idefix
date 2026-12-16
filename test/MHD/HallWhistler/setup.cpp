@@ -109,24 +109,24 @@ void Setup::InitFlow(DataBlock &data) {
           z=d.x[KDIR](k);
 
           d.Vc(RHO,k,j,i) = 1.0;
-          #if HAVE_ENERGY
+          if(d.physics.haveEnergy) {
             d.Vc(PRS,k,j,i) = 1.0;
-          #endif
+          }
           d.Vc(VX1,k,j,i) = qx*sin(kx*x+ky*y+kz*z);
           d.Vc(VX2,k,j,i) = qy*sin(kx*x+ky*y+kz*z);
           d.Vc(VX3,k,j,i) = qz*sin(kx*x+ky*y+kz*z);
 
           d.Vs(BX1s,k,j,i) = B0x;
-          #if DIMENSIONS >= 2
+          if(d.physics.ndim >= 2) {
             d.Vs(BX2s,k,j,i) = B0y;
-          #else
+          } else {
             d.Vc(BX2,k,j,i) = B0y;
-          #endif
-          #if DIMENSIONS == 3
+          }
+          if(d.physics.ndim == 3) {
             d.Vs(BX3s,k,j,i) = B0z;
-          #else
+          } else {
             d.Vc(BX3,k,j,i) = B0z;
-          #endif
+          }
         }
       }
     }

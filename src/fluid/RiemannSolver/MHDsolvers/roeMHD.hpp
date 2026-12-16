@@ -31,26 +31,14 @@
 #define KFASTP 1
 #define KDIVB  2
 
-#if HAVE_ENERGY
-
+// Mode indices use the fixed (energy) layout; KENTRP is only used when
+// physics.haveEnergy is true at runtime.
 #define KENTRP 3
 #define KSLOWM 4
 #define KSLOWP 5
 #define KALFVM 6
 #define KALFVP 7
-
 #define NMODES 8
-
-#else
-
-#define KSLOWM 3
-#define KSLOWP 4
-#define KALFVM 5
-#define KALFVP 6
-
-#define NMODES 7
-
-#endif
 
 
 /*! Return the sign of x. */
@@ -58,8 +46,10 @@
 
 // Compute Riemann fluxes from states using ROE solver
 template <typename Phys>
-template<const int DIR>
+template<const int DIR, typename KP, Reconstruction REC>
 void RiemannSolver<Phys>::RoeMHD(IdefixArray4D<real> &Flux) {
+  [[maybe_unused]] const Physics &physics = this->physics;
+  const int ndim = physics.ndim;
   idfx::pushRegion("RiemannSolver::ROE_MHD");
 
   using EMF = ConstrainedTransport<Phys>;
@@ -70,16 +60,8 @@ void RiemannSolver<Phys>::RoeMHD(IdefixArray4D<real> &Flux) {
 
   // extension in perp to the direction of integration, as required by CT.
   constexpr int iextend = (DIR==IDIR) ? 0 : 1;
-  #if DIMENSIONS > 1
-    constexpr int jextend = (DIR==JDIR) ? 0 : 1;
-  #else
-    constexpr int jextend = 0;
-  #endif
-  #if DIMENSIONS > 2
-    constexpr int kextend = (DIR==KDIR) ? 0 : 1;
-  #else
-    constexpr int kextend = 0;
-  #endif
+  const int jextend = (DIR==JDIR || ndim<=1) ? 0 : 1;
+  const int kextend = (DIR==KDIR || ndim<=2) ? 0 : 1;
 
   IdefixArray4D<real> Vc = this->Vc;
   IdefixArray4D<real> Vs = this->Vs;
@@ -117,11 +99,7 @@ void RiemannSolver<Phys>::RoeMHD(IdefixArray4D<real> &Flux) {
 
   switch(DIR) {
     case(IDIR):
-      D_EXPAND(
-                st = -ONE_F;  ,
-                  ,
-
-                sb = +ONE_F;  )
+      st = -ONE_F; sb = +ONE_F;
 
       Et = hydro->emf->ezi;
       Eb = hydro->emf->eyi;
@@ -135,13 +113,10 @@ void RiemannSolver<Phys>::RoeMHD(IdefixArray4D<real> &Flux) {
       dR = hydro->emf->dxR;
 
       break;
-#if DIMENSIONS >= 2
-    case(JDIR):
-      D_EXPAND(
-                st = +ONE_F;  ,
-                              ,
 
-                sb = -ONE_F;  )
+    case(JDIR):
+      st = +ONE_F;
+      if(ndim==3) sb = -ONE_F;  // D_EXPAND legacy: sb only set in 3D
 
       Et = hydro->emf->ezj;
       Eb = hydro->emf->exj;
@@ -155,15 +130,10 @@ void RiemannSolver<Phys>::RoeMHD(IdefixArray4D<real> &Flux) {
       dR = hydro->emf->dyR;
 
       break;
-#endif
-#if DIMENSIONS == 3
+
     case(KDIR):
 
-      D_EXPAND(
-
-                st = -ONE_F;  ,
-                  ,
-                sb = +ONE_F;  )
+      st = -ONE_F; sb = +ONE_F;
 
       Et = hydro->emf->eyk;
       Eb = hydro->emf->exk;
@@ -176,7 +146,7 @@ void RiemannSolver<Phys>::RoeMHD(IdefixArray4D<real> &Flux) {
       dL = hydro->emf->dzL;
       dR = hydro->emf->dzR;
       break;
-#endif
+
     default:
       IDEFIX_ERROR("Wrong direction");
   }
@@ -186,6 +156,12 @@ void RiemannSolver<Phys>::RoeMHD(IdefixArray4D<real> &Flux) {
              data->beg[JDIR]-jextend,data->end[JDIR]+joffset+jextend,
              data->beg[IDIR]-iextend,data->end[IDIR]+ioffset+iextend,
     KOKKOS_LAMBDA (int k, int j, int i) {
+      // Hoisted capture: NVCC extended lambdas cannot first-capture a variable
+      // inside a constexpr-if branch; eosP is used unconditionally here.
+      [[maybe_unused]] const EquationOfState eosV = eos;
+      // Unconditional use: NVCC extended lambdas cannot first-capture a variable
+      // inside a constexpr-if branch (the offsets are used there for GetWaveSpeed)
+      [[maybe_unused]] const int offsetsDummy = ioffset + joffset + koffset;
       // Init the directions (should be in the kernel for proper optimisation by the compilers)
       EXPAND( const int Xn = DIR+MX1;                    ,
               const int Xt = (DIR == IDIR ? MX2 : MX1);  ,
@@ -196,66 +172,67 @@ void RiemannSolver<Phys>::RoeMHD(IdefixArray4D<real> &Flux) {
               const int BXb = (DIR == KDIR ? BX2 : BX3);   )
 
       // Primitive variables
-      real vL[Phys::nvar];
-      real vR[Phys::nvar];
-      real dV[Phys::nvar];
+      real vL[NVAR_MAX];
+      real vR[NVAR_MAX];
+      real dV[NVAR_MAX];
 
       // Conservative variables
-      real uL[Phys::nvar];
-      real uR[Phys::nvar];
-      [[maybe_unused]] real dU[Phys::nvar];
+      real uL[NVAR_MAX];
+      real uR[NVAR_MAX];
+      [[maybe_unused]] real dU[NVAR_MAX];
 
       // Flux (left and right)
-      real fluxL[Phys::nvar];
-      real fluxR[Phys::nvar];
+      real fluxL[NVAR_MAX];
+      real fluxR[NVAR_MAX];
 
       // Roe
-      real Rc[Phys::nvar][Phys::nvar];
+      real Rc[NVAR_MAX][NVAR_MAX];
 
 
       // 1-- Store the primitive variables on the left, right, and averaged states
-      extrapol.ExtrapolatePrimVar(i, j, k, vL, vR);
+      extrapol.template ExtrapolatePrimVar<REC, KP>(i, j, k, vL, vR);
       vL[BXn] = Vs(DIR,k,j,i);
       vR[BXn] = vL[BXn];
 
 #pragma unroll
-      for(int nv = 0 ; nv < Phys::nvar; nv++) {
+      for(int nv = 0 ; nv < NVAR_MAX; nv++) {
         dV[nv] = vR[nv] - vL[nv];
       }
 
       // 2-- Compute the conservative variables
-      K_PrimToCons<Phys>(uL, vL, &eos);
-      K_PrimToCons<Phys>(uR, vR, &eos);
+      K_PrimToCons<Phys,KP>(uL, vL, eosV);
+      K_PrimToCons<Phys,KP>(uR, vR, eosV);
 
       // --- Compute the square of the sound speed
       real a, a2, a2L, a2R;
-      #if HAVE_ENERGY
+      real gamma;
+      if constexpr(KP::haveEnergy) {
         // These are actually not used, but are initialised to avoid warnings
         a2L = ONE_F;
         a2R = ONE_F;
-        real gamma = eos.GetGamma(0.5*(vL[PRS]+vR[PRS]),0.5*(vL[RHO]+vR[RHO]));
-      #else
-        a2L = HALF_F*(eos.GetWaveSpeed(k,j,i)
-                    +eos.GetWaveSpeed(k-koffset,j-joffset,i-ioffset));
+        gamma = eosV.GetGammaT<KP>(0.5*(vL[PRS]+vR[PRS]),0.5*(vL[RHO]+vR[RHO]));
+      } else {
+        a2L = HALF_F*(eosV.GetWaveSpeedT<KP>(k,j,i)
+                    +eosV.GetWaveSpeedT<KP>(k-koffset,j-joffset,i-ioffset));
         a2L = a2L*a2L;
         a2R = a2L;
-      #endif
+      }
 
       // 3-- Compute the left and right fluxes
 #pragma unroll
-      for(int nv = 0 ; nv < Phys::nvar; nv++) {
+      for(int nv = 0 ; nv < NVAR_MAX; nv++) {
         fluxL[nv] = uL[nv];
         fluxR[nv] = uR[nv];
         dU[nv] = uR[nv] - uL[nv];
       }
-      K_Flux<Phys,DIR>(fluxL, vL, fluxL, a2L);
-      K_Flux<Phys,DIR>(fluxR, vR, fluxR, a2R);
+      K_Flux<Phys,DIR,KP>(fluxL, vL, fluxL, a2L);
+      K_Flux<Phys,DIR,KP>(fluxR, vR, fluxR, a2R);
 
       // 5. Set eigenvectors components Rc = 0 initially
 #pragma unroll
-      for(int nv1 = 0 ; nv1 < Phys::nvar; nv1++) {
+      for(int nv1 = 0 ; nv1 < NVAR_MAX; nv1++) {
 #pragma unroll
-        for(int nv2 = 0 ; nv2 < Phys::nvar; nv2++) {
+        for(int nv2 = 0 ; nv2 < NMODES; nv2++) {
           Rc[nv1][nv2] = 0;
         }
       }
@@ -302,19 +279,17 @@ void RiemannSolver<Phys>::RoeMHD(IdefixArray4D<real> &Flux) {
       [[maybe_unused]] real Bmag2L, Bmag2R, pL, pR;
       Bmag2L = EXPAND(vL[BX1]*vL[BX1] , + vL[BX2]*vL[BX2], + vL[BX3]*vL[BX3]);
       Bmag2R = EXPAND(vR[BX1]*vR[BX1] , + vR[BX2]*vR[BX2], + vR[BX3]*vR[BX3]);
-#if HAVE_ENERGY
+if constexpr(KP::haveEnergy) {
       pL  = vL[PRS] + HALF_F*Bmag2L;
       pR  = vR[PRS] + HALF_F*Bmag2R;
-#else
+} else {
       pL  = a2L*vL[RHO] + HALF_F*Bmag2L;
       pR  = a2R*vR[RHO] + HALF_F*Bmag2R;
-#endif
+}
 
       // 6d. Compute enthalpy and sound speed.
-#if HAVE_ENERGY
-      real vel2, HL, HR, H, Hgas;
-      real vdm, BdB;
-
+real vel2, HL, HR, H, Hgas, vdm, BdB;
+if constexpr(KP::haveEnergy) {
       vdm = EXPAND(u*dU[Xn],  + v*dU[Xt],  + w*dU[Xb]);
       BdB = EXPAND(Bx*dU[BXn], + By*dU[BXt], + Bz*dU[BXb]);
 
@@ -331,10 +306,10 @@ void RiemannSolver<Phys>::RoeMHD(IdefixArray4D<real> &Flux) {
       if (a2 < 0.0) {
           //IDEFIX_ERROR("! Roe_Solver(): a2 < 0.0 !! \n");
       }
-#else
+} else {
       // in most cases a2L = a2R for isothermal MHD
       a2 = 0.5*(a2L + a2R) + X;
-#endif
+}
 
       /* ------------------------------------------------------------
       6e. Compute fast and slow magnetosonic speeds.
@@ -383,15 +358,41 @@ void RiemannSolver<Phys>::RoeMHD(IdefixArray4D<real> &Flux) {
         alpha_s = std::sqrt(alpha_s);
       }
 
-      if (Btmag > 1.e-9) {
-        SELECT(                      ,
-                beta_y = DSIGN(By);  ,
-                beta_y = By/Btmag;
-                beta_z = Bz/Btmag;   )
+      // Magnitude of the tangential field itself (not of b = B/sqrt(rho)).
+      // Used to normalise the tangential direction beta in lower-dimensional
+      // problems. This is mathematically identical to Btmag but avoids the
+      // sqrt(rho) round-trip, so that a purely-By field gives beta_y = sign(By)
+      // exactly (as the former COMPONENTS<3 code did with DSIGN(By)).
+      real BtmagRaw = std::sqrt(EXPAND(0.0, + By*By, + Bz*Bz));
+
+      // Threshold on the tangential field magnitude: Btmag = sqrt(bt2*rho) in
+      // 3D, BtmagRaw in lower dimensions (keeps both paths bit-identical to
+      // their former compile-time counterparts)
+      real BtThreshold = (ndim == 3) ? Btmag : BtmagRaw;
+
+      if (BtThreshold > 1.e-9) {
+        if (ndim == 3) {
+          // Full 3-component tangential field (former COMPONENTS == 3): legacy
+          // normalisation by Btmag = sqrt(bt2*rho)
+          beta_y = By/Btmag;
+          beta_z = Bz/Btmag;
+        } else {
+          // Lower-dimensional problems ran with COMPONENTS < 3 in the former
+          // code, where the tangential direction was DSIGN(By) (beta_z unused).
+          // Normalising by the raw tangential field magnitude reproduces this
+          // exactly when Bz == 0 (beta_y = sign(By), beta_z = 0).
+          beta_y = By/BtmagRaw;
+          beta_z = Bz/BtmagRaw;
+        }
       } else {
-        SELECT(                         ,
-                beta_y = 1.0;           ,
-                beta_z = beta_y = 1.0;  )
+        // Bt -> 0: the tangential direction is undefined; pick an arbitrary one.
+        // In 2D the out-of-plane field component is not evolved (former
+        // COMPONENTS == 2 problems, where the Alfven modes were compiled out):
+        // beta_z = 0 makes their wave strength exactly zero (dV[Xb] = dV[BXb] = 0).
+        // 1D keeps beta_z = 1 (former COMPONENTS == 3 at DIMENSIONS == 1);
+        // 3D is unchanged.
+        beta_y = 1.0;
+        beta_z = (ndim == 2) ? 0.0 : 1.0;
       }
 
       /* -------------------------------------------------------------------
@@ -433,17 +434,17 @@ void RiemannSolver<Phys>::RoeMHD(IdefixArray4D<real> &Flux) {
               Rc[BXt][kk] = alpha_s*a*beta_y/sqrt_rho;  ,
               Rc[BXb][kk] = alpha_s*a*beta_z/sqrt_rho;  )
 
-#if HAVE_ENERGY
+if constexpr(KP::haveEnergy) {
       beta_v  = EXPAND(0.0, + beta_y*v,       + beta_z*w);
       Rc[ENG][kk] =   alpha_f*(Hgas - u*cf) + scrh*beta_v
                   + alpha_s*a*Btmag/sqrt_rho;
 
       eta[kk] =   alpha_f*(X*dV[RHO] + dV[PRS]);
-#else
+} else {
       // eta[kk] =   alpha_f*(0.0*X + a2)*dV[RHO] + rho*scrh*beta_dv
       //        - rho*alpha_f*cf*dV[Xn] + sqrt_rho*alpha_s*a*beta_dB;
       eta[kk] =   alpha_f*a2*dV[RHO];
-#endif
+}
       eta[kk] += rho*scrh*beta_dv - rho*alpha_f*cf*dV[Xn] + sqrt_rho*alpha_s*a*beta_dB;
       eta[kk] *= 0.5/a2;
 
@@ -460,22 +461,22 @@ void RiemannSolver<Phys>::RoeMHD(IdefixArray4D<real> &Flux) {
               Rc[BXt][kk] = Rc[BXt][KFASTM];  ,
               Rc[BXb][kk] = Rc[BXb][KFASTM];  )
 
-#if HAVE_ENERGY
+if constexpr(KP::haveEnergy) {
       Rc[ENG][kk] =   alpha_f*(Hgas + u*cf) - scrh*beta_v
                   + alpha_s*a*Btmag/sqrt_rho;
 
       eta[kk] =   alpha_f*(X*dV[RHO] + dV[PRS]) - rho*scrh*beta_dv
               + rho*alpha_f*cf*dV[Xn]        + sqrt_rho*alpha_s*a*beta_dB;
-#else
+} else {
       eta[kk] =   alpha_f*(0.*X + a2)*dV[RHO] - rho*scrh*beta_dv
               + rho*alpha_f*cf*dV[Xn]      + sqrt_rho*alpha_s*a*beta_dB;
-#endif
+}
 
       eta[kk] *= 0.5/a2;
 
       // Entropy wave:  u
 
-#if HAVE_ENERGY
+if constexpr(KP::haveEnergy) {
       kk = KENTRP;
       lambda[kk] = u;
 
@@ -486,7 +487,13 @@ void RiemannSolver<Phys>::RoeMHD(IdefixArray4D<real> &Flux) {
       Rc[ENG][kk] = 0.5*vel2 + (gamma - 2.0)/(gamma-1.0)*X;
 
       eta[kk] = ((a2 - X)*dV[RHO] - dV[PRS])/a2;
-#endif
+} else {
+      // Isothermal: there is no entropy wave. Its eigenvector column
+      // Rc[.][KENTRP] stays zero, but the mode must be kept finite so that
+      // the NMODES loops below never read uninitialized memory.
+      lambda[KENTRP] = u;
+      eta[KENTRP]    = 0.0;
+}
 
       /* -----------------------------------------------------------------
       div.B wave (u): this wave exists when:
@@ -505,7 +512,6 @@ void RiemannSolver<Phys>::RoeMHD(IdefixArray4D<real> &Flux) {
       lambda[kk] = u;
       eta[kk] = 0.0;
 
-#if COMPONENTS > 1
       // Slow wave:  u - c_s
 
       scrh = alpha_f*cf*sBx;
@@ -521,16 +527,16 @@ void RiemannSolver<Phys>::RoeMHD(IdefixArray4D<real> &Flux) {
               Rc[BXt][kk] = - alpha_f*a*beta_y/sqrt_rho;  ,
               Rc[BXb][kk] = - alpha_f*a*beta_z/sqrt_rho;  )
 
-  #if HAVE_ENERGY
+  if constexpr(KP::haveEnergy) {
       Rc[ENG][kk] =   alpha_s*(Hgas - u*cs) - scrh*beta_v
                   - alpha_f*a*Btmag/sqrt_rho;
 
       eta[kk] =   alpha_s*(X*dV[RHO] + dV[PRS]) - rho*scrh*beta_dv
               - rho*alpha_s*cs*dV[Xn]        - sqrt_rho*alpha_f*a*beta_dB;
-  #else
+  } else {
       eta[kk] =   alpha_s*(0.*X + a2)*dV[RHO] - rho*scrh*beta_dv
               - rho*alpha_s*cs*dV[Xn]      - sqrt_rho*alpha_f*a*beta_dB;
-  #endif
+  }
 
       eta[kk] *= 0.5/a2;
 
@@ -547,22 +553,18 @@ void RiemannSolver<Phys>::RoeMHD(IdefixArray4D<real> &Flux) {
               Rc[BXt][kk] = Rc[BXt][KSLOWM];  ,
               Rc[BXb][kk] = Rc[BXb][KSLOWM];  )
 
-  #if HAVE_ENERGY
+  if constexpr(KP::haveEnergy) {
       Rc[ENG][kk] =   alpha_s*(Hgas + u*cs) + scrh*beta_v
                   - alpha_f*a*Btmag/sqrt_rho;
 
       eta[kk] =   alpha_s*(X*dV[RHO] + dV[PRS]) + rho*scrh*beta_dv
               + rho*alpha_s*cs*dV[Xn]        - sqrt_rho*alpha_f*a*beta_dB;
-  #else
+  } else {
       eta[kk] =   alpha_s*(0.*X + a2)*dV[RHO] + rho*scrh*beta_dv
               + rho*alpha_s*cs*dV[Xn]      - sqrt_rho*alpha_f*a*beta_dB;
-  #endif
+  }
 
       eta[kk] *= 0.5/a2;
-
-#endif // COMPONENTS > 1
-
-#if COMPONENTS == 3
 
       // Alfven wave:  u - c_a
 
@@ -573,9 +575,9 @@ void RiemannSolver<Phys>::RoeMHD(IdefixArray4D<real> &Flux) {
       Rc[Xb][kk] = + rho*beta_y;
       Rc[BXt][kk] = - sBx*sqrt_rho*beta_z;
       Rc[BXb][kk] =   sBx*sqrt_rho*beta_y;
-  #if HAVE_ENERGY
+  if constexpr(KP::haveEnergy) {
       Rc[ENG][kk] = - rho*(v*beta_z - w*beta_y);
-  #endif
+  }
 
       eta[kk] = + beta_y*dV[Xb]               - beta_z*dV[Xt]
               + sBx/sqrt_rho*(beta_y*dV[BXb] - beta_z*dV[BXt]);
@@ -591,15 +593,14 @@ void RiemannSolver<Phys>::RoeMHD(IdefixArray4D<real> &Flux) {
       Rc[Xb][kk] = - Rc[Xb][KALFVM];
       Rc[BXt][kk] =   Rc[BXt][KALFVM];
       Rc[BXb][kk] =   Rc[BXb][KALFVM];
-  #if HAVE_ENERGY
+  if constexpr(KP::haveEnergy) {
       Rc[ENG][kk] = - Rc[ENG][KALFVM];
-  #endif
+  }
 
       eta[kk] = - beta_y*dV[Xb]               + beta_z*dV[Xt]
               + sBx/sqrt_rho*(beta_y*dV[BXb] - beta_z*dV[BXt]);
 
       eta[kk] *= 0.5;
-#endif // COMPONENTS == 3
 
       // 6g. Compute maximum signal velocity
 
@@ -610,7 +611,7 @@ void RiemannSolver<Phys>::RoeMHD(IdefixArray4D<real> &Flux) {
       sr = lambda[KFASTP];
 
 #pragma unroll
-      for(int nv = 0 ; nv < Phys::nvar; nv++) {
+      for(int nv = 0 ; nv < NMODES; nv++) {
           alambda[nv] = fabs(lambda[nv]);
       }
 
@@ -622,21 +623,19 @@ void RiemannSolver<Phys>::RoeMHD(IdefixArray4D<real> &Flux) {
       if (alambda[KFASTP] < 0.5*delta) {
         alambda[KFASTP] = lambda[KFASTP]*lambda[KFASTP]/delta + 0.25*delta;
       }
-#if COMPONENTS > 1
       if (alambda[KSLOWM] < 0.5*delta) {
         alambda[KSLOWM] = lambda[KSLOWM]*lambda[KSLOWM]/delta + 0.25*delta;
       }
       if (alambda[KSLOWP] < 0.5*delta) {
         alambda[KSLOWP] = lambda[KSLOWP]*lambda[KSLOWP]/delta + 0.25*delta;
       }
-#endif
 
       // 6j. Compute Roe numerical flux
 #pragma unroll
-      for(int nv1 = 0 ; nv1 < Phys::nvar; nv1++) {
+      for(int nv1 = 0 ; nv1 < NVAR_MAX; nv1++) {
         scrh = 0.0;
 #pragma unroll
-        for(int nv2 = 0 ; nv2 < Phys::nvar; nv2++) {
+        for(int nv2 = 0 ; nv2 < NMODES; nv2++) {
           scrh += alambda[nv2]*eta[nv2]*Rc[nv1][nv2];
         }
         Flux(nv1,k,j,i) = 0.5*(fluxL[nv1] + fluxR[nv1] - scrh);
@@ -648,17 +647,17 @@ void RiemannSolver<Phys>::RoeMHD(IdefixArray4D<real> &Flux) {
       // 7-- Store the flux in the emf components
       if (emfAverage==EMF::arithmetic
                 || emfAverage==EMF::uct0) {
-        K_StoreEMF<DIR>(i,j,k,st,sb,Flux,Et,Eb);
+        K_StoreEMF<DIR,KP>(i,j,k,st,sb,Flux,Et,Eb,ndim);
       } else if (emfAverage==EMF::uct_contact) {
-        K_StoreContact<DIR>(i,j,k,st,sb,Flux,Et,Eb,SV);
+        K_StoreContact<DIR,KP>(i,j,k,st,sb,Flux,Et,Eb,SV,ndim);
       } else if (emfAverage==EMF::uct_hll) {
-        K_StoreHLL<DIR>(i,j,k,st,sb,sl,sr,vL,vR,Et,Eb,aL,aR,dL,dR);
+        K_StoreHLL<DIR,KP>(i,j,k,st,sb,sl,sr,vL,vR,Et,Eb,aL,aR,dL,dR,ndim);
       } else if (emfAverage==EMF::uct_hlld) {
-        K_StoreHLLD<DIR>(i,j,k,st,sb,a2L,sl,sr,
-                         vL,vR,uL,uR,Et,Eb,aL,aR,dL,dR);
+        K_StoreHLLD<DIR,KP>(i,j,k,st,sb,a2L,sl,sr,
+                         vL,vR,uL,uR,Et,Eb,aL,aR,dL,dR,ndim);
       }
   });
 
   idfx::popRegion();
 }
-#endif // FLUID_RIEMANNSOLVER_MHDSOLVERS_ROEMHD_HPP_
+#endif  // FLUID_RIEMANNSOLVER_MHDSOLVERS_ROEMHD_HPP_

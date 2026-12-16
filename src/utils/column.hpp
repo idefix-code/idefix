@@ -59,6 +59,7 @@ class Column {
 
  private:
   IdefixArray3D<real> ColumnArray;
+  int ndim{3};      ///< active grid dimensions
   int direction; // The direction along which the column is computed
   int sign;      // whether we integrate from the left or from the right
   std::array<int,3> np_tot;

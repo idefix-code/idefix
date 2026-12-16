@@ -30,6 +30,8 @@ template <typename Phys> class Fluid;
 class DataBlock;
 
 class ThermalDiffusion {
+  Physics physics;  ///< runtime physics config
+
  public:
   template <typename Phys>
   ThermalDiffusion(Input &, Grid &, Fluid<Phys> *);  // Initialisation
@@ -76,6 +78,7 @@ ThermalDiffusion::ThermalDiffusion(Input &input, Grid &grid, Fluid<Phys> *hydroi
                             eos(hydroin->eos.get()),
                             data(hydroin->data),
                             status(hydroin->thermalDiffusionStatus) {
+  physics = hydroin->physics;
   idfx::pushRegion("ThermalDiffusion::ThermalDiffusion");
 
   if(status.status == Constant) {
@@ -90,9 +93,9 @@ ThermalDiffusion::ThermalDiffusion(Input &input, Grid &grid, Fluid<Phys> *hydroi
   }
 
 
-  #ifdef ISOTHERMAL
+  if(physics.isothermal) {
     IDEFIX_ERROR("Thermal diffusion is not compatible with the ISOTHERMAL approximation");
-  #endif
+  }
 
   idfx::popRegion();
 }

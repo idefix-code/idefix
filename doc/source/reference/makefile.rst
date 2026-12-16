@@ -54,18 +54,6 @@ Several options can be enabled from the command line (or are accessible with ``c
 ``-D Idefix_HDF5=ON``
     Enable HDF5 outputs. Requires the HDF5 library on the target system. Required for *Idefix* XDMF outputs.
 
-``-D Idefix_RECONSTRUCTION=x``
-    Specify the type of reconstruction scheme (replaces the old "ORDER" parameter in ``definitions.hpp``). Accepted values for ``x`` are:
-      + ``Constant``: first order, donor cell reconstruction,
-      + ``Linear``: second order, piecewise linear reconstruction (PLM) using Van-leer slope limiter.
-      + ``LimO3``: third order, Cada \& Torrilhon 2009
-      + ``Parabolic``: fourth order piecewise parabolic reconstruction (PPM, Colella \& Woodward 1984)
-
-.. note::
-
-    The number of ghost cells is automatically adjusted as a function of the order of the reconstruction scheme.
-    *Idefix* uses 2 ghost cells when ``ORDER < 4`` and 3 ghost cells when ``ORDER = 4``
-
 ``-D Idefix_PROBLEM_DIR=.``
     Specify where to find the problem directory to build *Idefix* out of source.
     Place yourself in the ``build`` directory you want to build in and call the ``cmake`` by :
@@ -200,8 +188,6 @@ explicitely the options as they are required, using the functions ``set_idefix_p
 
 .. code-block::
     :caption: CMakeLists.txt
-
-    set_idefix_property(Idefix_RECONSTRUCTION LimO3)
     enable_idefix_property(Idefix_MHD)
 
 

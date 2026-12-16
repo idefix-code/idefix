@@ -32,6 +32,11 @@ Grid::Grid(SubGrid * subgrid) {
   xbeg = subgrid->parentGrid->xbeg;
   xend = subgrid->parentGrid->xend;
 
+  ndim = subgrid->parentGrid->ndim;
+  geometry = subgrid->parentGrid->geometry;
+  reconstruction = subgrid->parentGrid->reconstruction;
+  isRegularCartesian = subgrid->parentGrid->isRegularCartesian;
+
   np_tot = subgrid->parentGrid->np_tot;
   np_int = subgrid->parentGrid->np_int;
 
@@ -56,9 +61,59 @@ Grid::Grid(Input &input) {
   idfx::pushRegion("Grid::Grid(Input)");
 
 
-  #if GEOMETRY != CARTESIAN
-  isRegularCartesian = false;
-  #endif
+  // Geometry is a runtime option read from [Grid] geometry
+  {
+    std::string geometryString = input.GetOrSet<std::string>("Grid","geometry",0,"cartesian");
+    if(geometryString.compare("cartesian") == 0) {
+      geometry = Geometry::Cartesian;
+    } else if(geometryString.compare("cylindrical") == 0) {
+      geometry = Geometry::Cylindrical;
+    } else if(geometryString.compare("polar") == 0) {
+      geometry = Geometry::Polar;
+    } else if(geometryString.compare("spherical") == 0) {
+      geometry = Geometry::Spherical;
+    } else {
+      std::stringstream msg;
+      msg << "Unknown geometry \"" << geometryString << "\" in [Grid]."
+          << " Use \"cartesian\", \"cylindrical\", \"polar\" or \"spherical\"." << std::endl;
+      IDEFIX_ERROR(msg);
+    }
+  }
+  isRegularCartesian = (geometry == Geometry::Cartesian);
+
+  // Reconstruction scheme is a runtime option read from [Grid] reconstruction.
+  // It must be parsed before the nghost/npoints loop below because it sizes
+  // the ghost cells.
+  {
+    std::string reconstructionString = input.GetOrSet<std::string>("Grid","reconstruction",0,"plm");
+    if(reconstructionString.compare("constant") == 0) {
+      reconstruction = Reconstruction::Constant;
+    } else if(reconstructionString.compare("plm") == 0) {
+      reconstruction = Reconstruction::PLM;
+    } else if(reconstructionString.compare("limo3") == 0) {
+      reconstruction = Reconstruction::LimO3;
+    } else if(reconstructionString.compare("ppm") == 0) {
+      reconstruction = Reconstruction::PPM;
+    } else {
+      std::stringstream msg;
+      msg << "Unknown reconstruction \"" << reconstructionString << "\" in [Grid]."
+          << " Use \"constant\", \"plm\", \"limo3\" or \"ppm\"." << std::endl;
+      IDEFIX_ERROR(msg);
+    }
+  }
+
+  // Active dimensions are derived from which X?-grid entries are present:
+  // no X2-grid/X3-grid -> 1D, no X3-grid -> 2D, otherwise 3D
+  ndim = 1;
+  if(input.CheckEntry("Grid","X2-grid") > 0) ndim = 2;
+  if(input.CheckEntry("Grid","X3-grid") > 0) {
+    if(ndim < 2)
+      IDEFIX_ERROR("X3-grid is defined but X2-grid is not: X2-grid must be present in [Grid]");
+    ndim = 3;
+  }
+  if(geometry == Geometry::Cylindrical && ndim == 3)
+    IDEFIX_ERROR("cylindrical geometry should only be used with 2 active dimensions. Use polar for 3D problems.");
+
   // Get grid size from input file, block [Grid]
   int npoints[3];
   for(int dir = 0 ; dir < 3 ; dir++) {
@@ -67,12 +122,9 @@ Grid::Grid(Input &input) {
     std::string label = std::string("X")+std::to_string(dir+1)+std::string("-grid");
 
 
-    if(dir<DIMENSIONS) {
-      #if ORDER < 4
-        nghost[dir] = 2;
-      #else
-        nghost[dir] = 3;
-      #endif
+    if(dir<ndim) {
+      // PPM (order 4) needs one extra ghost cell on each side
+      nghost[dir] = (reconstruction == Reconstruction::PPM) ? 3 : 2;
       npoints[dir] = 0;
       int numPatch = input.Get<int>("Grid",label,0);
       for(int patch = 0; patch < numPatch ; patch++) {
@@ -91,7 +143,7 @@ Grid::Grid(Input &input) {
   // Default boundary conditions on each axis
 
 
-  for(int dir = 0 ; dir < DIMENSIONS ; dir++) {
+  for(int dir = 0 ; dir < ndim ; dir++) {
     std::string label = std::string("X")+std::to_string(dir+1)+std::string("-beg");
     std::string boundary = input.Get<std::string>("Boundary",label,0);
 
@@ -171,17 +223,17 @@ Grid::Grid(Input &input) {
   // Check that number of procs > 1
   if(idfx::psize>1) {
     int ngridtot=1;
-    for(int dir=0 ; dir < DIMENSIONS; dir++) {
+    for(int dir=0 ; dir < ndim; dir++) {
       ngridtot *= np_int[dir];
     }
     // Check that the total grid dimension is effectively divisible by number of procs
     if(ngridtot % idfx::psize)
       IDEFIX_ERROR("Total grid size must be a multiple of the number of mpi process");
     // Check that dec option has been passed
-    if(input.CheckEntry("CommandLine","dec")  != DIMENSIONS) {
+    if(input.CheckEntry("CommandLine","dec")  != ndim) {
       // No command line decomposition, make auto-decomposition if possible
       // (only when nproc and dimensions are powers of 2, and in 1D)
-      if(DIMENSIONS == 1) {
+      if(ndim == 1) {
         nproc[0] = idfx::psize;
       } else {
         if(!isPow2(idfx::psize))
@@ -201,7 +253,7 @@ Grid::Grid(Input &input) {
     } else {
       // Manual domain decomposition (with -dec option)
       int ntot=1;
-      for(int dir=0 ; dir < DIMENSIONS; dir++) {
+      for(int dir=0 ; dir < ndim; dir++) {
         nproc[dir] = input.Get<int>("CommandLine","dec",dir);
         // Check that the dimension is effectively divisible by number of procs along each direction
         if(np_int[dir] % nproc[dir])
@@ -213,9 +265,9 @@ Grid::Grid(Input &input) {
         std::stringstream msg;
         msg << "The number of MPI process (" << idfx::psize
             << ") does not match your domain decomposition (";
-        for(int dir=0 ; dir < DIMENSIONS; dir++) {
+        for(int dir=0 ; dir < ndim; dir++) {
           msg << nproc[dir];
-          if(dir<DIMENSIONS-1) msg << ", ";
+          if(dir<ndim-1) msg << ", ";
         }
         msg << ").";
         IDEFIX_ERROR(msg);
@@ -224,7 +276,7 @@ Grid::Grid(Input &input) {
   }
 
   // Add periodicity indications
-  for(int dir=0 ; dir < DIMENSIONS; dir++) {
+  for(int dir=0 ; dir < ndim; dir++) {
     if(rbound[dir] == periodic || rbound[dir] == shearingbox) period[dir] = 1;
   }
 
@@ -338,8 +390,28 @@ Grid& Grid::operator=(const Grid& grid) {
 */
 
 void Grid::ShowConfig() {
+  idfx::cout << "Grid: geometry is ";
+  switch(geometry) {
+    case Geometry::Cartesian:   idfx::cout << "cartesian";   break;
+    case Geometry::Cylindrical: idfx::cout << "cylindrical"; break;
+    case Geometry::Polar:       idfx::cout << "polar";       break;
+    case Geometry::Spherical:   idfx::cout << "spherical";   break;
+  }
+  idfx::cout << ", active dimensions: " << ndim << std::endl;
+  idfx::cout << "Grid: reconstruction is ";
+  switch(reconstruction) {
+    case Reconstruction::Constant: idfx::cout << "constant (1st order)";   break;
+    case Reconstruction::PLM:      idfx::cout << "plm (2nd order)";        break;
+    case Reconstruction::LimO3:   idfx::cout << "limo3 (3rd order)";      break;
+    case Reconstruction::PPM:    idfx::cout << "ppm (4th order)";        break;
+  }
+  idfx::cout << ", ghost cells: ";
+  for(int dir = 0 ; dir < ndim ; dir++) {
+    idfx::cout << nghost[dir] << ((dir < ndim-1) ? "," : "");
+  }
+  idfx::cout << std::endl;
   idfx::cout << "Grid: full grid size is " << std::endl;
-  for(int dir = 0 ; dir < DIMENSIONS ; dir++) {
+  for(int dir = 0 ; dir < ndim ; dir++) {
     std::string lboundString, rboundString;
       switch(lbound[dir]) {
         case outflow:
@@ -403,7 +475,7 @@ void Grid::ShowConfig() {
   }
   #ifdef WITH_MPI
     idfx::cout << "Grid: MPI domain decomposition is (";
-    for(int dir = 0 ; dir < DIMENSIONS ; dir++) {
+    for(int dir = 0 ; dir < ndim ; dir++) {
       idfx::cout << " " << nproc[dir] << " ";
     }
     idfx::cout << ")" << std::endl;

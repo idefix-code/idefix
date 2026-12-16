@@ -25,7 +25,7 @@ generators on different architectures.
 
 void CheckConservation(DataBlock &data) {
   static real firstCall{true};
-  static std::array<real,DefaultPhysics::nvar> consArray;
+  static std::array<real,NVAR_MAX> consArray;
   data.hydro->ConvertPrimToCons();
   auto Uc = data.hydro->Uc;
   auto dV = data.dV;
@@ -35,7 +35,7 @@ void CheckConservation(DataBlock &data) {
   #else
     const real threshold = 1e-13;
   #endif
-  for(int nv = 0 ; nv < DefaultPhysics::nvar ; nv++) {
+  for(int nv = 0 ; nv < data.physics.nvar ; nv++) {
     real cons = 0;
     idefix_reduce("Conserved quantity reduction",
         data.beg[KDIR], data.end[KDIR],
@@ -104,7 +104,7 @@ void Setup::InitFlow(DataBlock &data) {
                   d.Vs(BX2s,k,j,i) = B0*sin(4.0*M_PI*x);
                 #endif
                 if(haveTracer) {
-                  d.Vc(TRG,k,j,i) = x>0.5?  1.0:0.0;
+                  d.Vc(d.physics.nvar,k,j,i) = x>0.5?  1.0:0.0;
                 }
 
             }

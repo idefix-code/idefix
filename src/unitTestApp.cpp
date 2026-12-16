@@ -55,31 +55,47 @@ const std::string & TempConfigFile::getFilePath(void) const {
   return this->fname;
 }
 
-UnitTestApp::UnitTestApp(size_t s1, size_t s2, size_t s3, float cell_size) {
+UnitTestApp::UnitTestApp(size_t s1, size_t s2, size_t s3, float cell_size, Geometry geometry) {
+  this->geometry = geometry;
   //init input and components
   this->InitInput(s1, s2, s3, cell_size);
   this->InitComponents();
 }
 
 void UnitTestApp::InitInput(size_t s1, size_t s2, size_t s3, float cell_size) {
-  //create config file
-  TempConfigFile configFile({
+  //create config file (geometry is a runtime option: [Grid] geometry)
+  std::list<std::string> configLines = {
     "[Grid]",
-    #if GEOMETRY == CARTESIAN
-      std::format("X1-grid    1  0.0  {}  u  {}", s1, static_cast<float>(s1)*cell_size),
-      std::format("X2-grid    1  0.0  {}  u  {}", s2, static_cast<float>(s2)*cell_size),
-      std::format("X3-grid    1  0.0  {}  u  {}", s3, static_cast<float>(s3)*cell_size),
-    #elif GEOMETRY == SPHERICAL
-      std::format("X1-grid    1  1.0  {}  u  {}", s1, 1 + static_cast<float>(s1)*cell_size), //R
-      std::format("X2-grid    1  0.0  {}  u  {}", s2, 3.1415926), //theta
-      std::format("X3-grid    1  0.0  {}  u  {}", s3, 2 * 3.1415926), //phi
-    #elif GEOMETRY == POLAR
-      std::format("X1-grid    1  1.0  {}  u  {}", s1, 1 + static_cast<float>(s1)*cell_size), //R
-      std::format("X2-grid    1  0.0  {}  u  {}", s2, 2* 3.1415926), //theta
-    #else //GEOMETRY
-      #warning "Using unsupported geometry for the unit test object, some tests will fail !"
-      "# UNSUPPORTED GEOMETRY"
-    #endif //GEOMETRY
+  };
+  std::string geometryString;
+  switch(this->geometry) {
+    case Geometry::Spherical:
+      geometryString = "spherical";
+      configLines.push_back(std::format("X1-grid    1  1.0  {}  u  {}", s1, 1 + static_cast<float>(s1)*cell_size)); //R
+      configLines.push_back(std::format("X2-grid    1  0.0  {}  u  {}", s2, 3.1415926)); //theta
+      configLines.push_back(std::format("X3-grid    1  0.0  {}  u  {}", s3, 2 * 3.1415926)); //phi
+      break;
+    case Geometry::Polar:
+      geometryString = "polar";
+      configLines.push_back(std::format("X1-grid    1  1.0  {}  u  {}", s1, 1 + static_cast<float>(s1)*cell_size)); //R
+      configLines.push_back(std::format("X2-grid    1  0.0  {}  u  {}", s2, 2* 3.1415926)); //phi
+      break;
+    case Geometry::Cylindrical:
+      geometryString = "cylindrical";
+      configLines.push_back(std::format("X1-grid    1  1.0  {}  u  {}", s1, 1 + static_cast<float>(s1)*cell_size)); //R
+      configLines.push_back(std::format("X2-grid    1  0.0  {}  u  {}", s2, static_cast<float>(s2)*cell_size)); //z
+      configLines.push_back(std::format("X3-grid    1  0.0  {}  u  {}", s3, 2 * 3.1415926)); //phi
+      break;
+    case Geometry::Cartesian:
+    default:
+      geometryString = "cartesian";
+      configLines.push_back(std::format("X1-grid    1  0.0  {}  u  {}", s1, static_cast<float>(s1)*cell_size));
+      configLines.push_back(std::format("X2-grid    1  0.0  {}  u  {}", s2, static_cast<float>(s2)*cell_size));
+      configLines.push_back(std::format("X3-grid    1  0.0  {}  u  {}", s3, static_cast<float>(s3)*cell_size));
+      break;
+  }
+  configLines.push_back(std::format("geometry   {}", geometryString));
+  configLines.insert(configLines.end(), {
     "",
     "[Boundary]",
     "X1-beg    periodic",
@@ -89,6 +105,7 @@ void UnitTestApp::InitInput(size_t s1, size_t s2, size_t s3, float cell_size) {
     "X3-beg    periodic",
     "X3-end    periodic",
   });
+  TempConfigFile configFile(configLines);
 
   //build args
   char* argc[] = {strdup("idefix"), strdup("-i"), strdup(configFile.getFilePath().c_str()), nullptr};

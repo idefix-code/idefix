@@ -28,12 +28,13 @@
 
 Column::Column(int dir, int sign, DataBlock *data)
                 : direction(dir), sign(sign) {
+  this->ndim = data->mygrid->ndim;
   idfx::pushRegion("Column::Column");
   this->np_tot = data->np_tot;
   this->np_int = data->np_int;
   this->beg = data->beg;
 
-  if(dir>= DIMENSIONS || dir < IDIR) IDEFIX_ERROR("Unknown direction for Column constructor");
+  if(dir>= data->mygrid->ndim || dir < IDIR) IDEFIX_ERROR("Unknown direction for Column constructor");
 
   // Allocate the array on which we do the average
   this->ColumnArray = IdefixArray3D<real>("ColumnArray",np_tot[KDIR], np_tot[JDIR], np_tot[IDIR]);
@@ -222,7 +223,7 @@ void Column::ComputeColumn(IdefixArray4D<real> in, const int var) {
                                                         this->np_tot[JDIR],
                                                         this->np_tot[IDIR]);
 
-      for(int dir = 0 ; dir < DIMENSIONS ; dir++) {
+      for(int dir = 0 ; dir < ndim ; dir++) {
         // MPI Exchange data when needed
         if(nproc[dir]>1) {
           switch(dir) {

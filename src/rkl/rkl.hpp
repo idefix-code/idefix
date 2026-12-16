@@ -74,6 +74,7 @@ class RKLegendre {
 
   DataBlock *data;
   Fluid<Phys> *hydro;
+  Physics physics;  ///< runtime physics config (copied from the Fluid)
 
 #ifdef WITH_MPI
   Mpi mpi;                      // RKL-specific MPI layer
@@ -130,6 +131,8 @@ void RKLegendre<Phys>::Copy(IdefixArray4D<real> &out, IdefixArray4D<real> &in) {
 
 template<typename Phys>
 RKLegendre<Phys>::RKLegendre(Input &input, Fluid<Phys>* hydroin) {
+  physics = hydroin->physics;
+  const int ndim = physics.ndim;
   idfx::pushRegion("RKLegendre::Init");
 
   // Save the datablock to which we are attached from now on
@@ -157,9 +160,9 @@ RKLegendre<Phys>::RKLegendre(Input &input, Fluid<Phys>* hydroin) {
             AddVariable(MX2, varListHost);   ,
             AddVariable(MX3, varListHost);   )
 
-    #if HAVE_ENERGY
+    if( physics.haveEnergy) {
       AddVariable(ENG, varListHost);
-    #endif
+    }
   }
   // BragViscosity
   if(hydro->bragViscosityStatus.isRKL) {
@@ -167,13 +170,13 @@ RKLegendre<Phys>::RKLegendre(Input &input, Fluid<Phys>* hydroin) {
     EXPAND( AddVariable(MX1, varListHost);   ,
             AddVariable(MX2, varListHost);   ,
             AddVariable(MX3, varListHost);   )
-    #if HAVE_ENERGY
+    if( physics.haveEnergy) {
       AddVariable(ENG, varListHost);
-    #endif
+    }
   }
 
   // Thermal diffusion
-  #if HAVE_ENERGY
+  if( physics.haveEnergy) {
     if(hydro->thermalDiffusionStatus.isRKL) {
       haveVc = true;
       AddVariable(ENG, varListHost);
@@ -183,21 +186,21 @@ RKLegendre<Phys>::RKLegendre(Input &input, Fluid<Phys>* hydroin) {
       haveVc = true;
       AddVariable(ENG, varListHost);
     }
-  #endif
+  }
   // Ambipolar diffusion
   if(hydro->ambipolarStatus.isRKL || hydro->resistivityStatus.isRKL) {
-    #if COMPONENTS == 3 && DIMENSIONS < 3
+    if(ndim < 3) {
       haveVc = true;
       AddVariable(BX3, varListHost);
-    #endif
-    #if COMPONENTS >= 2 && DIMENSIONS < 2
+    }
+    if(ndim < 2) {
       haveVc = true;
       AddVariable(BX2, varListHost);
-    #endif
-    #if HAVE_ENERGY
+    }
+    if( physics.haveEnergy) {
       haveVc = true;
       AddVariable(ENG, varListHost);
-    #endif
+    }
     haveVs = true;
   }
 
@@ -213,50 +216,50 @@ RKLegendre<Phys>::RKLegendre(Input &input, Fluid<Phys>* hydroin) {
 
   // Variable allocation
 
-  dU = IdefixArray4D<real>("RKL_dU", NVAR,
+  dU = IdefixArray4D<real>("RKL_dU", hydro->Vc.extent(0),
                            data->np_tot[KDIR], data->np_tot[JDIR], data->np_tot[IDIR]);
-  dU0 = IdefixArray4D<real>("RKL_dU0", NVAR,
+  dU0 = IdefixArray4D<real>("RKL_dU0", hydro->Vc.extent(0),
                            data->np_tot[KDIR], data->np_tot[JDIR], data->np_tot[IDIR]);
-  Uc0 = IdefixArray4D<real>("RKL_Uc0", NVAR,
+  Uc0 = IdefixArray4D<real>("RKL_Uc0", hydro->Vc.extent(0),
                            data->np_tot[KDIR], data->np_tot[JDIR], data->np_tot[IDIR]);
-  Uc1 = IdefixArray4D<real>("RKL_Uc1", NVAR,
+  Uc1 = IdefixArray4D<real>("RKL_Uc1", hydro->Vc.extent(0),
                            data->np_tot[KDIR], data->np_tot[JDIR], data->np_tot[IDIR]);
 
   if(haveVs) {
     #ifdef EVOLVE_VECTOR_POTENTIAL
       dA = IdefixArray4D<real>("RKL_dA", AX3e+1,
-                      data->np_tot[KDIR]+KOFFSET,
-                      data->np_tot[JDIR]+JOFFSET,
-                      data->np_tot[IDIR]+IOFFSET);
+                      data->np_tot[KDIR]+dirOffset(KDIR,ndim),
+                      data->np_tot[JDIR]+dirOffset(JDIR,ndim),
+                      data->np_tot[IDIR]+dirOffset(IDIR,ndim));
       dA0 = IdefixArray4D<real>("RKL_dA0", AX3e+1,
-                        data->np_tot[KDIR]+KOFFSET,
-                        data->np_tot[JDIR]+JOFFSET,
-                        data->np_tot[IDIR]+IOFFSET);
+                        data->np_tot[KDIR]+dirOffset(KDIR,ndim),
+                        data->np_tot[JDIR]+dirOffset(JDIR,ndim),
+                        data->np_tot[IDIR]+dirOffset(IDIR,ndim));
       Ve0 = IdefixArray4D<real>("RKL_Ve0", AX3e+1,
-                        data->np_tot[KDIR]+KOFFSET,
-                        data->np_tot[JDIR]+JOFFSET,
-                        data->np_tot[IDIR]+IOFFSET);
+                        data->np_tot[KDIR]+dirOffset(KDIR,ndim),
+                        data->np_tot[JDIR]+dirOffset(JDIR,ndim),
+                        data->np_tot[IDIR]+dirOffset(IDIR,ndim));
       Ve1 = IdefixArray4D<real>("RKL_Ve1", AX3e+1,
-                        data->np_tot[KDIR]+KOFFSET,
-                        data->np_tot[JDIR]+JOFFSET,
-                        data->np_tot[IDIR]+IOFFSET);
+                        data->np_tot[KDIR]+dirOffset(KDIR,ndim),
+                        data->np_tot[JDIR]+dirOffset(JDIR,ndim),
+                        data->np_tot[IDIR]+dirOffset(IDIR,ndim));
     #else
-      dB = IdefixArray4D<real>("RKL_dB", DIMENSIONS,
-                        data->np_tot[KDIR]+KOFFSET,
-                        data->np_tot[JDIR]+JOFFSET,
-                        data->np_tot[IDIR]+IOFFSET);
-      dB0 = IdefixArray4D<real>("RKL_dB0", DIMENSIONS,
-                        data->np_tot[KDIR]+KOFFSET,
-                        data->np_tot[JDIR]+JOFFSET,
-                        data->np_tot[IDIR]+IOFFSET);
-      Vs0 = IdefixArray4D<real>("RKL_Vs0", DIMENSIONS,
-                        data->np_tot[KDIR]+KOFFSET,
-                        data->np_tot[JDIR]+JOFFSET,
-                        data->np_tot[IDIR]+IOFFSET);
-      Vs1 = IdefixArray4D<real>("RKL_Vs1", DIMENSIONS,
-                        data->np_tot[KDIR]+KOFFSET,
-                        data->np_tot[JDIR]+JOFFSET,
-                        data->np_tot[IDIR]+IOFFSET);
+      dB = IdefixArray4D<real>("RKL_dB", ndim,
+                        data->np_tot[KDIR]+dirOffset(KDIR,ndim),
+                        data->np_tot[JDIR]+dirOffset(JDIR,ndim),
+                        data->np_tot[IDIR]+dirOffset(IDIR,ndim));
+      dB0 = IdefixArray4D<real>("RKL_dB0", ndim,
+                        data->np_tot[KDIR]+dirOffset(KDIR,ndim),
+                        data->np_tot[JDIR]+dirOffset(JDIR,ndim),
+                        data->np_tot[IDIR]+dirOffset(IDIR,ndim));
+      Vs0 = IdefixArray4D<real>("RKL_Vs0", ndim,
+                        data->np_tot[KDIR]+dirOffset(KDIR,ndim),
+                        data->np_tot[JDIR]+dirOffset(JDIR,ndim),
+                        data->np_tot[IDIR]+dirOffset(IDIR,ndim));
+      Vs1 = IdefixArray4D<real>("RKL_Vs1", ndim,
+                        data->np_tot[KDIR]+dirOffset(KDIR,ndim),
+                        data->np_tot[JDIR]+dirOffset(JDIR,ndim),
+                        data->np_tot[IDIR]+dirOffset(IDIR,ndim));
     #endif
   }
 
@@ -289,6 +292,7 @@ void RKLegendre<Phys>::ShowConfig() {
 
 template<typename Phys>
 void RKLegendre<Phys>::Cycle() {
+  const int ndim = physics.ndim;
   idfx::pushRegion("RKLegendre::Cycle");
 
   IdefixArray4D<real> dU = this->dU;
@@ -411,9 +415,9 @@ void RKLegendre<Phys>::Cycle() {
     #ifdef EVOLVE_VECTOR_POTENTIAL
       idefix_for("RKL_Cycle_InitVe1",
               0, AX3e+1,
-              data->beg[KDIR],data->end[KDIR]+KOFFSET,
-              data->beg[JDIR],data->end[JDIR]+JOFFSET,
-              data->beg[IDIR],data->end[IDIR]+IOFFSET,
+              data->beg[KDIR],data->end[KDIR]+dirOffset(KDIR,ndim),
+              data->beg[JDIR],data->end[JDIR]+dirOffset(JDIR,ndim),
+              data->beg[IDIR],data->end[IDIR]+dirOffset(IDIR,ndim),
       KOKKOS_LAMBDA (int n, int k, int j, int i) {
         Ve1(n,k,j,i) = Ve(n,k,j,i);
         Ve(n,k,j,i) = Ve1(n,k,j,i) + mu_tilde_j*dt_hyp*dA0(n,k,j,i);
@@ -421,10 +425,10 @@ void RKLegendre<Phys>::Cycle() {
       hydro->emf->ComputeMagFieldFromA(Ve,Vs);
     #else
       idefix_for("RKL_Cycle_InitVs1",
-              0, DIMENSIONS,
-              data->beg[KDIR],data->end[KDIR]+KOFFSET,
-              data->beg[JDIR],data->end[JDIR]+JOFFSET,
-              data->beg[IDIR],data->end[IDIR]+IOFFSET,
+              0, ndim,
+              data->beg[KDIR],data->end[KDIR]+dirOffset(KDIR,ndim),
+              data->beg[JDIR],data->end[JDIR]+dirOffset(JDIR,ndim),
+              data->beg[IDIR],data->end[IDIR]+dirOffset(IDIR,ndim),
       KOKKOS_LAMBDA (int n, int k, int j, int i) {
         Vs1(n,k,j,i) = Vs(n,k,j,i);
         Vs(n,k,j,i) = Vs1(n,k,j,i) + mu_tilde_j*dt_hyp*dB0(n,k,j,i);
@@ -497,9 +501,9 @@ void RKLegendre<Phys>::Cycle() {
         // update Ve
         idefix_for("RKL_Cycle_UpdateVe",
                 0, AX3e+1,
-                data->beg[KDIR],data->end[KDIR]+KOFFSET,
-                data->beg[JDIR],data->end[JDIR]+JOFFSET,
-                data->beg[IDIR],data->end[IDIR]+IOFFSET,
+                data->beg[KDIR],data->end[KDIR]+dirOffset(KDIR,ndim),
+                data->beg[JDIR],data->end[JDIR]+dirOffset(JDIR,ndim),
+                data->beg[IDIR],data->end[IDIR]+dirOffset(IDIR,ndim),
           KOKKOS_LAMBDA (int n, int k, int j, int i) {
             real Y = mu_j*Ve(n,k,j,i) + nu_j*Ve1(n,k,j,i);
             Ve1(n,k,j,i) = Ve(n,k,j,i);
@@ -515,10 +519,10 @@ void RKLegendre<Phys>::Cycle() {
       #else
         // update Vs
         idefix_for("RKL_Cycle_UpdateVs",
-                0, DIMENSIONS,
-                data->beg[KDIR],data->end[KDIR]+KOFFSET,
-                data->beg[JDIR],data->end[JDIR]+JOFFSET,
-                data->beg[IDIR],data->end[IDIR]+IOFFSET,
+                0, ndim,
+                data->beg[KDIR],data->end[KDIR]+dirOffset(KDIR,ndim),
+                data->beg[JDIR],data->end[JDIR]+dirOffset(JDIR,ndim),
+                data->beg[IDIR],data->end[IDIR]+dirOffset(IDIR,ndim),
           KOKKOS_LAMBDA (int n, int k, int j, int i) {
             real Y = mu_j*Vs(n,k,j,i) + nu_j*Vs1(n,k,j,i);
             Vs1(n,k,j,i) = Vs(n,k,j,i);
@@ -565,6 +569,7 @@ void RKLegendre<Phys>::Cycle() {
 
 template<typename Phys>
 void RKLegendre<Phys>::ResetFlux(int dir) {
+  [[maybe_unused]] const int ndim = physics.ndim;
   idfx::pushRegion("RKLegendre::ResetFlux");
   IdefixArray4D<real> Flux = hydro->FluxRiemann[dir];
   IdefixArray1D<int> vars = this->varList;
@@ -583,7 +588,10 @@ void RKLegendre<Phys>::ResetFlux(int dir) {
 
 template<typename Phys>
 struct RKLegendre_ResetStageFunctor {
+  Physics physics;
+
   explicit RKLegendre_ResetStageFunctor(RKLegendre<Phys> *rkl) {
+    physics = rkl->hydro->physics;
     dU = rkl->dU;
     vars = rkl->varList;
     stage = rkl->stage;
@@ -591,7 +599,7 @@ struct RKLegendre_ResetStageFunctor {
     haveVc = rkl->haveVc || (rkl->stage ==1 );
     haveVs = rkl->haveVs;
     invDt = rkl->hydro->InvDt;
-    if constexpr(Phys::mhd) {
+    if(physics.mhd) {
       #ifdef EVOLVE_VECTOR_POTENTIAL
         dA = rkl->dA;
       #else
@@ -612,6 +620,7 @@ struct RKLegendre_ResetStageFunctor {
   bool haveVs, haveVc;
 
   KOKKOS_INLINE_FUNCTION void operator() (const int k, const int j,  const int i) const {
+  const int ndim = physics.ndim;
     if(haveVc) {
       for(int n = 0 ; n < nvar ; n++) {
         const int nv = vars(n);
@@ -619,21 +628,20 @@ struct RKLegendre_ResetStageFunctor {
       }
     }
     if(stage == 1)   invDt(k,j,i) = ZERO_F;
-    if constexpr(Phys::mhd) {
+    if(physics.mhd) {
       if(haveVs) {
         #ifdef EVOLVE_VECTOR_POTENTIAL
           for(int n=0; n < AX3e+1; n++) {
             dA(n,k,j,i) = ZERO_F;
           }
         #else
-          for(int n=0; n < DIMENSIONS; n++) {
+          for(int n=0; n < ndim; n++) {
             dB(n,k,j,i) = ZERO_F;
           }
         #endif
-        D_EXPAND( ez(k,j,i) = 0.0;    ,
-                                      ,
-                  ex(k,j,i) = 0.0;
-                  ey(k,j,i) = 0.0;    )
+                ez(k,j,i) = 0.0;
+        if(ndim==3) { ex(k,j,i) = 0.0;
+                  ey(k,j,i) = 0.0; }
       }
     }
   }
@@ -641,6 +649,7 @@ struct RKLegendre_ResetStageFunctor {
 
 template<typename Phys>
 void RKLegendre<Phys>::ResetStage() {
+  [[maybe_unused]] const int ndim = physics.ndim;
   idfx::pushRegion("RKLegendre::ResetStage");
 
   auto func = RKLegendre_ResetStageFunctor(this);
@@ -658,6 +667,7 @@ void RKLegendre<Phys>::ResetStage() {
 
 template<typename Phys>
 void RKLegendre<Phys>::ComputeDt() {
+  [[maybe_unused]] const int ndim = physics.ndim;
   idfx::pushRegion("RKLegendre::ComputeDt");
 
   IdefixArray3D<real> invDt = hydro->InvDt;
@@ -687,6 +697,7 @@ void RKLegendre<Phys>::ComputeDt() {
 template<typename Phys>
 template<int dir>
 void RKLegendre<Phys>::LoopDir(real t) {
+  const int ndim = physics.ndim;
     ResetFlux(dir);
 
     // CalcParabolicFlux
@@ -696,14 +707,15 @@ void RKLegendre<Phys>::LoopDir(real t) {
     CalcParabolicRHS<dir>(t);
 
     // Recursive: do next dimension
-    if constexpr(dir+1<DIMENSIONS) {
-      LoopDir<dir+1>(t);
+    if constexpr(dir+1<3) {
+      if(dir+1<ndim) LoopDir<dir+1>(t);
     }
 }
 
 
 template<typename Phys>
 void RKLegendre<Phys>::EvolveStage(real t) {
+  [[maybe_unused]] const int ndim = physics.ndim;
   idfx::pushRegion("RKLegendre::EvolveStage");
 
   ResetStage();
@@ -729,6 +741,9 @@ void RKLegendre<Phys>::EvolveStage(real t) {
 template<typename Phys>
 template <int dir>
 void RKLegendre<Phys>::CalcParabolicRHS(real t) {
+  [[maybe_unused]] const Physics &physics = this->physics;
+  [[maybe_unused]] const int ndim = physics.ndim;
+  const Geometry geometry = physics.geometry;
   idfx::pushRegion("RKLegendre::CalcParabolicRHS");
 
   IdefixArray4D<real> Flux = hydro->FluxRiemann[dir];
@@ -772,29 +787,28 @@ void RKLegendre<Phys>::CalcParabolicRHS(real t) {
       const int nv = varList(n);
 
       // Curvature terms
-      #if    (GEOMETRY == POLAR       && COMPONENTS >= 2) \
-      || (GEOMETRY == CYLINDRICAL && COMPONENTS == 3)
+      if(geometry == Geometry::Polar || geometry == Geometry::Cylindrical) {
         if(dir==IDIR) {
-          if(nv==iMPHI) {
+          if(nv==iMPHI(geometry)) {
             Ax *= FABS(x1m(i));
           }
-          if constexpr(Phys::mhd) {
-            if(nv==iBPHI) {
+          if(physics.mhd) {
+            if(nv==iBPHI(geometry)) {
               // No area for this one
               Ax = 1;
             }
           }
         }
-      #endif // GEOMETRY==POLAR OR CYLINDRICAL
+      }
 
-      #if GEOMETRY == SPHERICAL
+      if(geometry == Geometry::Spherical) {
         if(dir==IDIR && nv==VX3) {
           Ax *= FABS(x1m(i));
         } else if(dir==JDIR && nv==VX3) {
           Ax *= FABS(sm(j));
         }
 
-        if constexpr(Phys::mhd) {
+        if(physics.mhd) {
           if(dir == IDIR  && (nv==BX3 || nv == BX2)) {
             Ax = x1m(i);
           }
@@ -802,7 +816,7 @@ void RKLegendre<Phys>::CalcParabolicRHS(real t) {
             Ax = 1.0;
           }
         }
-      #endif // GEOMETRY == SPHERICAL
+      }
 
       Flux(nv,k,j,i) = Flux(nv,k,j,i) * Ax;
     }
@@ -826,52 +840,52 @@ void RKLegendre<Phys>::CalcParabolicRHS(real t) {
                      - Flux(nv, k, j, i))/dV(k,j,i);
 
       // Viscosity source terms
-      if( haveViscosity && (nv-VX1 < COMPONENTS) && (nv-VX1>=0)) {
+      if( haveViscosity && (nv-VX1 < 3) && (nv-VX1>=0)) {
         rhs += viscSrc(nv-VX1,k,j,i);
       }
       // Braginskii Viscosity source terms
-      if (haveBragViscosity && (nv-VX1 < COMPONENTS) && (nv-VX1>=0)) {
+      if (haveBragViscosity && (nv-VX1 < 3) && (nv-VX1>=0)) {
         rhs += bragViscSrc(nv-VX1,k,j,i);
       }
 
-#if GEOMETRY != CARTESIAN
+if(geometry != Geometry::Cartesian) {
   if(dir==IDIR) {
-    #ifdef iMPHI
-      if((nv == iMPHI)) {
+    if(geometry != Geometry::Cartesian) {
+      if((nv == iMPHI(geometry))) {
         rhs /= x1(i);
       }
-    #endif // iMPHI
+    }
     real dx_ = dx(i);
     real x1_ = x1(i);
 
-    if constexpr(Phys::mhd) {
-      #if (GEOMETRY == POLAR || GEOMETRY == CYLINDRICAL) &&  (defined iBPHI)
-        if(nv==iBPHI) rhs = - 1 / dx_ * (Flux(iBPHI, k, j, i+1) - Flux(iBPHI, k, j, i) );
+    if(physics.mhd) {
+      if((geometry == Geometry::Polar || geometry == Geometry::Cylindrical)) {
+        if(nv==iBPHI(geometry)) rhs = - 1 / dx_ * (Flux(iBPHI(geometry), k, j, i+1) - Flux(iBPHI(geometry), k, j, i) );
 
-      #elif (GEOMETRY == SPHERICAL)
+      } else if((geometry == Geometry::Spherical)) {
         real q = 1 / (x1_*dx_);
         if(nv == BX2 || nv == BX3) {
           rhs = -q * ((Flux(nv, k, j, i+1)  - Flux(nv, k, j, i) ));
         }
-      #endif // GEOMETRY
+      }
     } // MHD
   } // dir==IDIR
   if(dir==JDIR) {
-    #if (GEOMETRY == SPHERICAL) && (COMPONENTS == 3)
-      if(nv == iMPHI) {
+    if(geometry == Geometry::Spherical) {
+      if(nv == iMPHI(geometry)) {
         rhs /= FABS(s(j));
       }
       real dx_ = dx(j);
       real rt_ = rt(i);
-      if constexpr(Phys::mhd) {
-        if(nv == iBPHI) {
+      if(physics.mhd) {
+        if(nv == iBPHI(geometry)) {
           rhs = - 1 / (rt_*dx_) * (Flux(nv, k, j+1, i) - Flux(nv, k, j, i));
         }
       }
-    #endif // GEOMETRY
+    }
   } // dir==JDIR
   // Nothing for KDIR
-#endif // GEOMETRY != CARTESIAN
+}
 
       // store the field components
       dU(nv,k,j,i) += rhs;
@@ -914,17 +928,17 @@ void RKLegendre<Phys>::CalcParabolicRHS(real t) {
                   }
                   dl = dl * factor;
                 }
-                #if GEOMETRY == POLAR
+                if(geometry == Geometry::Polar) {
                   if (dir==JDIR)
                     dl = dl*x1(i);
 
-                #elif GEOMETRY == SPHERICAL
+                } else if(geometry == Geometry::Spherical) {
                   if (dir==JDIR)
                     dl = dl*rt(i);
                   else
                     if (dir==KDIR)
                       dl = dl*rt(i)*dmu(j)/dx2(j);
-                 #endif
+                 }
 
                 invDt(k,j,i) += 0.5 * std::fmax(dMax(k+koffset,j+joffset,i+ioffset),
                                                         dMax(k,j,i)) / (dl*dl);
@@ -936,10 +950,12 @@ void RKLegendre<Phys>::CalcParabolicRHS(real t) {
 
 template<typename Phys>
 void RKLegendre<Phys>::SetBoundaries(real t) {
+  [[maybe_unused]] const Physics &physics = this->physics;
+  const int ndim = physics.ndim;
   idfx::pushRegion("RKLegendre::SetBoundaries");
   if(data->haveGridCoarsening) {
     hydro->CoarsenFlow(hydro->Vc);
-    if constexpr(Phys::mhd) {
+    if(physics.mhd) {
       hydro->CoarsenMagField(hydro->Vs);
     }
   }
@@ -949,7 +965,7 @@ void RKLegendre<Phys>::SetBoundaries(real t) {
   // by the MPI instance of RKLegendre
   //if(hydro->boundary->haveInternalBoundary)
   //   hydro->boundary->internalBoundaryFunc(*data, t);
-  for(int dir=0 ; dir < DIMENSIONS ; dir++ ) {
+  for(int dir=0 ; dir < ndim ; dir++ ) {
       // MPI Exchange data when needed
       // We use the RKL instance MPI object to ensure that we only exchange the data
       // solved by RKL
@@ -969,7 +985,7 @@ void RKLegendre<Phys>::SetBoundaries(real t) {
     }
     #endif
     hydro->boundary->EnforceBoundaryDir(t, dir);
-    if constexpr(Phys::mhd) {
+    if(physics.mhd) {
       // Reconstruct the normal field component when using CT
       if(haveVs) {
         hydro->boundary->ReconstructNormalField(dir);
@@ -977,7 +993,7 @@ void RKLegendre<Phys>::SetBoundaries(real t) {
     }
   } // Loop on dimension ends
 
-  if constexpr(Phys::mhd) {
+  if(physics.mhd) {
     // Remake the cell-centered field.
     if(haveVs) {
       hydro->boundary->ReconstructVcField(hydro->Vc);

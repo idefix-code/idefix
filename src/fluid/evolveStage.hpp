@@ -22,6 +22,7 @@
 template<typename Phys>
 template<int dir>
 void Fluid<Phys>::LoopDir(const real t, const real dt) {
+    [[maybe_unused]] const Physics &physics = this->physics;
     // Step 2: compute the intercell flux with our Riemann solver, store the resulting InvDt
     this->rSolver->template CalcFlux<dir>(this->FluxRiemann[dir]);
 
@@ -39,8 +40,10 @@ void Fluid<Phys>::LoopDir(const real t, const real dt) {
       this->tracer->template CalcRightHandSide<dir, Phys>(this->FluxRiemann[dir],t ,dt);
     }
 
-    // Recursive: do next dimension
-    if constexpr (dir+1 < DIMENSIONS) LoopDir<dir+1>(t, dt);
+    // Recursive: do next dimension (constexpr cap to stop template recursion at dir==2)
+    if constexpr (dir+1 < 3) {
+      if(dir+1 < physics.ndim) LoopDir<dir+1>(t, dt);
+    }
 }
 
 
@@ -48,6 +51,7 @@ void Fluid<Phys>::LoopDir(const real t, const real dt) {
 // Evolve one step forward in time of hydro
 template<typename Phys>
 void Fluid<Phys>::EvolveStage(const real t, const real dt) {
+  [[maybe_unused]] const Physics &physics = this->physics;
   idfx::pushRegion("Fluid_"+prefix+"::EvolveStage");
   // Compute current when needed
   if(needExplicitCurrent) CalcCurrent();
@@ -59,12 +63,12 @@ void Fluid<Phys>::EvolveStage(const real t, const real dt) {
       IDEFIX_ERROR("No user-defined Hall diffusivity function has been enrolled");
   }
 
-  if constexpr(Phys::eos) {
+  if(physics.hasEos) {
     eos->Refresh(*data, t);
   }
 
   // Compute userfunc opacities
-  if constexpr(Phys::radiation) {
+  if(physics.radiation) {
     if (haveUserfuncKappa) {
       kappaFunc(*data,kappapArr,kapparArr);
     }
@@ -93,12 +97,12 @@ void Fluid<Phys>::EvolveStage(const real t, const real dt) {
   }
 
   // Step 6: add radiation source terms
-  if constexpr(Phys::radiation) {
+  if(physics.radiation) {
     radsource->AddRadSource(dt);
   }
 
-  if constexpr(Phys::mhd) {
-    #if DIMENSIONS >= 2
+  if(physics.mhd) {
+    if(physics.ndim >= 2) {
       // Compute the field evolution according to CT
       emf->CalcCornerEMF(t);
       if(resistivityStatus.isExplicit || ambipolarStatus.isExplicit) {
@@ -113,7 +117,7 @@ void Fluid<Phys>::EvolveStage(const real t, const real dt) {
       #endif
 
       boundary->ReconstructVcField(Uc);
-    #endif
+    }
   }
 
   idfx::popRegion();
@@ -125,6 +129,7 @@ template<typename Phys>
 void Fluid<Phys>::EvolveForcing(const real t, const real dt) {
   idfx::pushRegion("Fluid::EvolveForcing");
 
+  [[maybe_unused]] const Physics &physics = this->physics;
   auto Uc   = this->Uc;
   auto Vc   = this->Vc;
   auto forcingTerm = this->data->forcing->forcingTerm;
@@ -134,14 +139,15 @@ void Fluid<Phys>::EvolveForcing(const real t, const real dt) {
              data->beg[JDIR],data->end[JDIR],
              data->beg[IDIR],data->end[IDIR],
             KOKKOS_LAMBDA (int k, int j, int i) {
-            for(int component = 0 ; component < COMPONENTS ; component++) {
+            // 3 vector components (the former COMPONENTS macro is fixed to 3)
+            for(int component = 0 ; component < 3 ; component++) {
               Uc(MX1+component,k,j,i) += dt * Vc(RHO,k,j,i) * forcingTerm(component,k,j,i);
-              if constexpr(Phys::pressure) {
+              if(physics.haveEnergy) {
                 //  rho * v . f
                 Uc(ENG,k,j,i) += dt * Vc(RHO,k,j,i)
                                     * Vc(VX1+component,k,j,i)
                                     * forcingTerm(component,k,j,i);
-              } // pressure
+              } // haveEnergy
             }
         });
 

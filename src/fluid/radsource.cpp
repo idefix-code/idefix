@@ -13,10 +13,11 @@
 
 void RadSource::SourceFullImplicit(const real dt) {
   idfx::pushRegion("RadSource::Source_full_implicit");
+  const int nvarGas = data->physics.nvar;
+  [[maybe_unused]] const Physics physicsGas = data->physics;
 
   // Ensure that radiation cannot be run with isothermal eos
-  #ifndef ISOTHERMAL
-
+  if(data->physics.eos == EosType::Adiabatic) {
   auto UcGas = this->UcGas;
   auto VcGas = this->VcGas;
   auto UcRad = this->UcRad;
@@ -86,15 +87,15 @@ void RadSource::SourceFullImplicit(const real dt) {
   idefix_for("RadSourceFullImplicit",0,data->np_tot[KDIR],0,data->np_tot[JDIR],0,data->np_tot[IDIR],
     KOKKOS_LAMBDA (int k, int j, int i) {
       real URad[RadiationPhysics::nvar];
-      real UGas[DefaultPhysics::nvar];
-      real VGas[DefaultPhysics::nvar];
+      real UGas[NVAR_MAX];
+      real VGas[NVAR_MAX];
 
       real kappa_p, kappa_r, xi;
 
       for(int nv = 0 ; nv < RadiationPhysics::nvar ; nv++) {
         URad[nv] = UcRad(nv,k,j,i);
       }
-      for(int nv = 0 ; nv < DefaultPhysics::nvar ; nv++) {
+      for(int nv = 0 ; nv < nvarGas ; nv++) {
         UGas[nv] = UcGas(nv,k,j,i);
         VGas[nv] = VcGas(nv,k,j,i);
       }
@@ -252,22 +253,22 @@ void RadSource::SourceFullImplicit(const real dt) {
         UcRad(nv,k,j,i) = URad[nv];
       }
 
-      for(int nv = 0 ; nv < DefaultPhysics::nvar ; nv++) {
+      for(int nv = 0 ; nv < nvarGas ; nv++) {
         UcGas(nv,k,j,i) = UGas[nv];
       }
     });
-
-    #endif
+    }
   idfx::popRegion();
 }
 
 
 void RadSource::SourceFixedPointRad(const real dt) {
   idfx::pushRegion("RadSource::SourceFixedPointRad");
+  const int nvarGas = data->physics.nvar;
+  const Physics physicsGas = data->physics;
 
   // Ensure that radiation cannot be run with isothermal eos
-  #ifndef ISOTHERMAL
-
+  if(data->physics.eos == EosType::Adiabatic) {
   auto UcGas = this->UcGas;
   auto VcGas = this->VcGas;
   auto UcRad = this->UcRad;
@@ -343,8 +344,8 @@ void RadSource::SourceFixedPointRad(const real dt) {
         UcGas(ENG,k,j,i) -= dt*units.GetTime()*divF(k,j,i)/units.GetEnergy();
       }
 
-      real UGas[DefaultPhysics::nvar];
-      real VGas[DefaultPhysics::nvar];
+      real UGas[NVAR_MAX];
+      real VGas[NVAR_MAX];
       real URad[RadiationPhysics::nvar];
 
       real kappa_p, kappa_r, xi;
@@ -353,7 +354,7 @@ void RadSource::SourceFixedPointRad(const real dt) {
         URad[nv] = UcRad(nv,k,j,i);
       }
 
-      for(int nv = 0 ; nv < DefaultPhysics::nvar ; nv++) {
+      for(int nv = 0 ; nv < nvarGas ; nv++) {
         UGas[nv] = UcGas(nv,k,j,i);
         VGas[nv] = VcGas(nv,k,j,i);
       }
@@ -468,7 +469,7 @@ void RadSource::SourceFixedPointRad(const real dt) {
                                  + UGas[MX3]*UGas[MX3]));
 
         // Update gas primitive variables
-        K_ConsToPrim<DefaultPhysics>(VGas, UGas, &eos);
+        K_ConsToPrim<DefaultPhysics>(VGas, UGas, &eos, physicsGas);
 
         // Compute new temperature
         T = VGas[PRS]/(VGas[RHO])*units.GetKelvin()*mu;
@@ -485,12 +486,11 @@ void RadSource::SourceFixedPointRad(const real dt) {
         UcRad(nv,k,j,i) = URad[nv];
       }
 
-      for(int nv = 0 ; nv < DefaultPhysics::nvar ; nv++) {
+      for(int nv = 0 ; nv < nvarGas ; nv++) {
         UcGas(nv,k,j,i) = UGas[nv];
       }
   });
-
-  #endif
+  }
 
   idfx::popRegion();
 }
@@ -498,10 +498,11 @@ void RadSource::SourceFixedPointRad(const real dt) {
 
 void RadSource::SourceFixedPointGas(const real dt) {
   idfx::pushRegion("RadSource::SourceFixedPointGas");
+  const int nvarGas = data->physics.nvar;
+  const Physics physicsGas = data->physics;
 
   // Ensure that radiation cannot be run with isothermal eos
-  #ifndef ISOTHERMAL
-
+  if(data->physics.eos == EosType::Adiabatic) {
   auto UcGas = this->UcGas;
   auto VcGas = this->VcGas;
   auto UcRad = this->UcRad;
@@ -573,8 +574,8 @@ void RadSource::SourceFixedPointGas(const real dt) {
       real URad[RadiationPhysics::nvar];
       real Er_old, Fnorm_old, Egas_old, Mnorm_old;
 
-      real UGas[DefaultPhysics::nvar];
-      real VGas[DefaultPhysics::nvar];
+      real UGas[NVAR_MAX];
+      real VGas[NVAR_MAX];
 
       real kappa_p, kappa_r, xi;
 
@@ -582,7 +583,7 @@ void RadSource::SourceFixedPointGas(const real dt) {
         URad[nv] = UcRad(nv,k,j,i);
       }
 
-      for(int nv = 0 ; nv < DefaultPhysics::nvar ; nv++) {
+      for(int nv = 0 ; nv < nvarGas ; nv++) {
         UGas[nv] = UcGas(nv,k,j,i);
         VGas[nv] = VcGas(nv,k,j,i);
       }
@@ -686,7 +687,7 @@ void RadSource::SourceFixedPointGas(const real dt) {
                                  + URad[FR2]*URad[FR2],
                                  + URad[FR3]*URad[FR3]));
 
-        K_ConsToPrim<DefaultPhysics>(VGas, UGas, &eos);
+        K_ConsToPrim<DefaultPhysics>(VGas, UGas, &eos, physicsGas);
         T = VGas[PRS]/(VGas[RHO])*units.GetKelvin()*mu;
 
         err1 = std::abs(1.-UGas[ENG]/Egas_old);
@@ -700,18 +701,16 @@ void RadSource::SourceFixedPointGas(const real dt) {
         UcRad(nv,k,j,i) = URad[nv];
       }
 
-      for(int nv = 0 ; nv < DefaultPhysics::nvar ; nv++) {
+      for(int nv = 0 ; nv < nvarGas ; nv++) {
         UcGas(nv,k,j,i) = UGas[nv];
       }
-  });
-  #endif
+  });  }
   idfx::popRegion();
 }
 
 void RadSource::ShowConfig() {
   // Ensure that radiation cannot be run with isothermal eos
-  #ifndef ISOTHERMAL
-
+  if(data->physics.eos == EosType::Adiabatic) {
   idfx::cout << "RadSource: kappa is ";
   switch(kappa_type) {
     case Opacity::constant:
@@ -789,9 +788,9 @@ void RadSource::ShowConfig() {
                    "no relativistic corrections in the dynamic diffusion limit)." << std::endl;
       break;
   }
-  #else
+  } else {
     IDEFIX_ERROR("Isothermal EOS is not compatible with radiative transfer.");
-  #endif
+  }
 }
 
 void RadSource::AddRadSource(const real dt) {
@@ -809,8 +808,7 @@ void RadSource::AddRadSource(const real dt) {
       break;
     case ImplicitSolver::fixed_point_gas:
       RadSource::SourceFixedPointGas(dt);
-      break;
-  }
+      break;  }
 
   idfx::popRegion();
 }

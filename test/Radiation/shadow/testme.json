@@ -10,7 +10,6 @@
   "variants": [
     {
       "ini": ["idefix-hllc.ini"],
-      "reconstruction": [2],
       "mpi": [false, true]
     }
   ]

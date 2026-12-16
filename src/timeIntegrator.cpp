@@ -134,9 +134,9 @@ void TimeIntegrator::ShowLog(DataBlock &data) {
       idfx::cout << " | " << std::setw(col_width) << "MPI imbalance(%)";
     }
 #endif
-#if MHD == YES
+if(data.physics.mhd) {
     idfx::cout << " | " << std::setw(col_width) << "div B";
-#endif
+}
     if(haveRKL) {
       idfx::cout << " | " << std::setw(col_width) << "RKL stages";
     }
@@ -177,7 +177,7 @@ void TimeIntegrator::ShowLog(DataBlock &data) {
   }
 
 
-#if MHD == YES
+if(data.physics.mhd) {
   // Check divB
   real divB =  data.hydro->CheckDivB();
   idfx::cout << std::scientific;
@@ -188,7 +188,7 @@ void TimeIntegrator::ShowLog(DataBlock &data) {
     msg << std::endl << "divB too large, check your calculation";
     throw std::runtime_error(msg.str());
   }
-#endif
+}
   if(haveRKL) {
     idfx::cout << " | " << std::setw(col_width) << data.hydro->rkl->stage;
   }

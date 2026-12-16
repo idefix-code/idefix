@@ -138,16 +138,16 @@ void Input::ParseCommandLine(int argc, char **argv) {
       #ifndef WITH_MPI
       IDEFIX_ERROR("Domain decomposition option '-dec' only makes sense when MPI is enabled");
       #endif
-      // Loop on dimensions
-      for(int dir = 0 ; dir < DIMENSIONS ; dir++) {
-        if ((++i) >= argc) {
-          D_SELECT(msg << "You must specify -dec n1";  ,
-              msg << "You must specify -dec n1 n2";  ,
-              msg << "You must specify -dec n1 n2 n3"; )
-          IDEFIX_ERROR(msg);
-        }
-        // Store this
+      // Consume all following numeric tokens: the expected count is only known
+      // once the input file has been read (runtime ndim), so it is checked later
+      // in the Grid constructor
+      while((i+1) < argc && argv[i+1][0] != '-') {
+        ++i;
         inputParameters["CommandLine"]["dec"].push_back(std::string(argv[i]));
+      }
+      if(inputParameters["CommandLine"]["dec"].empty()) {
+        msg << "You must specify at least one integer after -dec (e.g. -dec 1 1 1)";
+        IDEFIX_ERROR(msg);
       }
     } else if(std::string(argv[i]) == "-restart") {
       std::string sirestart{};
@@ -253,8 +253,11 @@ void Input::ShowConfig() {
     idfx::cout << "Input: Compiled with DOUBLE PRECISION arithmetic." << std::endl;
   #endif
   // Show dimensionality and other general options:
-  idfx::cout << "Input: DIMENSIONS=" << DIMENSIONS << "." << std::endl;
-  idfx::cout << "Input: COMPONENTS=" << COMPONENTS << "." << std::endl;
+  int ndim = 1;
+  if(CheckEntry("Grid","X2-grid") > 0) ndim = 2;
+  if(CheckEntry("Grid","X3-grid") > 0) ndim = 3;
+  idfx::cout << "Input: active dimensions (ndim)=" << ndim << "." << std::endl;
+  idfx::cout << "Input: COMPONENTS=3 (fixed)." << std::endl;
   #ifdef WITH_MPI
     idfx::cout << "Input: MPI ENABLED." << std::endl;
   #endif
@@ -397,11 +400,12 @@ void Input::PrintLogo() {
 void Input::PrintOptions() {
   idfx::cout << "List of valid arguments:" << std::endl << std::endl;
   #ifdef WITH_MPI
-    idfx::cout << " -dec "
-    D_SELECT(<< " nx1 ",
-             << " nx1 nx2",
-             << " nx1 nx2 nx3")
-            << std::endl;
+    int nd = 1;
+    if(CheckEntry("Grid","X2-grid") > 0) nd = 2;
+    if(CheckEntry("Grid","X3-grid") > 0) nd = 3;
+    idfx::cout << " -dec";
+    for(int d = 1; d <= nd; d++) idfx::cout << " nx" << d;
+    idfx::cout << std::endl;
     idfx::cout << "         Force an mpi domain decomposition with n processes in each direction"
                << std::endl;
   #endif

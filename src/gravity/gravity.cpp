@@ -93,7 +93,7 @@ Gravity::Gravity(Input &input, DataBlock *datain) {
     haveInitialisedPotential = true;
   }
   if(haveBodyForce && !haveInitialisedBodyForce) {
-    bodyForceVector = IdefixArray4D<real>("Gravity_bodyForce", COMPONENTS,
+    bodyForceVector = IdefixArray4D<real>("Gravity_bodyForce", 3,
                                 data->np_tot[KDIR], data->np_tot[JDIR], data->np_tot[IDIR]);
     haveInitialisedBodyForce = true;
   }
@@ -243,26 +243,34 @@ void Gravity::AddCentralMassPotential() {
   IdefixArray3D<real> phiP = this->phiP;
   real mass = this->centralMass;
   real gravCst = this->gravCst;
-  #if GEOMETRY == CARTESIAN
+  const int ndim = data->physics.ndim;
+  const Geometry geometry = data->physics.geometry;
+  if(geometry == Geometry::Cartesian) {
     IDEFIX_ERROR("Central mass potential is not defined in cartesian geometry");
-  #endif
+  }
   idefix_for("Gravity::AddCentralMassPotential",
               0, data->np_tot[KDIR],
               0, data->np_tot[JDIR],
               0, data->np_tot[IDIR],
               KOKKOS_LAMBDA(int k, int j, int i) {
                 real r;
-                #if GEOMETRY == POLAR
-                  r = D_EXPAND( x1(i)*x1(i),                , + x3(k)*x3(k));
+                if(geometry == Geometry::Polar) {
+                                    r = x1(i)*x1(i);
+                  if(ndim == 3) {
+                    r += x3(k)*x3(k);
+                  }
                   r = sqrt(r);
-                #elif GEOMETRY == CYLINDRICAL
-                  r = D_EXPAND( x1(i)*x1(i), + x2(j)*x2(j)  ,              );
+                } else if(geometry == Geometry::Cylindrical) {
+                                    r = x1(i)*x1(i);
+                  if(ndim >= 2) {
+                    r += x2(j)*x2(j);
+                  }
                   r = sqrt(r);
-                #elif GEOMETRY == SPHERICAL
+                } else if(geometry == Geometry::Spherical) {
                   r = x1(i);
-                #else
+                } else {
                   r = ONE_F; // Make sure this one is initialized
-                #endif
+                }
                   phiP(k,j,i) += -gravCst*mass/r;
               });
   idfx::popRegion();

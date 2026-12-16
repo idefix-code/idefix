@@ -6,10 +6,10 @@ The initial condition is `E_r = 4 pi B(T_r)` with
 (`rho = 1`, `F_r = 0`) in thermal equilibrium with the radiation away from the pulse.
 Physical units are `unit_v = c`, `unit_L = 1 AU`, `unit_rho = m_p`.
 
-Several geometries are available through the `definitions-*.hpp` files:
-1D/2D/3D spherical and 3D Cartesian, each in an optically thin ("thin": `kappa = 0`,
-constant scattering `xi = 3.9e4 cm^2/g`) or thick ("thick": absorption included) variant,
-with HLL or HLLC radiation solvers (`idefix-{hll,hllc}-{sph,cart}-{thin,thick}.ini`).
+Two configurations are selected at runtime through the input file: 1D spherical and
+3D Cartesian. Each comes in an optically thin ("thin": `kappa = 0`, constant scattering
+`xi = 3.9e4 cm^2/g`) or thick ("thick": absorption included) variant, with HLL or HLLC
+radiation solvers (`idefix-{hll,hllc}-{sph,cart}-{thin,thick}.ini`).
 
 ## Link to the method paper
 

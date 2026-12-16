@@ -2,7 +2,6 @@
   "default": {
     "dumpname": "dump.0002.dmp",
     "noplot": true,
-    "reconstruction": 2,
     "single": false,
     "mpi": false,
     "dec": [2, 2, 2],

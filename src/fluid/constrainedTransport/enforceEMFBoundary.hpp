@@ -33,10 +33,11 @@
 
 template<typename Phys>
 void ConstrainedTransport<Phys>::EnforceEMFBoundary() {
+  const int ndim = physics.ndim;
   idfx::pushRegion("Emf::EnforceEMFBoundary");
-#if MHD == YES
-  if(data->hydro->haveEmfBoundary)
-    this->data->hydro->emfBoundaryFunc(*data, data->t);
+if( physics.mhd) {
+  if(data->hydro->HaveEmfBoundary())
+    data->hydro->GetEmfBoundaryFunc()(*data, data->t);
 
   if(this->data->hydro->haveAxis) {
     this->data->hydro->boundary->axis->RegularizeEMFs(this->ex, this->ey, this->ez);
@@ -51,7 +52,7 @@ void ConstrainedTransport<Phys>::EnforceEMFBoundary() {
   #endif
 
   // Enforce specific EMF regularisation
-  for(int dir=0 ; dir < DIMENSIONS ; dir++ ) {
+  for(int dir=0 ; dir < ndim ; dir++ ) {
     if(data->lbound[dir] == shearingbox || data->rbound[dir] == shearingbox) {
       SymmetrizeEMFShearingBox();
     }
@@ -59,7 +60,7 @@ void ConstrainedTransport<Phys>::EnforceEMFBoundary() {
   #ifdef ENFORCE_EMF_CONSISTENCY
   EnforceEMFBoundaryPeriodic(this->ex, this->ey, this->ez);
   #endif //ENFORCE_EMF_CONSISTENCY
-#endif // MHD==YES
+}
   idfx::popRegion();
 }
 
@@ -67,9 +68,11 @@ template<typename Phys>
 void ConstrainedTransport<Phys>::EnforceEMFBoundaryPeriodic(IdefixArray3D<real> ex,
                                                             IdefixArray3D<real> ey,
                                                             IdefixArray3D<real> ez) {
+  [[maybe_unused]] const Physics &physics = this->physics;
+  const int ndim = physics.ndim;
   idfx::pushRegion("Emf::EnforceEMFBoundaryPeriodic");
-  #if MHD == YES
-  for(int dir=0 ; dir < DIMENSIONS ; dir++ ) {
+  if( physics.mhd) {
+  for(int dir=0 ; dir < ndim ; dir++ ) {
     if(data->lbound[dir] == periodic && data->rbound[dir] == periodic) {
       // If domain decomposed, periodicity is already enforced by ExchangeAll
       if(data->mygrid->nproc[dir] == 1) {
@@ -87,16 +90,16 @@ void ConstrainedTransport<Phys>::EnforceEMFBoundaryPeriodic(IdefixArray3D<real> 
           KOKKOS_LAMBDA (int k, int j, int i) {
             if(dir==IDIR) {
               ez(k,j,i+ioffset) = ez(k,j,i);
-              #if DIMENSIONS == 3
+              if(ndim == 3) {
               ey(k,j,i+ioffset) = ey(k,j,i);
-              #endif
+              }
             }
 
             if(dir==JDIR) {
               ez(k,j+joffset,i) = ez(k,j,i);
-              #if DIMENSIONS == 3
+              if(ndim == 3) {
               ex(k,j+joffset,i) = ex(k,j,i);
-              #endif
+              }
             }
 
             if(dir==KDIR) {
@@ -107,15 +110,16 @@ void ConstrainedTransport<Phys>::EnforceEMFBoundaryPeriodic(IdefixArray3D<real> 
       }
     }
   }
-#endif // MHD==YES
+}
   idfx::popRegion();
 }
 
 template<typename Phys>
 void ConstrainedTransport<Phys>::SymmetrizeEMFShearingBox() {
+  [[maybe_unused]] const Physics &physics = this->physics;
+  [[maybe_unused]] const int ndim = physics.ndim;
   idfx::pushRegion("Emf::EnforceEMFBoundary");
-  #if MHD == YES
-
+  if( physics.mhd) {
     auto sbEyL = this->sbEyL.deviceView();
     auto sbEyR = this->sbEyR.deviceView();
     auto sbEyRL = this->sbEyRL.deviceView();
@@ -185,8 +189,7 @@ void ConstrainedTransport<Phys>::SymmetrizeEMFShearingBox() {
                                 ey(k,j,i) = 0.5*(sbEyR(k,j)+sbEyRL(k,j));
                               });
     }
-
-  #endif
+  }
   idfx::popRegion();
 }
 

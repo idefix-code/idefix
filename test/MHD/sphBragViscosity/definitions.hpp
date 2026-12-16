@@ -11,10 +11,3 @@
 //
 // Licensed under CeCILL 2.1 License, see COPYING for more information
 // ***********************************************************************************
-
-#define     COMPONENTS      3
-#define     DIMENSIONS      3
-
-#define     ISOTHERMAL
-
-#define     GEOMETRY        SPHERICAL

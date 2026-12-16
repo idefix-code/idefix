@@ -35,6 +35,7 @@ void ConstrainedTransport<Phys>::ExchangeAll(IdefixArray3D<real> ex,
 // Exchange EMFs in X1
 template<typename Phys>
 void ConstrainedTransport<Phys>::ExchangeX1(IdefixArray3D<real> ey, IdefixArray3D<real> ez) {
+  const int ndim = physics.ndim;
   idfx::pushRegion("Emf::ExchangeX1");
 
 
@@ -77,15 +78,14 @@ void ConstrainedTransport<Phys>::ExchangeX1(IdefixArray3D<real> ey, IdefixArray3
   sendBoxEz[IDIR][0] = iright;
   sendBoxEz[IDIR][1] = iright + 1;
   BufferRight.Pack(ez, sendBoxEz);
-  #if DIMENSIONS == 3
-
+  if(ndim == 3) {
   //extend by one the end on kdir && take the ghost on i
   BoundingBox sendBoxEy = baseBox;
   sendBoxEy[KDIR][1] += 1;
   sendBoxEy[IDIR][0] = iright;
   sendBoxEy[IDIR][1] = iright + 1;
   BufferRight.Pack(ey, sendBoxEy);
-  #endif
+  }
 
   // Wait for completion before sending out everything
   Kokkos::fence();
@@ -110,7 +110,7 @@ void ConstrainedTransport<Phys>::ExchangeX1(IdefixArray3D<real> ey, IdefixArray3
   if(lbound == internal || lbound == periodic)
     BufferLeft.Unpack(ez, recvBoxEz);
 
-  #if DIMENSIONS == 3
+  if(ndim == 3) {
   //extend by one the end on kdir && take the ghost revc zone on i
   BoundingBox recvBoxEy = baseBox;
   recvBoxEy[KDIR][1] += 1;
@@ -118,7 +118,7 @@ void ConstrainedTransport<Phys>::ExchangeX1(IdefixArray3D<real> ey, IdefixArray3
   recvBoxEy[IDIR][1] = ileft + 1;
   if(lbound == internal || lbound == periodic)
     BufferLeft.Unpack(ey, recvBoxEy);
-  #endif
+  }
 
 
   idfx::popRegion();
@@ -127,6 +127,7 @@ void ConstrainedTransport<Phys>::ExchangeX1(IdefixArray3D<real> ey, IdefixArray3
 // Exchange EMFs in X2
 template<typename Phys>
 void ConstrainedTransport<Phys>::ExchangeX2(IdefixArray3D<real> ex, IdefixArray3D<real> ez) {
+  const int ndim = physics.ndim;
   idfx::pushRegion("Emf::ExchangeX2");
 
   // Load  the buffers with data
@@ -163,15 +164,14 @@ void ConstrainedTransport<Phys>::ExchangeX2(IdefixArray3D<real> ex, IdefixArray3
   sendBoxEz[JDIR][0] = jright;
   sendBoxEz[JDIR][1] = jright + 1;
   BufferRight.Pack(ez, sendBoxEz);
-  #if DIMENSIONS == 3
-
+  if(ndim == 3) {
   //extend by one the end on idir && take the ghost on j
   BoundingBox sendBoxEx = baseBox;
   sendBoxEx[KDIR][1] += 1;
   sendBoxEx[JDIR][0] = jright;
   sendBoxEx[JDIR][1] = jright + 1;
   BufferRight.Pack(ex, sendBoxEx);
-  #endif
+  }
 
   // Wait for completion before sending out everything
   Kokkos::fence();
@@ -195,7 +195,7 @@ void ConstrainedTransport<Phys>::ExchangeX2(IdefixArray3D<real> ex, IdefixArray3
   recvBoxEz[JDIR][1] = jleft + 1;
   if(lbound == internal || lbound == periodic)
     BufferLeft.Unpack(ez, recvBoxEz);
-  #if DIMENSIONS == 3
+  if(ndim == 3) {
   //extend by one the end on kdir && take the ghost revc zone on j
   BoundingBox recvBoxEx = baseBox;
   recvBoxEx[KDIR][1] += 1;
@@ -203,7 +203,7 @@ void ConstrainedTransport<Phys>::ExchangeX2(IdefixArray3D<real> ex, IdefixArray3
   recvBoxEx[JDIR][1] = jleft + 1;
   if(lbound == internal || lbound == periodic)
     BufferLeft.Unpack(ex, recvBoxEx);
-  #endif
+  }
 
 
   idfx::popRegion();

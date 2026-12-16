@@ -50,32 +50,35 @@ class RiemannSolver {
   void ShowConfig();
 
   // Riemann Solvers
-  template<const int>
+  // Gas solvers are templated on the compile-time KernelPhysics flags (dispatched
+  // once on the host in CalcFlux from the runtime Physics), so that physics branches
+  // inside the kernels are resolved at compile time (see ADR 0003).
+  template<const int, typename KP, Reconstruction REC>
     void HlldMHD(IdefixArray4D<real> &);
-  template<const int>
+  template<const int, typename KP, Reconstruction REC>
     void HllMHD(IdefixArray4D<real> &);
-  template<const int>
+  template<const int, typename KP, Reconstruction REC>
     void RoeMHD(IdefixArray4D<real> &);
-  template<const int>
+  template<const int, typename KP, Reconstruction REC>
     void TvdlfMHD(IdefixArray4D<real> &);
 
-  template<const int>
+  template<const int, typename KP, Reconstruction REC>
     void HllcHD(IdefixArray4D<real> &);
-  template<const int>
+  template<const int, typename KP, Reconstruction REC>
     void HllHD(IdefixArray4D<real> &);
-  template<const int>
+  template<const int, typename KP, Reconstruction REC>
     void RoeHD(IdefixArray4D<real> &);
-  template<const int>
+  template<const int, typename KP, Reconstruction REC>
     void TvdlfHD(IdefixArray4D<real> &);
 
-  template<const int>
+  template<const int, Reconstruction REC>
     void HllDust(IdefixArray4D<real> &);
 
-  template<const int>
+  template<const int, Reconstruction REC>
     void HllRad(IdefixArray4D<real> &);
-  template<const int>
+  template<const int, Reconstruction REC>
     void LFRRad(IdefixArray4D<real> &);
-  template<const int>
+  template<const int, Reconstruction REC>
     void HllcRad(IdefixArray4D<real> &);
 
 
@@ -86,13 +89,14 @@ class RiemannSolver {
   std::unique_ptr<ShockFlattening<Phys>> shockFlattening;
 
  private:
-  template <typename P, int dir, PLMLimiter L, int O>
+  template <typename P, int dir, PLMLimiter L>
   friend class ExtrapolateToFaces;
 
   IdefixArray4D<real> Vc;
   IdefixArray4D<real> Vs;
   IdefixArray3D<real> cMax;
   Fluid<Phys>* hydro;
+  Physics physics;  ///< runtime physics config (copied from the Fluid)
   DataBlock *data;
 
   Solver mySolver;
@@ -114,6 +118,7 @@ RiemannSolver<Phys>::RiemannSolver(Input &input, Fluid<Phys>* hydro) : Vc{hydro-
                                       Vs{hydro->Vs},
                                       cMax{hydro->cMax},
                                       hydro{hydro},
+                                      physics{hydro->physics},
                                       data{hydro->data}
                                       {
   // read Solver from input file
@@ -139,38 +144,38 @@ RiemannSolver<Phys>::RiemannSolver(Input &input, Fluid<Phys>* hydro) : Vc{hydro-
   } else {
     std::string solverString = input.Get<std::string>(std::string(Phys::prefix),"solver",0);
     if (solverString.compare("tvdlf") == 0) {
-      if constexpr(Phys::mhd) {
+      if(physics.mhd) {
         mySolver = TVDLF_MHD;
       } else {
         mySolver = TVDLF;
       }
     } else if (solverString.compare("hll") == 0) {
-      if constexpr(Phys::mhd) {
+      if(physics.mhd) {
         mySolver = HLL_MHD;
       } else {
         mySolver = HLL;
       }
     } else if (solverString.compare("hlld") == 0) {
-      if constexpr(Phys::mhd) {
+      if(physics.mhd) {
       mySolver = HLLD_MHD;
       } else {
         IDEFIX_ERROR("hlld Riemann solver requires a MHD fluid");
       }
     } else if (solverString.compare("hllc") == 0) {
-      if constexpr(Phys::mhd) {
+      if(physics.mhd) {
         IDEFIX_ERROR("hllc Riemann solver requires a HD fluid");
       } else {
           mySolver = HLLC;
       }
     } else if (solverString.compare("roe") == 0) {
-      if constexpr(Phys::mhd) {
+      if(physics.mhd) {
         mySolver = ROE_MHD;
       } else {
         mySolver = ROE;
       }
     } else {
       std::stringstream msg;
-      if constexpr(Phys::mhd) {
+      if(physics.mhd) {
         msg << "Unknown MHD solver type " << solverString;
       } else {
         msg << "Unknown HD solver type " << solverString;
@@ -232,12 +237,10 @@ RiemannSolver<Phys>::RiemannSolver(Input &input, Fluid<Phys>* hydro) : Vc{hydro-
 
   // init slope limiters
   slopeLimIDIR = std::make_unique<ExtrapolateToFaces<Phys,IDIR>>(this);
-  #if DIMENSIONS >= 2
-  slopeLimJDIR = std::make_unique<ExtrapolateToFaces<Phys,JDIR>>(this);
-  #endif
-  #if DIMENSIONS == 3
-  slopeLimKDIR = std::make_unique<ExtrapolateToFaces<Phys,KDIR>>(this);
-  #endif
+  if(physics.ndim >= 2)
+    slopeLimJDIR = std::make_unique<ExtrapolateToFaces<Phys,JDIR>>(this);
+  if(physics.ndim == 3)
+    slopeLimKDIR = std::make_unique<ExtrapolateToFaces<Phys,KDIR>>(this);
 }
 
 template <typename Phys>

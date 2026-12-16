@@ -36,17 +36,18 @@ enum class LoopPattern { SIMDFOR, RANGE, MDRANGE, TPX, TPTTRTVR, UNDEFINED };
 
 #define     SMALL_NUMBER      (1e-10)
 
-#ifndef MHD
-#warning MHD flag should be set to yes or no explicitly. I will assume MHD is enabled.
-#define MHD  YES
-#endif
+/* ---- Geometry (runtime, parsed from [Grid] geometry in the input file) ----  */
 
-/* ---- Geometry Labels ( > 0) ----  */
+/// Coordinate system of the grid. The integer values match the historical
+/// GEOMETRY macro so that quantities stored as integers (e.g. in dumps)
+/// keep the same encoding.
+enum class Geometry : int { Cartesian = 1, Cylindrical = 2, Polar = 3, Spherical = 4 };
 
-#define CARTESIAN    1
-#define CYLINDRICAL  2
-#define POLAR        3
-#define SPHERICAL    4
+/// Reconstruction scheme of the primitive variables, selected at runtime from
+/// [Grid] reconstruction. The integer values match the historical ORDER macro so that
+/// quantities stored as integers (e.g. the reconstruction field in dumps) keep the
+/// same encoding.
+enum class Reconstruction : int { Constant = 1, PLM = 2, LimO3 = 3, PPM = 4 };
 
 #define     IDIR    0
 #define     JDIR    1
@@ -64,173 +65,79 @@ enum class LoopPattern { SIMDFOR, RANGE, MDRANGE, TPX, TPTTRTVR, UNDEFINED };
 #ifdef EMF_AVERAGE
 #error EMF_AVERAGE is deprecated. Use hydro/emf in the input file to set the emf averaging scheme
 #endif
-#if GEOMETRY == CYLINDRICAL && DIMENSIONS == 3
-  #error CYLINDRICAL should only be used with DIMENSIONS <= 2. Use POLAR for 3D problems.
+// Geometry is a runtime option ([Grid] geometry); the legacy GEOMETRY macro is gone.
+#ifdef GEOMETRY
+#error "The GEOMETRY macro has been removed: set [Grid] geometry in the input file instead"
+#endif
+// The reconstruction order is a runtime option ([Grid] reconstruction); the legacy
+// ORDER macro is gone.
+#ifdef ORDER
+#error "The ORDER macro has been removed: set [Grid] reconstruction in the input file instead"
 #endif
 
 
-// Check whether we're isothermal. If we're not, then we need to solve an energy equation
-#ifndef HAVE_ENERGY
-  #ifdef ISOTHERMAL
-    #define HAVE_ENERGY   0
-  #else
-    #define HAVE_ENERGY   1
-  #endif
-#endif
+// Field slots: fixed layout, independent of the runtime configuration.
+// All slots are always allocated in memory; the runtime Physics::nvar
+// says how many of them are active.
+// The number of vector components (velocity, magnetic field) is fixed to 3.
+constexpr int RHO = 0;
+constexpr int MX1 = 1;
+constexpr int MX2 = 2;
+constexpr int MX3 = 3;
+constexpr int ENG = 4;
+constexpr int BX1 = 5;
+constexpr int BX2 = 6;
+constexpr int BX3 = 7;
+constexpr int PRS = ENG;
 
-// Shortcuts for fields used in the code
+constexpr int VX1 = MX1;
+constexpr int VX2 = MX2;
+constexpr int VX3 = MX3;
 
-#define  RHO 0
-#define  MX1 1
-#define  MX2 (COMPONENTS >= 2 ? 2: 255)
-#define  MX3 (COMPONENTS == 3 ? 3: 254)
-#if MHD == YES
-#define  BX1 (COMPONENTS + 1 + HAVE_ENERGY)
-#define  BX2 (COMPONENTS >= 2 ? (BX1+1): 252)
-#define  BX3 (COMPONENTS == 3 ? (BX1+2): 251)
-
-#else
-#define  BX1 253
-#define  BX2 252
-#define  BX3 251
-#endif
-
-#if HAVE_ENERGY == 1
-  #define ENG  (COMPONENTS + 1)
-#else
-  #define ENG   250
-#endif
-#define PRS  ENG
-
-#define VX1   MX1
-#define VX2   MX2
-#define VX3   MX3
-
-#if MHD == YES
-  #define NFLX (1 + 2*COMPONENTS + HAVE_ENERGY)
-  #define TRG   NFLX                  // Gas Tracer index
-  #define TRD  (NFLX-COMPONENTS)      // Dust Tracer index
-#else
-  #define NFLX (1 + COMPONENTS + HAVE_ENERGY)
-  #define TRG  NFLX
-  #define TRD  NFLX
-#endif
+// Maximum number of field slots (fixed layout): RHO, MX1..3, ENG, BX1..3
+constexpr int NVAR_MAX = 8;
 
 // Face-centered variables
-#define BX1s  0
-#define BX2s  1
-#define BX3s  2
+constexpr int BX1s = 0;
+constexpr int BX2s = 1;
+constexpr int BX3s = 2;
 
 // Edge-centered variables
 #ifdef EVOLVE_VECTOR_POTENTIAL
-  #if DIMENSIONS < 3
-    #define AX1e   250
-    #define AX2e   251
-    #define AX3e   0
-  #else
-    #define AX1e   0
-    #define AX2e   1
-    #define AX3e   2
-  #endif
+  constexpr int AX1e = 0;
+  constexpr int AX2e = 1;
+  constexpr int AX3e = 2;
 #endif
 
 //Shortcuts for radiation field
-#define ER 0
-#define FR1 1
-#define FR2 (COMPONENTS >= 2 ? 2: 255)
-#define FR3 (COMPONENTS >= 3 ? 3: 254)
+constexpr int ER = 0;
+constexpr int FR1 = 1;
+constexpr int FR2 = 2;
+constexpr int FR3 = 3;
 
-// User-Friendly variables in non-cartesian geometry
-#if GEOMETRY == CYLINDRICAL
-  #if COMPONENTS >= 1
-    #define iVR    VX1
-    #define iMR    MX1
-    #define iBR    BX1
-    #define iFR    FR1
-  #endif
+// User-friendly component aliases in non-cartesian geometries.
+// The radial component is always X1; the mapping of the second and third
+// components to (theta/phi, phi/z) depends on the runtime geometry:
+//   cylindrical: X2=z,  X3=phi ; polar: X2=phi, X3=z ; spherical: X2=th, X3=phi
+KOKKOS_INLINE_FUNCTION int iVR(Geometry) { return VX1; }
+KOKKOS_INLINE_FUNCTION int iMR(Geometry) { return MX1; }
+KOKKOS_INLINE_FUNCTION int iBR(Geometry) { return BX1; }
+KOKKOS_INLINE_FUNCTION int iFR(Geometry) { return FR1; }
+KOKKOS_INLINE_FUNCTION int iVZ(Geometry g) { return (g == Geometry::Cylindrical) ? VX2 : VX3; }
+KOKKOS_INLINE_FUNCTION int iMZ(Geometry g) { return (g == Geometry::Cylindrical) ? MX2 : MX3; }
+KOKKOS_INLINE_FUNCTION int iBZ(Geometry g) { return (g == Geometry::Cylindrical) ? BX2 : BX3; }
+KOKKOS_INLINE_FUNCTION int iFZ(Geometry g) { return (g == Geometry::Cylindrical) ? FR2 : FR3; }
+KOKKOS_INLINE_FUNCTION int iVPHI(Geometry g) { return (g == Geometry::Polar) ? VX2 : VX3; }
+KOKKOS_INLINE_FUNCTION int iMPHI(Geometry g) { return (g == Geometry::Polar) ? MX2 : MX3; }
+KOKKOS_INLINE_FUNCTION int iBPHI(Geometry g) { return (g == Geometry::Polar) ? BX2 : BX3; }
+KOKKOS_INLINE_FUNCTION int iFPHI(Geometry g) { return (g == Geometry::Polar) ? FR2 : FR3; }
+KOKKOS_INLINE_FUNCTION int iVTH(Geometry) { return VX2; }
+KOKKOS_INLINE_FUNCTION int iMTH(Geometry) { return MX2; }
+KOKKOS_INLINE_FUNCTION int iBTH(Geometry) { return BX2; }
+KOKKOS_INLINE_FUNCTION int iFTH(Geometry) { return FR2; }
 
-  #if COMPONENTS >= 2
-    #define iVZ    VX2
-    #define iMZ    MX2
-    #define iBZ    BX2
-    #define iFZ    FR2
-  #endif
-
-  #if COMPONENTS >= 3
-    #define iVPHI  VX3
-    #define iMPHI  MX3
-    #define iBPHI  BX3
-    #define iFPHI  FR3
-  #endif
-#endif
-
-#if GEOMETRY == POLAR
-  #if COMPONENTS >= 1
-    #define iVR    VX1
-    #define iMR    MX1
-    #define iBR    BX1
-    #define iFR    FR1
-  #endif
-
-  #if COMPONENTS >= 2
-    #define iVPHI  VX2
-    #define iMPHI  MX2
-    #define iBPHI  BX2
-    #define iFPHI  FR2
-  #endif
-
-  #if COMPONENTS == 3
-    #define iVZ    VX3
-    #define iMZ    MX3
-    #define iBZ    BX3
-    #define iFZ    FR3
-  #endif
-#endif
-
-#if GEOMETRY == SPHERICAL
-  #if COMPONENTS >= 1
-    #define iVR    VX1
-    #define iMR    MX1
-    #define iBR    BX1
-    #define iFR    FR1
-  #endif
-
-  #if COMPONENTS >= 2
-    #define iVTH   VX2
-    #define iMTH   MX2
-    #define iBTH   BX2
-    #define iFTH   FR2
-  #endif
-
-  #if COMPONENTS == 3
-    #define iVPHI  VX3
-    #define iMPHI  MX3
-    #define iBPHI  BX3
-    #define iFPHI  FR3
-  #endif
-#endif
-
-// Some macro definitions
-
-
-#if DIMENSIONS == 1
-    #define     IOFFSET     1
-    #define     JOFFSET     0
-    #define     KOFFSET     0
-#endif
-#if DIMENSIONS == 2
-    #define     IOFFSET     1
-    #define     JOFFSET     1
-    #define     KOFFSET     0
-#endif
-#if DIMENSIONS == 3
-    #define     IOFFSET     1
-    #define     JOFFSET     1
-    #define     KOFFSET     1
-#endif
-
-
-#define NVAR    (NFLX)
+// Direction interface-count offsets (former IOFFSET/JOFFSET/KOFFSET macros)
+// are now the runtime function dirOffset(dir, ndim) in macros.hpp.
 
 
 // File handler depends on the type of I/O we use

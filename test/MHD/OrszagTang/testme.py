@@ -4,7 +4,7 @@
 #
 # Source file test/MHD/OrszagTang/testme.py
 #
-# Last modified : 07/2026
+# Last modified : 12/2026
 #
 # Copyright(C) by :
 # - Geoffroy Lesur <geoffroy.lesur@univ-grenoble-alpes.fr> (IPAG/UGA/CNRS - 2023)
@@ -28,62 +28,59 @@ import pytools.idfx_test as tst
 
 tolerance = 1e-12
 
+# Order/ini matrix (mirrors testme.json): the base inis are plm, the *-limo3.ini /
+# *-ppm.ini ones limo3 / ppm ([Grid] reconstruction, ADR 0004).
+base_inis = [
+    "idefix.ini",
+    "idefix-hll.ini",
+    "idefix-hlld-arithmetic.ini",
+    "idefix-hlld-hll.ini",
+    "idefix-hlld-hlld.ini",
+    "idefix-hlld-uct0.ini",
+    "idefix-hlld.ini",
+    "idefix-tvdlf.ini",
+]
+order_inis = [
+    ini.replace(".ini", f"-{rec}.ini") for ini in base_inis for rec in ("limo3", "ppm")
+]
 
-def testMe(test):
+
+def testMe(test, inifiles):
     test.configure()
     test.compile()
-    inifiles = [
-        "idefix.ini",
-        "idefix-hll.ini",
-        "idefix-hlld-arithmetic.ini",
-        "idefix-hlld-hll.ini",
-        "idefix-hlld-hlld.ini",
-        "idefix-hlld-uct0.ini",
-        "idefix-hlld.ini",
-        "idefix-tvdlf.ini",
-    ]
-
     for ini in inifiles:
         mytol = tolerance
-
         test.run(inputFile=ini)
         if test.init and not test.mpi:
             test.makeReference(filename="dump.0001.dmp")
-
         if test.single:
             mytol = 1e-5
-
         test.nonRegressionTest(filename="dump.0001.dmp", tolerance=mytol)
 
 
 test = tst.idfxTest(__file__)
 if not test.dec:
     test.dec = ["2", "2"]
-
 if not test.all:
     if test.check:
         test.checkOnly(filename="dump.0001.dmp", tolerance=tolerance)
     else:
-        testMe(test)
+        testMe(test, base_inis + order_inis)
 else:
-    for rec in [2, 3, 4]:
-        test.noplot = True
+    test.noplot = True
+    # plm and limo3/ppm inis (one binary runs every order now), serial and mpi
+    for inis in (base_inis, order_inis):
         test.vectPot = False
         test.single = False
-        test.reconstruction = rec
         test.mpi = False
-        testMe(test)
+        testMe(test, inis)
         test.mpi = True
-        testMe(test)
-
-    # single precision validation
-    test.reconstruction = 2
+        testMe(test, inis)
+    # single precision validation (plm inis only)
     test.mpi = False
     test.single = True
-    testMe(test)
-
-    # Vector potential validation
+    testMe(test, base_inis)
+    # Vector potential validation (plm inis only)
     test.single = False
-    test.mpi = False
     test.vectPot = True
-    testMe(test)
+    testMe(test, base_inis)

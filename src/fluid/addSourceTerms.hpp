@@ -23,24 +23,25 @@
 
 template<typename Phys>
 struct Fluid_AddSourceTermsFunctor {
+  Physics physics;
   /// @brief Functor for Add source terms
   /// @param hydro
   //*****************************************************************
   // Functor constructor
   //*****************************************************************
   explicit Fluid_AddSourceTermsFunctor(Fluid<Phys> *hydro, real dt) {
+  physics = hydro->physics;
     Uc = hydro->Uc;
     Vc = hydro->Vc;
     x1 = hydro->data->x[IDIR];
     x2 = hydro->data->x[JDIR];
 
     this->dt = dt;
-    #if GEOMETRY == SPHERICAL
-      sinx2  = hydro->data->sinx2;
-      tanx2  = hydro->data->tanx2;
-      rt = hydro->data->rt;
-    #endif
-    if constexpr(Phys::isothermal) {
+    // Spherical-geometry helper arrays (always allocated; only used in spherical geometry)
+    sinx2  = hydro->data->sinx2;
+    tanx2  = hydro->data->tanx2;
+    rt = hydro->data->rt;
+    if(physics.isothermal) {
       eos = *(hydro->eos.get());
     }
     haveRotation = hydro->haveRotation;
@@ -66,11 +67,10 @@ struct Fluid_AddSourceTermsFunctor {
   IdefixArray3D<real> csIsoArr;
 
   real dt;
-#if GEOMETRY == SPHERICAL
+  // Spherical-geometry helper arrays (only used in spherical geometry)
   IdefixArray1D<real> sinx2;
   IdefixArray1D<real> tanx2;
   IdefixArray1D<real> rt;
-#endif
 
   EquationOfState eos;
 
@@ -91,23 +91,24 @@ struct Fluid_AddSourceTermsFunctor {
   // Functor Operator
   //*****************************************************************
   KOKKOS_INLINE_FUNCTION void operator() (const int k, const int j,  const int i) const {
-    #if GEOMETRY == CARTESIAN
+    const Geometry geometry = physics.geometry;
+    if(geometry == Geometry::Cartesian) {
       // Manually add Coriolis force in cartesian geometry. Otherwise
       // Coriolis is treated as a modification to the fluxes
       if(haveRotation) {
         Uc(MX1,k,j,i) +=   TWO_F * dt * Vc(RHO,k,j,i) * OmegaZ * Vc(VX2,k,j,i);
         Uc(MX2,k,j,i) += - TWO_F * dt * Vc(RHO,k,j,i) * OmegaZ * Vc(VX1,k,j,i);
       }
-    #endif
+    }
       // fetch fargo velocity when required
       [[maybe_unused]] real fargoV = ZERO_F;
       if(haveFargo) {
         // No source term when CARTESIAN+Fargo
-        #if GEOMETRY == POLAR
+        if(geometry == Geometry::Polar) {
           fargoV = fargoVelocity(k,i);
-        #elif GEOMETRY == SPHERICAL
+        } else if(geometry == Geometry::Spherical) {
           fargoV = fargoVelocity(j,i);
-        #endif
+        }
       }
 
       real Fnorm2,inv_Fnorm2,Er2,f_param2,xi,Prad;
@@ -125,59 +126,57 @@ struct Fluid_AddSourceTermsFunctor {
         Prad = HALF_F*(1.-xi)*Vc(ER,k,j,i);
       }
 
-#if GEOMETRY == CYLINDRICAL
-  #if COMPONENTS == 3
+if(geometry == Geometry::Cylindrical) {
       real vphi,Sm;
-      vphi = Vc(iVPHI,k,j,i);
+      vphi = Vc(iVPHI(geometry),k,j,i);
       if(haveRotation) vphi += OmegaZ*x1(i);
       if constexpr(Phys::radiation) {  // Radiation geometrical source terms
         Sm = 2.*Prad;
-        Sm += HALF_F*(3.*xi-1.)*Vc(ER,k,j,i)*Vc(iFPHI,k,j,i)*Vc(iFPHI,k,j,i)*inv_Fnorm2);
+        Sm += HALF_F*(3.*xi-1.)*Vc(ER,k,j,i)*Vc(iFPHI(geometry),k,j,i)*Vc(iFPHI(geometry),k,j,i)*inv_Fnorm2;
         Sm *= reduced_c;
       } else {
         Sm = Vc(RHO,k,j,i) * vphi*vphi; // Centrifugal
       }
       // Presure (because pressure is included in the flux, additional source terms arise)
-      if constexpr(Phys::isothermal) {
+      if(physics.isothermal) {
         real c2Iso = eos.GetWaveSpeed(k,j,i);
         c2Iso *= c2Iso;
 
         Sm += Vc(RHO,k,j,i)*c2Iso;
-      } else if constexpr(Phys::pressure) {
+      } else if(physics.haveEnergy) {
         Sm += Vc(PRS,k,j,i);
       }  // Pressure
-      if constexpr(Phys::mhd) {
-        Sm -=  Vc(iBPHI,k,j,i)*Vc(iBPHI,k,j,i); // Hoop stress
+      if(physics.mhd) {
+        Sm -=  Vc(iBPHI(geometry),k,j,i)*Vc(iBPHI(geometry),k,j,i); // Hoop stress
         // Magnetic pressure
         Sm += HALF_F*(EXPAND( Vc(BX1,k,j,i)*Vc(BX1,k,j,i)   ,
                               +Vc(BX2,k,j,i)*Vc(BX2,k,j,i)  ,
                               +Vc(BX3,k,j,i)*Vc(BX3,k,j,i)  ));
       } // MHD
       Uc(MX1,k,j,i) += dt * Sm / x1(i);
-  #endif // COMPONENTS
 
-#elif GEOMETRY == POLAR
+} else if(geometry == Geometry::Polar) {
       real vphi,Sm;
-      vphi = Vc(iVPHI,k,j,i) + fargoV;
+      vphi = Vc(iVPHI(geometry),k,j,i) + fargoV;
       if(haveRotation) vphi += OmegaZ*x1(i);
       if constexpr(Phys::radiation) { // Radiation geometrical source terms
         Sm = 2.*Prad;
-        Sm += HALF_F*(3.*xi-1.)*Vc(ER,k,j,i)*Vc(iFPHI,k,j,i)*Vc(iFPHI,k,j,i)*inv_Fnorm2;
+        Sm += HALF_F*(3.*xi-1.)*Vc(ER,k,j,i)*Vc(iFPHI(geometry),k,j,i)*Vc(iFPHI(geometry),k,j,i)*inv_Fnorm2;
         Sm *= reduced_c;
       } else {
         Sm = Vc(RHO,k,j,i) * vphi*vphi;  // Centrifugal
       }
       // Pressure (because we're including pressure in the flux,
       // we need that to get the radial pressure gradient)
-      if constexpr(Phys::isothermal) {
+      if(physics.isothermal) {
         real c2Iso = eos.GetWaveSpeed(k,j,i);
         c2Iso *= c2Iso;
         Sm += Vc(RHO,k,j,i)*c2Iso;
-      } else if constexpr(Phys::pressure) {
+      } else if(physics.haveEnergy) {
         Sm += Vc(PRS,k,j,i);
       } // Pressure
-      if constexpr(Phys::mhd) {
-        Sm -=  Vc(iBPHI,k,j,i)*Vc(iBPHI,k,j,i); // Hoop stress
+      if(physics.mhd) {
+        Sm -=  Vc(iBPHI(geometry),k,j,i)*Vc(iBPHI(geometry),k,j,i); // Hoop stress
         // Magnetic pressus
         Sm += HALF_F*(EXPAND( Vc(BX1,k,j,i)*Vc(BX1,k,j,i)   ,
                               +Vc(BX2,k,j,i)*Vc(BX2,k,j,i)  ,
@@ -185,68 +184,66 @@ struct Fluid_AddSourceTermsFunctor {
       } // MHD
       Uc(MX1,k,j,i) += dt * Sm / x1(i);
 
-#elif GEOMETRY == SPHERICAL
+} else if(geometry == Geometry::Spherical) {
       real vphi,Sm;
-      vphi = SELECT(ZERO_F, ZERO_F, Vc(iVPHI,k,j,i))+fargoV;
+      vphi = SELECT(ZERO_F, ZERO_F, Vc(iVPHI(geometry),k,j,i))+fargoV;
       if(haveRotation) vphi += OmegaZ*x1(i)*FABS(sinx2(j));
       if constexpr(Phys::radiation) {  // Radiation geometrical source terms
         Sm = EXPAND(2.*Prad,
-                    + HALF_F*(3.*xi-1.)*Vc(ER,k,j,i)*Vc(iFTH,k,j,i)*Vc(iFTH,k,j,i)*inv_Fnorm2,
-                    + HALF_F*(3.*xi-1.)*Vc(ER,k,j,i)*Vc(iFPHI,k,j,i)*Vc(iFPHI,k,j,i)*inv_Fnorm2);
+                    + HALF_F*(3.*xi-1.)*Vc(ER,k,j,i)*Vc(iFTH(geometry),k,j,i)*Vc(iFTH(geometry),k,j,i)*inv_Fnorm2,
+                    + HALF_F*(3.*xi-1.)*Vc(ER,k,j,i)*Vc(iFPHI(geometry),k,j,i)*Vc(iFPHI(geometry),k,j,i)*inv_Fnorm2);
         Sm *= reduced_c;
       } else {  // Centrifugal
         Sm = Vc(RHO,k,j,i) * (EXPAND( ZERO_F, + Vc(VX2,k,j,i)*Vc(VX2,k,j,i), + vphi*vphi));
       }
       // Pressure curvature
       [[maybe_unused]] real c2Iso{0};
-      if constexpr(Phys::isothermal) {
+      if(physics.isothermal) {
         c2Iso = eos.GetWaveSpeed(k,j,i);
         c2Iso *= c2Iso;
         Sm += 2.0*Vc(RHO,k,j,i)*c2Iso;
-      } else if constexpr(Phys::pressure) {
+      } else if(physics.haveEnergy) {
         Sm += 2.0*Vc(PRS,k,j,i);
       } // Pressure
-      if constexpr(Phys::mhd) {
+      if(physics.mhd) {
         // Hoop stress
         Sm -= EXPAND( ZERO_F   ,
-                      + Vc(iBTH,k,j,i)*Vc(iBTH,k,j,i)    ,
-                      + Vc(iBPHI,k,j,i)*Vc(iBPHI,k,j,i)  );
+                      + Vc(iBTH(geometry),k,j,i)*Vc(iBTH(geometry),k,j,i)    ,
+                      + Vc(iBPHI(geometry),k,j,i)*Vc(iBPHI(geometry),k,j,i)  );
         // 2* mag pressure curvature
         Sm += EXPAND( Vc(BX1,k,j,i)*Vc(BX1,k,j,i)   ,
                       +Vc(BX2,k,j,i)*Vc(BX2,k,j,i)  ,
                       +Vc(BX3,k,j,i)*Vc(BX3,k,j,i)  );
       } //MHD
       Uc(MX1,k,j,i) += dt*Sm/rt(i);
-  #if COMPONENTS >= 2
       real ct = 1.0/tanx2(j);
        // Centrifugal
       if constexpr(Phys::radiation) {
         Sm = EXPAND(ct*Prad,
-                    - HALF_F*(3.*xi-1.)*Vc(ER,k,j,i)*Vc(iFTH,k,j,i)*Vc(iFR,k,j,i)*inv_Fnorm2,
-                    + ct*HALF_F*(3.*xi-1.)*Vc(ER,k,j,i)*Vc(iFPHI,k,j,i)*Vc(iFPHI,k,j,i)*inv_Fnorm2);
+                    - HALF_F*(3.*xi-1.)*Vc(ER,k,j,i)*Vc(iFTH(geometry),k,j,i)*Vc(iFR(geometry),k,j,i)*inv_Fnorm2,
+                    + ct*HALF_F*(3.*xi-1.)*Vc(ER,k,j,i)*Vc(iFPHI(geometry),k,j,i)*Vc(iFPHI(geometry),k,j,i)*inv_Fnorm2);
         Sm *= reduced_c;
       } else {
-        Sm = Vc(RHO,k,j,i) * (EXPAND( ZERO_F, - Vc(iVTH,k,j,i)*Vc(iVR,k,j,i), + ct*vphi*vphi));
+        Sm = Vc(RHO,k,j,i) * (EXPAND( ZERO_F, - Vc(iVTH(geometry),k,j,i)*Vc(iVR(geometry),k,j,i), + ct*vphi*vphi));
       }
       // Pressure curvature
-      if constexpr(Phys::isothermal) {
+      if(physics.isothermal) {
         Sm += ct * c2Iso * Vc(RHO,k,j,i);
-      } else if constexpr(Phys::pressure) {
+      } else if(physics.haveEnergy) {
         Sm += ct * Vc(PRS,k,j,i);
       }
-      if constexpr(Phys::mhd) {
+      if(physics.mhd) {
         // Hoop stress
         Sm += EXPAND( ZERO_F       ,
-                      + Vc(iBTH,k,j,i)*Vc(iBR,k,j,i)        ,
-                      - ct*Vc(iBPHI,k,j,i)*Vc(iBPHI,k,j,i)  );
+                      + Vc(iBTH(geometry),k,j,i)*Vc(iBR(geometry),k,j,i)        ,
+                      - ct*Vc(iBPHI(geometry),k,j,i)*Vc(iBPHI(geometry),k,j,i)  );
         // Magnetic pressure
         Sm += HALF_F*ct*(EXPAND( Vc(BX1,k,j,i)*Vc(BX1,k,j,i)    ,
                                 +Vc(BX2,k,j,i)*Vc(BX2,k,j,i)   ,
                                 +Vc(BX3,k,j,i)*Vc(BX3,k,j,i))  );
       } // MHD
       Uc(MX2,k,j,i) += dt*Sm / rt(i);
-  #endif // COMPONENTS
-#endif
+}
     }
 };
 

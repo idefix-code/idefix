@@ -28,7 +28,7 @@ void SelfGravityFFT::Init(Input &input, DataBlock *datain) {
   CheckCompatibility();
 
   // FFT path currently requires periodic BC in all active dimensions
-  for (int dir = 0; dir < DIMENSIONS; dir++) {
+  for (int dir = 0; dir < grid->ndim; dir++) {
     if(grid->lbound[dir] != periodic || grid->rbound[dir] != periodic) {
       IDEFIX_ERROR("[SelfGravityFFT]: FFT solver requires periodic boundary "
                     "conditions in all active dimensions.");
@@ -83,9 +83,9 @@ void SelfGravityFFT::Init(Input &input, DataBlock *datain) {
 }
 
 void SelfGravityFFT::CheckCompatibility() {
-    #if GEOMETRY != CARTESIAN
+    if(data->mygrid->geometry != Geometry::Cartesian) {
     IDEFIX_ERROR("SelfGravityFFT supports CARTESIAN geometry only.");
-    #endif
+    }
     Grid *grid = data->mygrid;
     if(grid->np_int[IDIR] != data->np_int[IDIR] || grid->np_int[JDIR] != data->np_int[JDIR]) {
       IDEFIX_ERROR("SelfGravityFFT requires no domain decomposition in the X1 and X2 directions.");
@@ -164,7 +164,7 @@ void SelfGravityFFT::SetBoundaries(IdefixArray3D<real> &arr) {
                                                     data->np_tot[IDIR]);
   #endif
 
-  for(int dir = 0 ; dir < DIMENSIONS ; dir++) {
+  for(int dir = 0 ; dir < data->mygrid->ndim ; dir++) {
     // MPI Exchange data when needed
     #ifdef WITH_MPI
     if(data->mygrid->nproc[dir]>1) {

@@ -11,9 +11,3 @@
 //
 // Licensed under CeCILL 2.1 License, see COPYING for more information
 // ***********************************************************************************
-
-#define     COMPONENTS      2
-#define     DIMENSIONS      1
-#define     ISOTHERMAL
-
-#define     GEOMETRY        CARTESIAN

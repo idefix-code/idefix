@@ -32,6 +32,8 @@ class DataBlock;
 #define AXIS_BX2S_USE_ATHENA_REGULARISATION
 
 class Axis {
+  Physics physics;  ///< runtime physics config
+
  public:
   template <typename Phys>
   explicit Axis(Boundary<Phys> *);  // Initialisation
@@ -98,19 +100,21 @@ class Axis {
 
 template<typename Phys>
 Axis::Axis(Boundary<Phys> *boundary) {
+  physics = boundary->fluid->physics;
+  const Geometry geometry = physics.geometry;
   Vc = boundary->Vc;
   Vs = boundary->Vs;
   J = boundary->fluid->J;
 
   data = boundary->data;
-  haveMHD = Phys::mhd;
+  haveMHD = physics.mhd;
   nVar = boundary->nVar;
   haveCurrent = boundary->fluid->haveCurrent;
 
 
-  #if GEOMETRY != SPHERICAL
+  if(geometry != Geometry::Spherical) {
     IDEFIX_ERROR("Axis boundary conditions are only designed to handle spherical geometry");
-  #endif
+  }
 
 
   if(fabs((data->mygrid->xend[KDIR] - data->mygrid->xbeg[KDIR] -2.0*M_PI)) < 1e-10) {
@@ -150,11 +154,11 @@ Axis::Axis(Boundary<Phys> *boundary) {
   }
   Kokkos::deep_copy(symmetryVc, symmetryVcHost);
 
-  if constexpr(Phys::mhd) {
-    symmetryVs = IdefixArray1D<int>("Axis:SymmetryVs",DIMENSIONS);
+  if(physics.mhd) {
+    symmetryVs = IdefixArray1D<int>("Axis:SymmetryVs",physics.ndim);
     IdefixArray1D<int>::host_mirror_type symmetryVsHost = Kokkos::create_mirror_view(symmetryVs);
     // Init the array
-    for(int nv = 0; nv < DIMENSIONS; nv++) {
+    for(int nv = 0; nv < physics.ndim; nv++) {
       symmetryVsHost(nv) = 1;
       if (nv == BX2s)
         symmetryVsHost(nv) = -1;

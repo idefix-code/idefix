@@ -128,6 +128,8 @@ class DataBlock {
   bool haveRadiation {false};
   std::vector<std::unique_ptr<Fluid<RadiationPhysics>>> radiation; ///< Holder for radiation fluid
 
+  Physics physics;             ///< Runtime physics configuration (gas), parsed from the input file
+
   std::unique_ptr<Vtk> vtk;
   std::unique_ptr<Dump> dump;
   #ifdef WITH_HDF5

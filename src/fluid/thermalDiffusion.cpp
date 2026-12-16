@@ -66,14 +66,12 @@ void ThermalDiffusion::AddDiffusiveFlux(int dir, const real t, const IdefixArray
   IdefixArray1D<real> dx = this->data->dx[dir];
 
   EquationOfState eos = *(this->eos);
-  #if GEOMETRY == POLAR
-    IdefixArray1D<real> x1 = this->data->x[IDIR];
-  #endif
-  #if GEOMETRY == SPHERICAL
-    IdefixArray1D<real> rt   = this->data->rt;
-    IdefixArray1D<real> dmu  = this->data->dmu;
-    IdefixArray1D<real> dx2 = this->data->dx[JDIR];
-  #endif
+  const Geometry geometry = this->data->physics.geometry;
+  // Geometrical helper arrays (only used in polar/spherical geometry)
+  IdefixArray1D<real> x1 = this->data->x[IDIR];
+  IdefixArray1D<real> rt   = this->data->rt;
+  IdefixArray1D<real> dmu  = this->data->dmu;
+  IdefixArray1D<real> dx2 = this->data->dx[JDIR];
 
   HydroModuleStatus haveThermalDiffusion = this->status.status;
 
@@ -120,17 +118,17 @@ void ThermalDiffusion::AddDiffusiveFlux(int dir, const real t, const IdefixArray
 
         // dx at the interface is the averaged between the two adjacent centered dx
         real dl = HALF_F*(dx(ig-1) + dx(ig));
-        #if GEOMETRY == POLAR
+        if(geometry == Geometry::Polar) {
         if(dir==JDIR)
           dl = dl*x1(i);
 
-        #elif GEOMETRY == SPHERICAL
+        } else if(geometry == Geometry::Spherical) {
           if(dir==JDIR)
             dl = dl*rt(i);
           else
             if(dir==KDIR)
               dl = dl*rt(i)*dmu(j)/dx2(j);
-        #endif // GEOMETRY
+        }
 
         gradT = gradT/dl;
 

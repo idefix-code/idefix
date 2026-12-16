@@ -39,6 +39,10 @@
 class Output;
 class DataBlock;
 
+// VTK legacy file dataset formats
+#define VTK_RECTILINEAR_GRID    14
+#define VTK_STRUCTURED_GRID     35
+
 
 class BaseVtk {
  protected:
@@ -51,17 +55,19 @@ class BaseVtk {
 #ifdef WITH_MPI
   MPI_Offset offset;
 #endif
-  // define a mapping from global geometry flags defined in idefix.hpp
+  // define a mapping from the runtime geometry (enum Geometry in idefix.hpp)
   // to the ones we write in vtk files
   std::map<int, int> VTKGeometryFlags = {
-    {CARTESIAN, 0},
-    {POLAR, 1},
-    {SPHERICAL, 2},
-    {CYLINDRICAL, 3},
+    {static_cast<int>(Geometry::Cartesian),   0},
+    {static_cast<int>(Geometry::Polar),       1},
+    {static_cast<int>(Geometry::Spherical),   2},
+    {static_cast<int>(Geometry::Cylindrical), 3},
   };
 
   int vtkFileNumber = 0;
-  int geometry{VTKGeometryFlags[GEOMETRY]};
+  int geometry{0};   ///< VTK geometry flag, set from the runtime geometry in the ctor
+  int format{VTK_STRUCTURED_GRID};  ///< VTK dataset format (rectilinear or structured),
+                                    ///< set from the runtime geometry in the ctor
   int periodicity[3];
 
   bool isRoot;  // Whether this process is our root process for the current

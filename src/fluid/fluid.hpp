@@ -69,6 +69,13 @@ class Fluid {
   template <int> void CalcParabolicFlux(const real);
   template <int> void AddNonIdealMHDFlux(const real);
   template <int> void CalcRightHandSide(real, real );
+
+  // Kernel launches templated on the compile-time physics flags (KernelPhysics):
+  // the public functions above dispatch once on the runtime Physics into these,
+  // so that physics branches are compile-time (if constexpr) inside the kernels.
+  template <typename KP> void ConvertConsToPrimKernel();
+  template <typename KP> void ConvertPrimToConsKernel();
+  template <int dir, typename KP, int NDIM, Geometry G> void CalcRightHandSideKernels(real, real );
   void CalcCurrent();
   void AddSourceTerms(real, real );
   void CoarsenFlow(IdefixArray4D<real>&);
@@ -206,12 +213,15 @@ class Fluid {
   // Required by time integrator
   IdefixArray3D<real> InvDt;
 
-  std::array<IdefixArray4D<real>,DIMENSIONS> FluxRiemann;
+  std::array<IdefixArray4D<real>,3> FluxRiemann;   // indexed by direction, used up to physics.ndim
   IdefixArray3D<real> dMax;    // Maximum diffusion speed
 
   std::unique_ptr<RiemannSolver<Phys>> rSolver;
 
   DataBlock *data;
+
+  // Runtime physics configuration of this fluid (POD, copied into kernels by value)
+  Physics physics;
 
   // Data related to current instance of the Fluid object
   std::string prefix;
@@ -234,10 +244,10 @@ class Fluid {
   template <typename P>
   friend struct Fluid_AddSourceTermsFunctor;
 
-  template <typename P, int dir>
+  template <typename P, int dir, typename KP, int NDIM, Geometry G>
   friend struct Fluid_CorrectFluxFunctor;
 
-  template <typename P, int dir>
+  template <typename P, int dir, typename KP, int NDIM, Geometry G>
   friend struct Fluid_CalcRHSFunctor;
 
   template<typename P>
@@ -247,6 +257,11 @@ class Fluid {
   bool haveEmfBoundary{false};
   EmfBoundaryFunc emfBoundaryFunc{NULL};
 
+ public:
+  bool HaveEmfBoundary() const { return haveEmfBoundary; }
+  EmfBoundaryFunc GetEmfBoundaryFunc() const { return emfBoundaryFunc; }
+
+ private:
   // User defined source term
   SrcTermFunc<Phys> userSourceTerm{NULL};
   SrcTermFuncOld    userSourceTermOld{NULL};
@@ -306,6 +321,28 @@ class Fluid {
 
 template<typename Phys>
 Fluid<Phys>::Fluid(Grid &grid, Input &input, DataBlock *datain, int n) {
+  // Runtime physics configuration: copy the gas configuration from the datablock,
+  // and adjust it for dust/radiation species
+  this->physics = datain->physics;
+  if(Phys::dust) {
+    physics.dust = true;
+    physics.mhd = false;
+    physics.haveEnergy = false;
+    physics.isothermal = false;
+    physics.hasEos = false;
+    physics.nSlots = NVAR_MAX;  // all slots always allocated (fixed layout)
+    physics.nvar = 4;           // RHO, MX1..3 are the only active slots
+  }
+  if(Phys::radiation) {
+    physics.radiation = true;
+    physics.mhd = false;
+    physics.haveEnergy = false;
+    physics.isothermal = false;
+    physics.hasEos = false;
+    physics.nSlots = NVAR_MAX;  // all slots always allocated (fixed layout)
+    physics.nvar = 4;           // ER, FR1..3 are the only active slots
+  }
+
   // Create our own prefix
   prefix = std::string(Phys::prefix);
 
@@ -377,16 +414,8 @@ Fluid<Phys>::Fluid(Grid &grid, Input &input, DataBlock *datain, int n) {
   // Keep the instance # for later use
   instanceNumber = n;
 
-  #if ORDER < 1 || ORDER > 4
-     IDEFIX_ERROR("Reconstruction at chosen order is not implemented. Check your definitions file");
-  #endif
-
   // Source terms (always activated when non-cartesian geometry because of curvature source terms)
-#if GEOMETRY == CARTESIAN
-  this->haveSourceTerms = false;
-#else
-  this->haveSourceTerms = true;
-#endif
+  this->haveSourceTerms = (physics.geometry != Geometry::Cartesian);
 
   // Check whether we have rotation
   int rotation = input.CheckEntry(std::string(Phys::prefix),"rotation");
@@ -535,7 +564,7 @@ Fluid<Phys>::Fluid(Grid &grid, Input &input, DataBlock *datain, int n) {
     haveDrag = true;
   }
 
-  if constexpr(Phys::mhd) {
+  if(physics.mhd) {
     if(input.CheckEntry(std::string(Phys::prefix),"resistivity")>=0 ||
       input.CheckEntry(std::string(Phys::prefix),"ambipolar")>=0 ||
       input.CheckEntry(std::string(Phys::prefix),"hall")>=0 ) {
@@ -628,12 +657,12 @@ Fluid<Phys>::Fluid(Grid &grid, Input &input, DataBlock *datain, int n) {
   /////////////////////////////////////////
 
   // We now allocate the fields required by the hydro solver
-  Vc = IdefixArray4D<real>(prefix+"_Vc", Phys::nvar+nTracer,
+  Vc = IdefixArray4D<real>(prefix+"_Vc", physics.nSlots+nTracer,
                            data->np_tot[KDIR], data->np_tot[JDIR], data->np_tot[IDIR]);
-  Uc = IdefixArray4D<real>(prefix+"_Uc", Phys::nvar+nTracer,
+  Uc = IdefixArray4D<real>(prefix+"_Uc", physics.nSlots+nTracer,
                            data->np_tot[KDIR], data->np_tot[JDIR], data->np_tot[IDIR]);
 
-  data->states["current"].PushArray(Uc, State::center, prefix+"_Uc");
+  data->states["current"].PushArray(Uc, State::center, prefix+"_Uc", physics.nvar+nTracer);
 
   InvDt = IdefixArray3D<real>(prefix+"_InvDt",
                               data->np_tot[KDIR], data->np_tot[JDIR], data->np_tot[IDIR]);
@@ -642,24 +671,28 @@ Fluid<Phys>::Fluid(Grid &grid, Input &input, DataBlock *datain, int n) {
   dMax = IdefixArray3D<real>(prefix+"_dMax",
                               data->np_tot[KDIR], data->np_tot[JDIR], data->np_tot[IDIR]);
 
-  for(int i = 0 ; i < DIMENSIONS ; i++) {
+  for(int i = 0 ; i < physics.ndim ; i++) {
     FluxRiemann[i] = IdefixArray4D<real>(prefix+"_FluxRiemann_X"+std::to_string(i),
-                                        Phys::nvar+nTracer,
+                                        physics.nSlots+nTracer,
                                         data->np_tot[KDIR], data->np_tot[JDIR], data->np_tot[IDIR]);
   }
 
-  if constexpr(Phys::mhd) {
-    Vs = IdefixArray4D<real>(prefix+"_Vs", DIMENSIONS,
-              data->np_tot[KDIR]+KOFFSET, data->np_tot[JDIR]+JOFFSET, data->np_tot[IDIR]+IOFFSET);
+  if(physics.mhd) {
+    Vs = IdefixArray4D<real>(prefix+"_Vs", physics.ndim,
+              data->np_tot[KDIR]+dirOffset(KDIR,physics.ndim),
+              data->np_tot[JDIR]+dirOffset(JDIR,physics.ndim),
+              data->np_tot[IDIR]+dirOffset(IDIR,physics.ndim));
     #ifdef EVOLVE_VECTOR_POTENTIAL
-      #if DIMENSIONS == 1
+      if(physics.ndim == 1) {
         IDEFIX_ERROR("EVOLVE_VECTOR_POTENTIAL is not compatible with 1D MHD");
-      #else
+      } else {
         Ve = IdefixArray4D<real>(prefix+"_Ve", AX3e+1,
-              data->np_tot[KDIR]+KOFFSET, data->np_tot[JDIR]+JOFFSET, data->np_tot[IDIR]+IOFFSET);
+              data->np_tot[KDIR]+dirOffset(KDIR,physics.ndim),
+              data->np_tot[JDIR]+dirOffset(JDIR,physics.ndim),
+              data->np_tot[IDIR]+dirOffset(IDIR,physics.ndim));
 
         data->states["current"].PushArray(Ve, State::center, prefix+"_Ve");
-      #endif
+      }
     #else // EVOLVE_VECTOR_POTENTIAL
       data->states["current"].PushArray(Vs, State::center, prefix+"_Vs");
     #endif // EVOLVE_VECTOR_POTENTIAL
@@ -690,8 +723,8 @@ Fluid<Phys>::Fluid(Grid &grid, Input &input, DataBlock *datain, int n) {
     outputPrefix += "_";
   }
 
-  for(int i = 0 ; i < Phys::nvar+nTracer ;  i++) {
-    if(i < Phys::nvar) {
+  for(int i = 0 ; i < physics.nvar+nTracer ;  i++) {
+    if(i < physics.nvar) {
       // These are standard variable names
       switch(i) {
         case RHO:
@@ -716,19 +749,19 @@ Fluid<Phys>::Fluid(Grid &grid, Input &input, DataBlock *datain, int n) {
           break;
         case BX2:
           VcName.push_back("BX2");
-          #if DIMENSIONS < 2
+          if(physics.ndim < 2)
             data->dump->RegisterVariable(Vc, outputPrefix+"Vc-BX2", BX2, JDIR);
-          #endif
           break;
         case BX3:
           VcName.push_back("BX3");
-          #if DIMENSIONS < 3
+          if(physics.ndim < 3)
             data->dump->RegisterVariable(Vc, outputPrefix+"Vc-BX3", BX3, KDIR);
-          #endif
           break;
         case PRS:
           VcName.push_back("PRS");
-          data->dump->RegisterVariable(Vc, outputPrefix+"Vc-PRS", PRS);
+          if(physics.haveEnergy) {
+            data->dump->RegisterVariable(Vc, outputPrefix+"Vc-PRS", PRS);
+          }
           break;
         default:
           // unknown variable name (this should never happen, but who knows...)
@@ -736,8 +769,8 @@ Fluid<Phys>::Fluid(Grid &grid, Input &input, DataBlock *datain, int n) {
           data->vtk->RegisterVariable(Vc, outputPrefix+"Vc-"+std::to_string(i), i);
           break;
       }
-    } else { //if(i>=Phys::nvar)
-      std::string tracerLabel = std::string("TR")+std::to_string(i-Phys::nvar); // ="TRn"
+    } else { //if(i>=physics.nvar)
+      std::string tracerLabel = std::string("TR")+std::to_string(i-physics.nvar); // ="TRn"
       VcName.push_back(tracerLabel);
       data->dump->RegisterVariable(Vc, outputPrefix+"Vc-"+tracerLabel, i);
     }
@@ -747,8 +780,8 @@ Fluid<Phys>::Fluid(Grid &grid, Input &input, DataBlock *datain, int n) {
     #endif
   }
 
-  if constexpr(Phys::mhd) {
-      for(int i = 0 ; i < DIMENSIONS ; i++) {
+  if(physics.mhd) {
+      for(int i = 0 ; i < physics.ndim ; i++) {
         switch(i) {
           case 0:
             VsName.push_back("BX1s");
@@ -771,12 +804,12 @@ Fluid<Phys>::Fluid(Grid &grid, Input &input, DataBlock *datain, int n) {
       }
 
     #ifdef EVOLVE_VECTOR_POTENTIAL
-      #if DIMENSIONS < 3
+      if(physics.ndim < 3) {
         VeName.push_back("AX3e");
         data->dump->RegisterVariable(Ve, outputPrefix+"Ve-AX3e",
                                       AX3e, KDIR, DumpField::ArrayLocation::Edge);
-      #else
-        for(int i = 0 ; i < DIMENSIONS ; i++) {
+      } else {
+        for(int i = 0 ; i < physics.ndim ; i++) {
         switch(i) {
           case 0:
             VeName.push_back("AX1e");
@@ -797,7 +830,7 @@ Fluid<Phys>::Fluid(Grid &grid, Input &input, DataBlock *datain, int n) {
             VeName.push_back("Ve-"+std::to_string(i));
           }
         }
-      #endif
+      }
     #endif
   }
 
@@ -809,13 +842,17 @@ Fluid<Phys>::Fluid(Grid &grid, Input &input, DataBlock *datain, int n) {
     // Initialise Riemann Solver
   this->rSolver = std::make_unique<RiemannSolver<Phys>>(input, this);
 
-  if constexpr(Phys::mhd) {
+  if(physics.mhd) {
     this->emf = std::make_unique<ConstrainedTransport<Phys>>(input, this);
   }
 
   // Initialise the EOS
-  if constexpr(Phys::eos) {
-    this->eos = std::make_unique<EquationOfState>(input, data, this->prefix);
+  if(physics.hasEos) {
+    #ifdef EOS_FILE
+      this->eos = std::make_unique<EquationOfState>(input, data, this->prefix);
+    #else
+      this->eos = std::make_unique<EquationOfState>(input, data, this->prefix, physics.eos);
+    #endif
   }
 
   // Initialise boundary conditions

@@ -85,7 +85,7 @@ Here the options supported by the test script :
 
     usage: test.py [-h] [-noplot] [-ploterr] [-cmake CMAKE [CMAKE ...]] [-definitions DEFINITIONS]
                 [-dec DEC [DEC ...]] [-check] [-cuda] [-intel] [-hip] [-single] [-vectPot]
-                [-reconstruction RECONSTRUCTION] [-idefixDir IDEFIXDIR] [-mpi] [-all] [-init]
+                [-idefixDir IDEFIXDIR] [-mpi] [-all] [-init]
                 [-Werror] [-ccache] [-restart] [-v] [--help-pytest] [-fake] [-subdir SUBDIR]
 
     options:
@@ -103,8 +103,6 @@ Here the options supported by the test script :
     -hip                  Test on AMD GPU using HIP
     -single               Enable single precision
     -vectPot              Enable vector potential formulation
-    -reconstruction RECONSTRUCTION
-                            set reconstruction scheme (2=PLM, 3=LimO3, 4=PPM)
     -idefixDir IDEFIXDIR  Set directory for idefix source files (default $IDEFIX_DIR)
     -mpi                  Enable MPI
     -all                  Do all test suite (otherwise, just do the test with the current configuration)

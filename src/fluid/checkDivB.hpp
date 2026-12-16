@@ -22,6 +22,7 @@
 
 template<typename Phys>
 real Fluid<Phys>::CheckDivB() {
+  [[maybe_unused]] const Physics &physics = this->physics;
   real divB;
   IdefixArray4D<real> Vs = this->Vs;
   IdefixArray1D<real> dx1 = data->dx[IDIR];
@@ -32,6 +33,7 @@ real Fluid<Phys>::CheckDivB() {
   IdefixArray3D<real> Ax3 = data->A[KDIR];
   IdefixArray3D<real> dV = data->dV;
 
+  const int ndim = physics.ndim;   // captured by value in the kernel below
 
   idefix_reduce("CheckDivB",
     data->beg[KDIR], data->end[KDIR],
@@ -44,18 +46,39 @@ real Fluid<Phys>::CheckDivB() {
       dB1=dB2=dB3=ZERO_F;
       d1=d2=d3=ZERO_F;
 
-      D_EXPAND( dB1=(Ax1(k,j,i+1)*Vs(BX1s,k,j,i+1)-Ax1(k,j,i)*Vs(BX1s,k,j,i));  ,
-                dB2=(Ax2(k,j+1,i)*Vs(BX2s,k,j+1,i)-Ax2(k,j,i)*Vs(BX2s,k,j,i));  ,
-                dB3=(Ax3(k+1,j,i)*Vs(BX3s,k+1,j,i)-Ax3(k,j,i)*Vs(BX3s,k,j,i));  )
+      dB1=(Ax1(k,j,i+1)*Vs(BX1s,k,j,i+1)-Ax1(k,j,i)*Vs(BX1s,k,j,i));
+      if(ndim >= 2) {
+        dB2=(Ax2(k,j+1,i)*Vs(BX2s,k,j+1,i)-Ax2(k,j,i)*Vs(BX2s,k,j,i));
+      }
+      if(ndim == 3) {
+        dB3=(Ax3(k+1,j,i)*Vs(BX3s,k+1,j,i)-Ax3(k,j,i)*Vs(BX3s,k,j,i));
+      }
 
-      D_EXPAND( d1=0.5*(Ax1(k,j,i+1) + Ax1(k,j,i));  ,
-                d2=0.5*(Ax2(k,j+1,i) + Ax2(k,j,i));  ,
-                d3=0.5*(Ax3(k+1,j,i) + Ax3(k,j,i));  )
+      d1=0.5*(Ax1(k,j,i+1) + Ax1(k,j,i));
+      if(ndim >= 2) {
+        d2=0.5*(Ax2(k,j+1,i) + Ax2(k,j,i));
+      }
+      if(ndim == 3) {
+        d3=0.5*(Ax3(k+1,j,i) + Ax3(k,j,i));
+      }
 
 
-      const real amplitude = D_EXPAND( d1, + d2, + d3 );
+      real amplitude = d1;
+      if(ndim >= 2) {
+        amplitude += d2;
+      }
+      if(ndim == 3) {
+        amplitude += d3;
+      }
 
-      divBmax=FMAX(FABS(D_EXPAND(dB1, +dB2, +dB3))/amplitude,divBmax);
+      real divBhere = dB1;
+      if(ndim >= 2) {
+        divBhere += dB2;
+      }
+      if(ndim == 3) {
+        divBhere += dB3;
+      }
+      divBmax=FMAX(FABS(divBhere)/amplitude,divBmax);
     },
     Kokkos::Max<real>(divB) // reduction
   );

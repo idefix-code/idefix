@@ -43,6 +43,15 @@ class Grid {
   std::array<int,3> np_tot;          ///< total number of grid points (including ghosts)
   std::array<int,3> np_int;          ///< internal number of grid points (excluding ghosts)
 
+  int ndim{3};                       ///< active grid dimensions (1, 2 or 3), derived from
+                                     ///< which X?-grid entries are present in the input file
+
+  Geometry geometry{Geometry::Cartesian};  ///< coordinate system, parsed from [Grid] geometry
+
+  Reconstruction reconstruction{Reconstruction::PLM};  ///< reconstruction scheme, parsed
+                                                            ///< from [Grid] reconstruction; sizes
+                                                            ///< the ghost cells (3 for ppm, else 2)
+
   std::array<int,3> nghost;          ///< number of ghost cells
   std::array<BoundaryType,3> lbound;          ///< Boundary condition to the left
   std::array<BoundaryType,3> rbound;          ///< Boundary condition to the right

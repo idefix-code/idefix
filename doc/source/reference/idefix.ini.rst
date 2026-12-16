@@ -38,6 +38,19 @@ Each entry defines a series of grid blocks which are concatenated along the dire
 | ...repeat for each block...| ...                     | ...                          |
 +----------------------------+-------------------------+------------------------------+
 
+In addition, the ``Grid`` section accepts the following entry:
+
++----------------+--------------------+------------------------------------------------------------------------------------------------------+
+|  Entry name    | Parameter type     | Comment                                                                                              |
++================+====================+======================================================================================================+
+| reconstruction | string             | | Reconstruction scheme of the primitive variables at cell interfaces:                               |
+|                |                    | | ``constant`` (1st order, donor cell), ``plm`` (2nd order, piecewise linear                         |
+|                |                    | | with Van Leer limiter, default), ``limo3`` (3rd order, Cada & Torrilhon 2009)                      |
+|                |                    | | or ``ppm`` (4th order, piecewise parabolic, Colella & Woodward 1984).                              |
+|                |                    | | The number of ghost cells is adjusted automatically: 2 for                                         |
+|                |                    | | ``constant``/``plm``/``limo3``, 3 for ``ppm``.                                                     |
++----------------+--------------------+------------------------------------------------------------------------------------------------------+
+
 In the example above, we define in ``X1`` direction a uniform grid (``u``) of 64 points starting at ``X1=0.0`` and ending at ``X1=1.0``.
 This would be written in the input file as:
 
@@ -232,6 +245,12 @@ This section enables the orbital advection algorithm provided in *Idefix*. More 
 | maxShift       | integer                 | | optional: when using MPI with a domain decomposition in the azimuthal direction, this sets|
 |                |                         | | the maximum number of cells Fargo is allowed to shift the domain at each time step.       |
 |                |                         | | Default: 10                                                                               |
++----------------+-------------------------+---------------------------------------------------------------------------------------------+
+| highOrder      | boolean                 | | optional: use a piecewise parabolic (PPM) advection scheme instead of                     |
+|                |                         | | the default piecewise linear (PLM) one. Independent of                                    |
+|                |                         | | ``[Grid] reconstruction``.                                                                |
+|                |                         | | Default: the ``-DIdefix_HIGH_ORDER_FARGO`` build value (``no`` unless set                 |
+|                |                         | | at cmake time)                                                                            |
 +----------------+-------------------------+---------------------------------------------------------------------------------------------+
 
 .. _forcingSection:

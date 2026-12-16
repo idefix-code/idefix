@@ -6,8 +6,7 @@
       "dec": [2, 2],
       "noplot": true,
       "vectPot": false,
-      "single": false,
-      "reconstruction": 2
+      "single": false
   },
   "variants": [
     {

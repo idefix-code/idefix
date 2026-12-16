@@ -45,6 +45,8 @@ Xdmf::Xdmf(Input &input, DataBlock *datain) {
   // Create a local datablock as an image of gridin
 
   this->data = datain;
+  const int ndim = data->mygrid->ndim;
+  const Geometry geometry = data->mygrid->geometry;
 
   // Pointer to global grid
   GridHost grid(*(data->mygrid));
@@ -105,19 +107,19 @@ Xdmf::Xdmf(Input &input, DataBlock *datain) {
   this->ngx3 = grid.nghost[KDIR];
 
   // Store coordinates for later use
-  this->xnode = new DUMP_DATATYPE[nx1+IOFFSET];
-  this->ynode = new DUMP_DATATYPE[nx2+JOFFSET];
-  this->znode = new DUMP_DATATYPE[nx3+KOFFSET];
+  this->xnode = new DUMP_DATATYPE[nx1+dirOffset(IDIR,ndim)];
+  this->ynode = new DUMP_DATATYPE[nx2+dirOffset(JDIR,ndim)];
+  this->znode = new DUMP_DATATYPE[nx3+dirOffset(KDIR,ndim)];
   this->xcell = new DUMP_DATATYPE[nx1];
   this->ycell = new DUMP_DATATYPE[nx2];
   this->zcell = new DUMP_DATATYPE[nx3];
 
-  for (int32_t i = 0; i < nx1 + IOFFSET; i++) {
+  for (int32_t i = 0; i < nx1 + dirOffset(IDIR,ndim); i++) {
     xnode[i] = static_cast<DUMP_DATATYPE>(grid.xl[IDIR](i + grid.nghost[IDIR]));
     if (i<nx1) xcell[i] = static_cast<DUMP_DATATYPE>(grid.x[IDIR](i + grid.nghost[IDIR]));
   }
-  for (int32_t j = 0; j < nx2 + JOFFSET; j++) {
-    if(DIMENSIONS==1) {
+  for (int32_t j = 0; j < nx2 + dirOffset(JDIR,ndim); j++) {
+    if(ndim==1) {
       ynode[j] = static_cast<DUMP_DATATYPE>(0.0);
       if (j<nx2) ycell[j] = static_cast<DUMP_DATATYPE>(0.0);
     } else {
@@ -125,8 +127,8 @@ Xdmf::Xdmf(Input &input, DataBlock *datain) {
       if (j<nx2) ycell[j] = static_cast<DUMP_DATATYPE>(grid.x[JDIR](j + grid.nghost[JDIR]));
     }
   }
-  for (int32_t k = 0; k < nx3 + KOFFSET; k++) {
-    if(DIMENSIONS<3) {
+  for (int32_t k = 0; k < nx3 + dirOffset(KDIR,ndim); k++) {
+    if(ndim<3) {
       znode[k] = static_cast<DUMP_DATATYPE>(0.0);
       if (k<nx3) zcell[k] = static_cast<DUMP_DATATYPE>(0.0);
     } else {
@@ -160,13 +162,13 @@ Xdmf::Xdmf(Input &input, DataBlock *datain) {
   // Since we use cell-defined xdmf variables,
   // we add one cell in each direction when we're looking at the last
   // sub-domain in each direction
-  this->nodesize[3] += IOFFSET;
-  this->nodesize[2] += JOFFSET;
-  this->nodesize[1] += KOFFSET;
+  this->nodesize[3] += dirOffset(IDIR,ndim);
+  this->nodesize[2] += dirOffset(JDIR,ndim);
+  this->nodesize[1] += dirOffset(KDIR,ndim);
 
-  if(data->mygrid->xproc[0] == data->mygrid->nproc[0]-1) this->nodesubsize[3] += IOFFSET;
-  if(data->mygrid->xproc[1] == data->mygrid->nproc[1]-1) this->nodesubsize[2] += JOFFSET;
-  if(data->mygrid->xproc[2] == data->mygrid->nproc[2]-1) this->nodesubsize[1] += KOFFSET;
+  if(data->mygrid->xproc[0] == data->mygrid->nproc[0]-1) this->nodesubsize[3] += dirOffset(IDIR,ndim);
+  if(data->mygrid->xproc[1] == data->mygrid->nproc[1]-1) this->nodesubsize[2] += dirOffset(JDIR,ndim);
+  if(data->mygrid->xproc[2] == data->mygrid->nproc[2]-1) this->nodesubsize[1] += dirOffset(KDIR,ndim);
 
   // Allocate a node and cell views on the host
   node_coord = IdefixHostArray4D<DUMP_DATATYPE>("XdmfNodeCoord", nodesubsize[0],
@@ -197,15 +199,15 @@ Xdmf::Xdmf(Input &input, DataBlock *datain) {
   for (int32_t k = 0; k < nodesubsize[1]; k++) {
     for (int32_t j = 0; j < nodesubsize[2]; j++) {
       for (int32_t i = 0; i < nodesubsize[3]; i++) {
-        D_EXPAND( x1 = grid.xl[IDIR](i + data->gbeg[IDIR]);  ,
-                  x2 = grid.xl[JDIR](j + data->gbeg[JDIR]);  ,
-                  x3 = grid.xl[KDIR](k + data->gbeg[KDIR]);  )
+        x1 = grid.xl[IDIR](i + data->gbeg[IDIR]);
+        x2 = grid.xl[JDIR](j + data->gbeg[JDIR]);
+        x3 = grid.xl[KDIR](k + data->gbeg[KDIR]);
         if ( (k<(cellsubsize[1])) && (j<(cellsubsize[2])) && (i<(cellsubsize[3])) ) {
-          D_EXPAND( x1_cell = grid.x[IDIR](i + data->gbeg[IDIR]);  ,
-                    x2_cell = grid.x[JDIR](j + data->gbeg[JDIR]);  ,
-                    x3_cell = grid.x[KDIR](k + data->gbeg[KDIR]);  )
+          x1_cell = grid.x[IDIR](i + data->gbeg[IDIR]);
+          x2_cell = grid.x[JDIR](j + data->gbeg[JDIR]);
+          x3_cell = grid.x[KDIR](k + data->gbeg[KDIR]);
         }
-        #if (GEOMETRY == CARTESIAN) || (GEOMETRY == CYLINDRICAL)
+        if((geometry == Geometry::Cartesian) || (geometry == Geometry::Cylindrical)) {
         node_coord(0,k,j,i) = x1;
         node_coord(1,k,j,i) = x2;
         node_coord(2,k,j,i) = x3;
@@ -215,7 +217,7 @@ Xdmf::Xdmf(Input &input, DataBlock *datain) {
           cell_coord(2,k,j,i) = x3_cell;
         }
 
-        #elif GEOMETRY == POLAR
+        } else if(geometry == Geometry::Polar) {
         node_coord(0,k,j,i) = x1 * cos(x2);
         node_coord(1,k,j,i) = x1 * sin(x2);
         node_coord(2,k,j,i) = x3;
@@ -225,8 +227,8 @@ Xdmf::Xdmf(Input &input, DataBlock *datain) {
           cell_coord(2,k,j,i) = x3_cell;
         }
 
-        #elif GEOMETRY == SPHERICAL
-          #if DIMENSIONS == 1
+        } else if(geometry == Geometry::Spherical) {
+          if(ndim == 1) {
         node_coord(0,k,j,i) = x1;
         node_coord(1,k,j,i) = 0.0;
         node_coord(2,k,j,i) = 0.0;
@@ -235,7 +237,7 @@ Xdmf::Xdmf(Input &input, DataBlock *datain) {
           cell_coord(1,k,j,i) = 0.0;
           cell_coord(2,k,j,i) = 0.0;
         }
-          #elif DIMENSIONS == 2
+          } else if(ndim == 2) {
         node_coord(0,k,j,i) = x1 * sin(x2);
         node_coord(1,k,j,i) = x1 * cos(x2);
         node_coord(2,k,j,i) = 0.0;
@@ -244,7 +246,7 @@ Xdmf::Xdmf(Input &input, DataBlock *datain) {
           cell_coord(1,k,j,i) = x1_cell * cos(x2_cell);
           cell_coord(2,k,j,i) = 0.0;
         }
-          #elif DIMENSIONS == 3
+          } else {
         node_coord(0,k,j,i) = x1 * sin(x2) * cos(x3);
         node_coord(1,k,j,i) = x1 * sin(x2) * sin(x3);
         node_coord(2,k,j,i) = x1 * cos(x2);
@@ -253,15 +255,15 @@ Xdmf::Xdmf(Input &input, DataBlock *datain) {
           cell_coord(1,k,j,i) = x1_cell * sin(x2_cell) * sin(x3_cell);
           cell_coord(2,k,j,i) = x1_cell * cos(x2_cell);
         }
-          #endif // DIMENSIONS
-        #endif // GEOMETRY
+          }
+        }
       }
     }
   }
 
   // Create MPI view when using MPI I/O
   #ifdef WITH_MPI
-  #if (DIMENSIONS == 1) || (DIMENSIONS == 3)
+  if(ndim != 2) {
   for(int dir = 0; dir < 3 ; dir++) {
     // XDMF assumes Fortran array ordering, hence arrays dimensions are filled backwards
     // So ordering is 3D/1D: Z-Y-X and 2D: Y-X-Z
@@ -270,16 +272,16 @@ Xdmf::Xdmf(Input &input, DataBlock *datain) {
     this->mpi_data_size[dir] = grid.np_int[2-dir];
     this->mpi_data_subsize[dir] = data->np_int[2-dir];
   }
-  #elif (DIMENSIONS == 2)
-  for(int dir = 0; dir < DIMENSIONS ; dir++) {
+  } else {
+  for(int dir = 0; dir < ndim ; dir++) {
     // XDMF assumes Fortran array ordering, hence arrays dimensions are filled backwards
     // So ordering is 3D/1D: Z-Y-X and 2D: Y-X-Z
     // offset in the destination array
-    this->mpi_data_start[dir] = data->gbeg[DIMENSIONS-dir-1]-grid.nghost[DIMENSIONS-dir-1];
-    this->mpi_data_size[dir] = grid.np_int[DIMENSIONS-dir-1];
-    this->mpi_data_subsize[dir] = data->np_int[DIMENSIONS-dir-1];
+    this->mpi_data_start[dir] = data->gbeg[ndim-dir-1]-grid.nghost[ndim-dir-1];
+    this->mpi_data_size[dir] = grid.np_int[ndim-dir-1];
+    this->mpi_data_subsize[dir] = data->np_int[ndim-dir-1];
   }
-  for(int dir = DIMENSIONS; dir < 3 ; dir++) {
+  for(int dir = ndim; dir < 3 ; dir++) {
     // XDMF assumes Fortran array ordering, hence arrays dimensions are filled backwards
     // So ordering is 3D/1D: Z-Y-X and 2D: Y-X-Z
     // offset in the destination array
@@ -287,7 +289,7 @@ Xdmf::Xdmf(Input &input, DataBlock *datain) {
     this->mpi_data_size[dir] = grid.np_int[dir];
     this->mpi_data_subsize[dir] = data->np_int[dir];
   }
-  #endif
+  }
   #endif
 
   // Register variables that are required in restart dumps
@@ -297,6 +299,7 @@ Xdmf::Xdmf(Input &input, DataBlock *datain) {
 
 int Xdmf::Write() {
   idfx::pushRegion("Xdmf::Write");
+  const int ndim = data->mygrid->ndim;
   fs::path filename;
   fs::path filename_xmf;
   [[maybe_unused]] hid_t err;
@@ -305,13 +308,7 @@ int Xdmf::Write() {
 
   // Create a copy of the dataBlock on Host, and sync it.
 
-  #if DIMENSIONS == 1
-  [[maybe_unused]] int tot_dim = 1;
-  #elif DIMENSIONS == 2
-  [[maybe_unused]] int tot_dim = 2;
-  #elif DIMENSIONS == 3
-  [[maybe_unused]] int tot_dim = 3;
-  #endif
+  [[maybe_unused]] int tot_dim = ndim;
 
   std::stringstream ssfileName, ssfileNameXmf, ssxdmfFileNum;
   #ifndef XDMF_DOUBLE
@@ -384,28 +381,28 @@ int Xdmf::Write() {
     stride[dir] = static_cast<hsize_t>(1);
   }
   #else
-  #if (DIMENSIONS == 1) || (DIMENSIONS == 3)
+  if(ndim != 2) {
   field_data_size[0] = static_cast<hsize_t>(this->nx3);
   field_data_size[1] = static_cast<hsize_t>(this->nx2);
   field_data_size[2] = static_cast<hsize_t>(this->nx1);
   field_data_subsize[0] = static_cast<hsize_t>(this->nx3loc);
   field_data_subsize[1] = static_cast<hsize_t>(this->nx2loc);
   field_data_subsize[2] = static_cast<hsize_t>(this->nx1loc);
-  #elif DIMENSIONS == 2
+  } else {
   field_data_size[0] = static_cast<hsize_t>(this->nx2);
   field_data_size[1] = static_cast<hsize_t>(this->nx1);
   field_data_size[2] = static_cast<hsize_t>(this->nx3);
   field_data_subsize[0] = static_cast<hsize_t>(this->nx2loc);
   field_data_subsize[1] = static_cast<hsize_t>(this->nx1loc);
   field_data_subsize[2] = static_cast<hsize_t>(this->nx3loc);
-  #endif
+  }
   for(int dir = 0; dir < 3 ; dir++) {
     field_data_start[dir] = static_cast<hsize_t>(0);
     stride[dir] = static_cast<hsize_t>(1);
   }
   #endif
 
-  int rank = DIMENSIONS;
+  int rank = ndim;
   hsize_t dimens[3], offset[3];
   hid_t dataspace = H5Screate_simple(rank, field_data_size, NULL);
   #ifdef WITH_MPI
@@ -414,11 +411,11 @@ int Xdmf::Write() {
                             field_data_subsize, NULL);
   #endif
 
-  #if (DIMENSIONS == 1) || (DIMENSIONS == 3)
+  if(ndim != 2) {
   dimens[0] = nx3loc; dimens[1] = nx2loc; dimens[2] = nx1loc;
-  #elif DIMENSIONS == 2
+  } else {
   dimens[0] = nx2loc; dimens[1] = nx1loc; dimens[2] = nx3loc;
-  #endif
+  }
   hid_t memspace = H5Screate_simple(rank, dimens, NULL);
 
   offset[0] = 0; offset[1] = 0; offset[2] = 0;
@@ -485,6 +482,7 @@ void Xdmf::WriteHeader(
 
   hid_t dataspace, memspace, dataset;
   hid_t strspace, stratt, string_type;
+  const int ndim = data->mygrid->ndim;
   hid_t tspace, tattr;
   hid_t unit_info, unit_attr;
   hid_t group;
@@ -583,21 +581,19 @@ void Xdmf::WriteHeader(
   H5Aclose(stratt);
   H5Sclose(strspace);
 
-  #if GEOMETRY == CARTESIAN
-  std::string geometry = "cartesian";
-  #elif GEOMETRY == CYLINDRICAL
-  std::string geometry = "cylindrical";
-  #elif GEOMETRY == POLAR
-  std::string geometry = "polar";
-  #elif GEOMETRY == SPHERICAL
-  std::string geometry = "spherical";
-  #endif
+  std::string geometryStr;
+  switch(data->mygrid->geometry) {
+    case Geometry::Cartesian:   geometryStr = "cartesian";   break;
+    case Geometry::Cylindrical: geometryStr = "cylindrical"; break;
+    case Geometry::Polar:       geometryStr = "polar";       break;
+    case Geometry::Spherical:   geometryStr = "spherical";   break;
+  }
   strspace = H5Screate_simple(1, &dimstr, NULL);
   string_type = H5Tcopy(H5T_C_S1);
-  H5Tset_size(string_type, strlen( geometry.c_str() ));
+  H5Tset_size(string_type, strlen( geometryStr.c_str() ));
   H5Tset_strpad(string_type, H5T_STR_SPACEPAD);
   stratt = H5Acreate(timestep, "geometry", string_type, strspace, H5P_DEFAULT);
-  err = H5Awrite(stratt, string_type, geometry.c_str());
+  err = H5Awrite(stratt, string_type, geometryStr.c_str());
   H5Aclose(stratt);
   H5Sclose(strspace);
 
@@ -616,39 +612,39 @@ void Xdmf::WriteHeader(
   H5Aclose(stratt);
   H5Sclose(strspace);
 
-  hsize_t dimens[DIMENSIONS];
-  hsize_t start[DIMENSIONS];
-  hsize_t stride[DIMENSIONS];
-  hsize_t count[DIMENSIONS];
+  hsize_t dimens[3];
+  hsize_t start[3];
+  hsize_t stride[3];
+  hsize_t count[3];
 
   /* Create group "cell_coords" (centered mesh) */
   group = H5Gcreate2(fileHdf, "cell_coords", H5P_DEFAULT, gcpl, H5P_DEFAULT);
 
-  #if (DIMENSIONS == 1) || (DIMENSIONS == 3)
-  for (int dir = 0; dir < DIMENSIONS; dir++) {
+  if(ndim != 2) {
+  for (int dir = 0; dir < ndim; dir++) {
     dimens[dir] = this->cellsize[dir+1];
   }
-  #elif DIMENSIONS == 2
-  for (int dir = 0; dir < DIMENSIONS; dir++) {
-    dimens[dir] = this->cellsize[DIMENSIONS+dir];
+  } else {
+  for (int dir = 0; dir < ndim; dir++) {
+    dimens[dir] = this->cellsize[ndim+dir];
   }
-  #endif
-  rank   = DIMENSIONS;
+  }
+  rank   = ndim;
   dataspace = H5Screate_simple(rank, dimens, NULL);
 
-  #if (DIMENSIONS == 1) || (DIMENSIONS == 3)
-  for (int dir = 0; dir < DIMENSIONS; dir++) {
+  if(ndim != 2) {
+  for (int dir = 0; dir < ndim; dir++) {
     start[dir]  = this->cellstart[dir+1];
     stride[dir] = 1;
     count[dir]  = this->cellsubsize[dir+1];
   }
-  #elif DIMENSIONS == 2
-  for (int dir = 0; dir < DIMENSIONS; dir++) {
-    start[dir]  = this->cellstart[DIMENSIONS+dir];
+  } else {
+  for (int dir = 0; dir < ndim; dir++) {
+    start[dir]  = this->cellstart[ndim+dir];
     stride[dir] = 1;
-    count[dir]  = this->cellsubsize[DIMENSIONS+dir];
+    count[dir]  = this->cellsubsize[ndim+dir];
   }
-  #endif
+  }
   err = H5Sselect_hyperslab(dataspace, H5S_SELECT_SET,
                             start, stride, count, NULL);
 
@@ -691,38 +687,38 @@ void Xdmf::WriteHeader(
   /* Create group "node_coords" (node mesh) */
   group = H5Gcreate2(fileHdf, "node_coords", H5P_DEFAULT, gcpl, H5P_DEFAULT);
 
-  #if (DIMENSIONS == 1) || (DIMENSIONS == 3)
-  for (int dir = 0; dir < DIMENSIONS; dir++) {
+  if(ndim != 2) {
+  for (int dir = 0; dir < ndim; dir++) {
     dimens[dir] = this->nodesize[dir+1];
   }
-  #elif DIMENSIONS == 2
-  for (int dir = 0; dir < DIMENSIONS; dir++) {
-    dimens[dir] = this->nodesize[DIMENSIONS+dir];
+  } else {
+  for (int dir = 0; dir < ndim; dir++) {
+    dimens[dir] = this->nodesize[ndim+dir];
   }
-  #endif
+  }
 
   dataspace = H5Screate_simple(rank, dimens, NULL);
 
-  #if (DIMENSIONS == 1) || (DIMENSIONS == 3)
-  for (int dir = 0; dir < DIMENSIONS; dir++) {
+  if(ndim != 2) {
+  for (int dir = 0; dir < ndim; dir++) {
     start[dir]  = this->nodestart[dir+1];
     stride[dir] = 1;
     count[dir]  = this->nodesubsize[dir+1];
     // if (grid->rbound[dir] != 0) count[nd] += 1;
   }
-  #elif DIMENSIONS == 2
-  for (int dir = 0; dir < DIMENSIONS; dir++) {
-    start[dir]  = this->nodestart[DIMENSIONS+dir];
+  } else {
+  for (int dir = 0; dir < ndim; dir++) {
+    start[dir]  = this->nodestart[ndim+dir];
     stride[dir] = 1;
-    count[dir]  = this->nodesubsize[DIMENSIONS+dir];
+    count[dir]  = this->nodesubsize[ndim+dir];
     // if (grid->rbound[dir] != 0) count[nd] += 1;
   }
-  #endif
+  }
 
   err = H5Sselect_hyperslab(dataspace, H5S_SELECT_SET,
                             start, stride, count, NULL);
 
-  // for (int dir = 0; dir < DIMENSIONS; dir++) {
+  // for (int dir = 0; dir < ndim; dir++) {
   //  dimens[dir] = this->nodesubsize[dir+1];
     // if (grid->rbound[nr] != 0) dimens[nd] += 1;
   // }
@@ -777,16 +773,14 @@ void Xdmf::WriteHeader(
     ssxmfcontent << " <Domain>" << std::endl;
     ssxmfcontent << "   <Grid Name=\"node_mesh\" GridType=\"Uniform\">" << std::endl;
     ssxmfcontent << "    <Time Value=\"" << time << "\"/>" << std::endl;
-    #if DIMENSIONS == 1
-    ssxmfcontent << "     <Topology TopologyType=\"1DSMesh\" NumberOfElements=\"";
-    int tot_dim = 1;
-    #elif DIMENSIONS == 2
-    ssxmfcontent << "     <Topology TopologyType=\"2DSMesh\" NumberOfElements=\"";
-    int tot_dim = 2;
-    #elif DIMENSIONS == 3
-    ssxmfcontent << "     <Topology TopologyType=\"3DSMesh\" NumberOfElements=\"";
-    int tot_dim = 3;
-    #endif
+    if(ndim == 1) {
+        ssxmfcontent << "     <Topology TopologyType=\"1DSMesh\" NumberOfElements=\"";
+    } else if(ndim == 2) {
+        ssxmfcontent << "     <Topology TopologyType=\"2DSMesh\" NumberOfElements=\"";
+    } else {
+        ssxmfcontent << "     <Topology TopologyType=\"3DSMesh\" NumberOfElements=\"";
+    }
+    int tot_dim = ndim;
     for (int dir = 3-tot_dim; dir < 3; dir++) {
       ssxmfcontent << this->nodesize[dir+1];
       if (dir<2)
@@ -841,6 +835,7 @@ void Xdmf::WriteScalar(
 *
 *********************************************************************** */
 
+  const int ndim = data->mygrid->ndim;
   std::stringstream ssdataset_name;
   std::string dataset_name;
   std::stringstream ssgroup_name;
@@ -870,9 +865,9 @@ void Xdmf::WriteScalar(
     ssxmfcontent << "\" AttributeType=\"Scalar\" Center=\"Cell\">" << std::endl;
 
     ssxmfcontent << "       <DataItem Dimensions=\"";
-    for (int dir = 0; dir < DIMENSIONS; dir++) {
+    for (int dir = 0; dir < ndim; dir++) {
      ssxmfcontent << dims[dir];
-     if (dir<(DIMENSIONS-1))
+     if (dir<(ndim-1))
        ssxmfcontent << " ";
     }
 
@@ -905,6 +900,7 @@ void Xdmf::WriteFooter(
 *
 *********************************************************************** */
   // We define the dataset.
+  const int ndim = data->mygrid->ndim;
   std::vector<size_t> dims_cells(3), offset_cells(3), count_cells(3);
   std::vector<std::string> directions {"X", "Y", "Z"};
 
@@ -916,13 +912,7 @@ void Xdmf::WriteFooter(
 
   if (idfx::prank==0) {
     std::stringstream ssxmfcontent;
-    #if DIMENSIONS == 1
-    int tot_dim = 1;
-    #elif DIMENSIONS == 2
-    int tot_dim = 2;
-    #elif DIMENSIONS == 3
-    int tot_dim = 3;
-    #endif
+    int tot_dim = ndim;
 
     for(int dir = 0; dir < tot_dim ; dir++) {
       ssxmfcontent << "     <Attribute Name=\"" << directions[dir];

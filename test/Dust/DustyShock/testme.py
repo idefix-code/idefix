@@ -52,5 +52,4 @@ if not test.all:
         testMe(test)
 else:
     test.noplot = True
-    test.reconstruction = 2
     testMe(test)

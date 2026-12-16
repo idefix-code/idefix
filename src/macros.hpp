@@ -3,10 +3,10 @@
 //
 // Source file src/macros.hpp
 //
-// Last modified : 10/2024
+// Last modified : 11/2026
 //
 // Copyright(C) by :
-// - Geoffroy Lesur <geoffroy.lesur@univ-grenoble-alpes.fr> (IPAG/UGA/CNRS - 2020 - 2023)
+// - Geoffroy Lesur <geoffroy.lesur@univ-grenoble-alpes.fr> (IPAG/UGA/CNRS - 2020)
 // - Soufiane Baghdadi <soufiane.baghdadi@univ-grenoble-alpes.fr> (IPAG/UGA/CNRS - 2020)
 // - Clément Robert <clement.robert@univ-grenoble-alpes.fr> (IPAG/UGA/CNRS - 2021 - 2024)
 // and other code contributors
@@ -21,141 +21,126 @@
 
 #include <cstdio>
 
-#if COMPONENTS == 1
-  #define EXPAND(a,b,c) a
-  #define SELECT(a,b,c) a
-#endif
+// The number of components is fixed to 3: EXPAND pastes its three arguments,
+// SELECT picks the third one.
+#define EXPAND(a,b,c) a b c
+#define SELECT(a,b,c) c
 
-#if COMPONENTS == 2
-  #define EXPAND(a,b,c) a b
-  #define SELECT(a,b,c) b
-#endif
+// The number of active dimensions (ndim) is a runtime parameter (Physics::ndim),
+// derived from which X?-grid entries are present in the input file.
+// Direction interface-count offsets (former IOFFSET/JOFFSET/KOFFSET macros):
+// +1 in active dimensions, 0 in degenerate (sliced) ones.
+KOKKOS_INLINE_FUNCTION int dirOffset(int dir, int ndim) {
+  return (dir < ndim) ? 1 : 0;
+}
 
-#if COMPONENTS == 3
-  #define EXPAND(a,b,c) a b c
-  #define SELECT(a,b,c) c
-#endif
-
-#if DIMENSIONS == 1
-  #define D_EXPAND(a,b,c)  a
-  #define D_SELECT(a,b,c)  a
-  #define IOFFSET 1
-  #define JOFFSET 0
-  #define KOFFSET 0
-#endif
-
-#if DIMENSIONS == 2
-  #define D_EXPAND(a,b,c) a b
-  #define D_SELECT(a,b,c) b
-  #define IOFFSET 1
-  #define JOFFSET 1
-  #define KOFFSET 0
-#endif
-
-#if DIMENSIONS == 3
-  #define D_EXPAND(a,b,c) a b c
-  #define D_SELECT(a,b,c) c
-  #define IOFFSET 1
-  #define JOFFSET 1
-  #define KOFFSET 1
-#endif
-
-// Spatial averages macros.
-//    The following set of macros provide a compact way to perform multi-D
+// Spatial averages as inline functions.
+//    The following functions provide a compact way to perform multi-D
 //    averages from cell centered values to interfaces.
-//    For instance, \C AVERAGE_X(q,k,j,i) will simply take the
-//    arithmetic average betwen q(i-1) and q(i) at the i-1/2 interface.
-//    Likewise, AVERAGE_YZ(q,k,j,i) will produce an average at the
+//    For instance, AVERAGE_3D_X(q,k,j,i) takes the
+//    arithmetic average between q(i-1) and q(i) at the i-1/2 interface.
+//    Likewise, AVERAGE_3D_YZ(q,k,j,i) produces an average at the
 //    j-1/2 and k-1/2 edge.
+//    Indices are clamped to 0: degenerate (inactive) dimensions have extent 1,
+//    so clamped terms coincide with the unshifted ones and the result is
+//    exactly the average over the active dimensions only.
 
+template<typename V>
+KOKKOS_INLINE_FUNCTION auto AVERAGE_3D_X(const V& q, int k, int j, int i) {
+  int im1 = (i > 0) ? i-1 : 0;
+  return 0.5*(q(k,j,i) + q(k,j,im1));
+}
 
-#define AVERAGE_3D_X(q,k,j,i)   (0.5*(q(k,j,i) + q(k,j,i-1)))
+template<typename V>
+KOKKOS_INLINE_FUNCTION auto AVERAGE_3D_Y(const V& q, int k, int j, int i) {
+  int jm1 = (j > 0) ? j-1 : 0;
+  return 0.5*(q(k,j,i) + q(k,jm1,i));
+}
 
-#if DIMENSIONS == 1
+template<typename V>
+KOKKOS_INLINE_FUNCTION auto AVERAGE_3D_Z(const V& q, int k, int j, int i) {
+  int km1 = (k > 0) ? k-1 : 0;
+  return 0.5*(q(k,j,i) + q(km1,j,i));
+}
 
-  #define AVERAGE_3D_Y(q,k,j,i)    (q(0,0,i))
-  #define AVERAGE_3D_Z(q,k,j,i)    (q(0,0,i))
+template<typename V>
+KOKKOS_INLINE_FUNCTION auto AVERAGE_3D_XY(const V& q, int k, int j, int i) {
+  int im1 = (i > 0) ? i-1 : 0;
+  int jm1 = (j > 0) ? j-1 : 0;
+  return 0.25*(q(k,j,i) + q(k,j,im1) + q(k,jm1,i) + q(k,jm1,im1));
+}
 
-  #define AVERAGE_3D_XY(q,k,j,i)   AVERAGE_3D_X(q,0,0,i)
-  #define AVERAGE_3D_XZ(q,k,j,i)   AVERAGE_3D_X(q,0,0,i)
-  #define AVERAGE_3D_YZ(q,k,j,i)   (q(0,0,i))
+template<typename V>
+KOKKOS_INLINE_FUNCTION auto AVERAGE_3D_XZ(const V& q, int k, int j, int i) {
+  int im1 = (i > 0) ? i-1 : 0;
+  int km1 = (k > 0) ? k-1 : 0;
+  return 0.25*(q(k,j,i) + q(k,j,im1) + q(km1,j,i) + q(km1,j,im1));
+}
 
-  #define AVERAGE_3D_XYZ(q,k,j,i)  0.5*(q(0,0,i) + q(0,0,i-1))
+template<typename V>
+KOKKOS_INLINE_FUNCTION auto AVERAGE_3D_YZ(const V& q, int k, int j, int i) {
+  int jm1 = (j > 0) ? j-1 : 0;
+  int km1 = (k > 0) ? k-1 : 0;
+  return 0.25*(q(k,j,i) + q(k,jm1,i) + q(km1,j,i) + q(km1,jm1,i));
+}
 
-#elif DIMENSIONS == 2
-
-  #define AVERAGE_3D_Y(q,k,j,i)   (0.5*(q(k,j,i) + q(k,j-1,i)))
-  #define AVERAGE_3D_Z(q,k,j,i)    (q(0,j,i))
-
-  #define AVERAGE_3D_XY(q,k,j,i)   ( 0.25*(  q(k,j,i)   + q(k,j,i-1)      \
-                                        + q(k,j-1,i) + q(k,j-1,i-1)) )
-  #define AVERAGE_3D_XZ(q,k,j,i)   (0.5*(q(0,j,i) + q(0,j,i-1)))
-  #define AVERAGE_3D_YZ(q,k,j,i)   (0.5*(q(0,j,i) + q(0,j-1,i)))
-
-  #define AVERAGE_3D_XYZ(q,k,j,i)  (0.25*(  q(0,j,i)   + q(0,j,i-1)       \
-                                       + q(0,j-1,i) + q(0,j-1,i-1)))
-
-#elif DIMENSIONS == 3
-
-  #define AVERAGE_3D_Y(q,k,j,i)   (0.5*(q(k,j,i) + q(k,j-1,i)))
-  #define AVERAGE_3D_Z(q,k,j,i)   (0.5*(q(k,j,i) + q(k-1,j,i)))
-
-  #define AVERAGE_3D_XY(q,k,j,i)  (0.25*(  q(k,j,i)   + q(k,j,i-1)        \
-                                       + q(k,j-1,i) + q(k,j-1,i-1)) )
-  #define AVERAGE_3D_XZ(q,k,j,i)  (0.25*(  q(k,j,i)   + q(k,j,i-1)        \
-                                       + q(k-1,j,i) + q(k-1,j,i-1)) )
-  #define AVERAGE_3D_YZ(q,k,j,i)  (0.25*(  q(k,j,i)   + q(k,j-1,i)        \
-                                       + q(k-1,j,i) + q(k-1,j-1,i)) )
-  #define AVERAGE_3D_XYZ(q,k,j,i) (0.125*(  q(k,j,i)   + q(k,j,i-1)       \
-                                       + q(k,j-1,i) + q(k,j-1,i-1)        \
-                                       + q(k-1,j,i)   + q(k-1,j,i-1)      \
-                                       + q(k-1,j-1,i) + q(k-1,j-1,i-1)))
-#endif
+template<typename V>
+KOKKOS_INLINE_FUNCTION auto AVERAGE_3D_XYZ(const V& q, int k, int j, int i) {
+  int im1 = (i > 0) ? i-1 : 0;
+  int jm1 = (j > 0) ? j-1 : 0;
+  int km1 = (k > 0) ? k-1 : 0;
+  return 0.125*(q(k,j,i)   + q(k,j,im1)   + q(k,jm1,i)   + q(k,jm1,im1)
+              + q(km1,j,i) + q(km1,j,im1) + q(km1,jm1,i) + q(km1,jm1,im1));
+}
 
 // Same but for 4D views
-#define AVERAGE_4D_X(q,n,k,j,i)   (0.5*(q(n,k,j,i) + q(n,k,j,i-1)))
+template<typename V>
+KOKKOS_INLINE_FUNCTION auto AVERAGE_4D_X(const V& q, int n, int k, int j, int i) {
+  int im1 = (i > 0) ? i-1 : 0;
+  return 0.5*(q(n,k,j,i) + q(n,k,j,im1));
+}
 
-#if DIMENSIONS == 1
+template<typename V>
+KOKKOS_INLINE_FUNCTION auto AVERAGE_4D_Y(const V& q, int n, int k, int j, int i) {
+  int jm1 = (j > 0) ? j-1 : 0;
+  return 0.5*(q(n,k,j,i) + q(n,k,jm1,i));
+}
 
-  #define AVERAGE_4D_Y(q,n,k,j,i)    (q(n,0,0,i))
-  #define AVERAGE_4D_Z(q,n,k,j,i)    (q(n,0,0,i))
+template<typename V>
+KOKKOS_INLINE_FUNCTION auto AVERAGE_4D_Z(const V& q, int n, int k, int j, int i) {
+  int km1 = (k > 0) ? k-1 : 0;
+  return 0.5*(q(n,k,j,i) + q(n,km1,j,i));
+}
 
-  #define AVERAGE_4D_XY(q,n,k,j,i)   AVERAGE_4D_X(q,n,0,0,i)
-  #define AVERAGE_4D_XZ(q,n,k,j,i)   AVERAGE_4D_X(q,n,0,0,i)
-  #define AVERAGE_4D_YZ(q,n,k,j,i)   (q(n,0,0,i))
+template<typename V>
+KOKKOS_INLINE_FUNCTION auto AVERAGE_4D_XY(const V& q, int n, int k, int j, int i) {
+  int im1 = (i > 0) ? i-1 : 0;
+  int jm1 = (j > 0) ? j-1 : 0;
+  return 0.25*(q(n,k,j,i) + q(n,k,j,im1) + q(n,k,jm1,i) + q(n,k,jm1,im1));
+}
 
-  #define AVERAGE_4D_XYZ(q,n,k,j,i)  0.5*(q(n,0,0,i) + q(n,0,0,i-1))
+template<typename V>
+KOKKOS_INLINE_FUNCTION auto AVERAGE_4D_XZ(const V& q, int n, int k, int j, int i) {
+  int im1 = (i > 0) ? i-1 : 0;
+  int km1 = (k > 0) ? k-1 : 0;
+  return 0.25*(q(n,k,j,i) + q(n,k,j,im1) + q(n,km1,j,i) + q(n,km1,j,im1));
+}
 
-#elif DIMENSIONS == 2
+template<typename V>
+KOKKOS_INLINE_FUNCTION auto AVERAGE_4D_YZ(const V& q, int n, int k, int j, int i) {
+  int jm1 = (j > 0) ? j-1 : 0;
+  int km1 = (k > 0) ? k-1 : 0;
+  return 0.25*(q(n,k,j,i) + q(n,k,jm1,i) + q(n,km1,j,i) + q(n,km1,jm1,i));
+}
 
-
-  #define AVERAGE_4D_Y(q,n,k,j,i)   (0.5*(q(n,k,j,i) + q(n,k,j-1,i)))
-  #define AVERAGE_4D_Z(q,n,k,j,i)    (q(n,0,j,i))
-
-  #define AVERAGE_4D_XY(q,n,k,j,i)   ( 0.25*(  q(n,k,j,i)   + q(n,k,j,i-1)    \
-                                        + q(n,k,j-1,i) + q(n,k,j-1,i-1)) )
-  #define AVERAGE_4D_XZ(q,n,k,j,i)   (0.5*(q(n,0,j,i) + q(n,0,j,i-1)))
-  #define AVERAGE_4D_YZ(q,n,k,j,i)   (0.5*(q(n,0,j,i) + q(n,0,j-1,i)))
-
-  #define AVERAGE_4D_XYZ(q,n,k,j,i)  (0.25*(  q(n,0,j,i)   + q(n,0,j,i-1)    \
-                                       + q(n,0,j-1,i) + q(n,0,j-1,i-1)))
-
-#elif DIMENSIONS == 3
-
-  #define AVERAGE_4D_Y(q,n,k,j,i)   (0.5*(q(n,k,j,i) + q(n,k,j-1,i)))
-  #define AVERAGE_4D_Z(q,n,k,j,i)   (0.5*(q(n,k,j,i) + q(n,k-1,j,i)))
-
-  #define AVERAGE_4D_XY(q,n,k,j,i)  (0.25*(  q(n,k,j,i)   + q(n,k,j,i-1)     \
-                                       + q(n,k,j-1,i) + q(n,k,j-1,i-1)) )
-  #define AVERAGE_4D_XZ(q,n,k,j,i)  (0.25*(  q(n,k,j,i)   + q(n,k,j,i-1)     \
-                                       + q(n,k-1,j,i) + q(n,k-1,j,i-1)) )
-  #define AVERAGE_4D_YZ(q,n,k,j,i)  (0.25*(  q(n,k,j,i)   + q(n,k,j-1,i)     \
-                                       + q(n,k-1,j,i) + q(n,k-1,j-1,i)) )
-  #define AVERAGE_4D_XYZ(q,n,k,j,i) (0.125*(  q(n,k,j,i)   + q(n,k,j,i-1)    \
-                                       + q(n,k,j-1,i) + q(n,k,j-1,i-1)       \
-                                       + q(n,k-1,j,i)   + q(n,k-1,j,i-1)     \
-                                       + q(n,k-1,j-1,i) + q(n,k-1,j-1,i-1)))
-#endif
+template<typename V>
+KOKKOS_INLINE_FUNCTION auto AVERAGE_4D_XYZ(const V& q, int n, int k, int j, int i) {
+  int im1 = (i > 0) ? i-1 : 0;
+  int jm1 = (j > 0) ? j-1 : 0;
+  int km1 = (k > 0) ? k-1 : 0;
+  return 0.125*(q(n,k,j,i)   + q(n,k,j,im1)   + q(n,k,jm1,i)   + q(n,k,jm1,im1)
+              + q(n,km1,j,i) + q(n,km1,j,im1) + q(n,km1,jm1,i) + q(n,km1,jm1,im1));
+}
 
 
 

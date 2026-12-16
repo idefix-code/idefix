@@ -12,8 +12,4 @@
 // Licensed under CeCILL 2.1 License, see COPYING for more information
 // ***********************************************************************************
 
-#define     COMPONENTS      3
-#define     DIMENSIONS      1
-#define     GEOMETRY        SPHERICAL
-
 #define     SMALL_PRESSURE_TEMPERATURE   (0.1)

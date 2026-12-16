@@ -33,6 +33,8 @@ template <typename Phys> class Fluid;
 class DataBlock;
 
 class BragThermalDiffusion {
+  Physics physics;  ///< runtime physics config
+
  public:
   template <typename Phys>
   BragThermalDiffusion(Input &, Grid &, Fluid<Phys> *);  // Initialisation
@@ -97,6 +99,7 @@ BragThermalDiffusion::BragThermalDiffusion(Input &input, Grid &grid, Fluid<Phys>
                             eos(hydroin->eos.get()),
                             data(hydroin->data),
                             status(hydroin->bragThermalDiffusionStatus) {
+  physics = hydroin->physics;
   idfx::pushRegion("BragThermalDiffusion::BragThermalDiffusion");
 
   if(input.CheckEntry("Hydro","bragTDiffusion")>=0) {
@@ -173,13 +176,13 @@ BragThermalDiffusion::BragThermalDiffusion(Input &input, Grid &grid, Fluid<Phys>
                    "in the .ini file");
   }
 
-  #ifndef MHD
+  if(!(physics.mhd)) {
     IDEFIX_ERROR("Braginskii Thermal diffusion requires MHD");
-  #endif
-  #ifdef ISOTHERMAL
+  }
+  if(physics.isothermal) {
     IDEFIX_ERROR("Braginskii Thermal diffusion is not compatible"
                  "with the ISOTHERMAL approximation");
-  #endif
+  }
 
   idfx::popRegion();
 }
@@ -255,6 +258,9 @@ BragThermalDiffusion::BragThermalDiffusion(Input &input, Grid &grid, Fluid<Phys>
 template <PLMLimiter limTemplate>
 void BragThermalDiffusion::AddBragDiffusiveFluxLim(int dir, const real t,
                                                 const IdefixArray4D<real> &Flux) {
+  [[maybe_unused]] const Physics &physics = this->physics;
+  const int ndim = physics.ndim;
+  const Geometry geometry = physics.geometry;
   idfx::pushRegion("BragThermalDiffusion::AddBragDiffusiveFluxLim");
 
   IdefixArray4D<real> Vc = this->Vc;
@@ -282,10 +288,9 @@ void BragThermalDiffusion::AddBragDiffusiveFluxLim(int dir, const real t,
 
   IdefixArray1D<real> dx = this->data->dx[dir];
 
-  #if GEOMETRY == SPHERICAL
-    IdefixArray1D<real> rt   = this->data->rt;
-    IdefixArray1D<real> dmu  = this->data->dmu;
-  #endif
+  // Spherical-geometry helper arrays (only used when geometry is spherical)
+  IdefixArray1D<real> rt   = this->data->rt;
+  IdefixArray1D<real> dmu  = this->data->dmu;
 
   IdefixArray1D<real> x1 = this->data->x[IDIR];
   IdefixArray1D<real> x2 = this->data->x[JDIR];
@@ -297,12 +302,10 @@ void BragThermalDiffusion::AddBragDiffusiveFluxLim(int dir, const real t,
   IdefixArray1D<real> dx2 = this->data->dx[JDIR];
   IdefixArray1D<real> dx3 = this->data->dx[KDIR];
 
-  #if GEOMETRY == SPHERICAL
   IdefixArray1D<real> sinx2 = this->data->sinx2;
   IdefixArray1D<real> tanx2 = this->data->tanx2;
   IdefixArray1D<real> sinx2m = this->data->sinx2m;
   IdefixArray1D<real> tanx2m = this->data->tanx2m;
-  #endif
   real knorConstant = this->knor;
   real kparConstant = this->kpar;
   real clessAlphaConst = this->clessAlpha;
@@ -374,14 +377,14 @@ void BragThermalDiffusion::AddBragDiffusiveFluxLim(int dir, const real t,
           }
         }
 
-        D_EXPAND( Bi = BX_I; ,
-          Bj = BY_I; ,
-          Bk = BZ_I; )
+                Bi = BX_I;
+        if(ndim>=2) { Bj = BY_I; }
+        if(ndim==3) { Bk = BZ_I; }
         Bn = BX_I;
 
-        #if GEOMETRY == CARTESIAN
+        if(geometry == Geometry::Cartesian) {
           dTi = D_DX_I_T(Vc)/dx1(i);
-          #if DIMENSIONS >= 2
+          if(ndim >= 2) {
             if (haveSlopeLimiter) {
               dTj = SL::PLMLim(SL_DY_T(Vc,k,j,i-1)/dx2(j),
                                  SL_DY_T(Vc,k,j+1,i-1)/dx2(j+1));
@@ -391,7 +394,7 @@ void BragThermalDiffusion::AddBragDiffusiveFluxLim(int dir, const real t,
             } else {
               dTj = D_DY_I_T(Vc)/dx2(j);
             }
-            #if DIMENSIONS == 3
+            if(ndim == 3) {
               if (haveSlopeLimiter) {
                 dTk = SL::PLMLim(SL_DZ_T(Vc,k,j,i-1)/dx3(k),
                                    SL_DZ_T(Vc,k+1,j,i-1)/dx3(k+1));
@@ -401,11 +404,11 @@ void BragThermalDiffusion::AddBragDiffusiveFluxLim(int dir, const real t,
               } else {
                 dTk = D_DZ_I_T(Vc)/dx3(k);
               }
-            #endif
-          #endif
-        #elif GEOMETRY == CYLINDRICAL
+            }
+          }
+        } else if(geometry == Geometry::Cylindrical) {
           dTi = D_DX_I_T(Vc)/dx1(i);
-          #if DIMENSIONS >= 2
+          if(ndim >= 2) {
             if (haveSlopeLimiter) {
               dTj = SL::PLMLim(SL_DY_T(Vc,k,j,i-1)/dx2(j),
                                  SL_DY_T(Vc,k,j+1,i-1)/dx2(j+1));
@@ -415,11 +418,11 @@ void BragThermalDiffusion::AddBragDiffusiveFluxLim(int dir, const real t,
             } else {
               dTj = D_DY_I_T(Vc)/dx2(j);
             }
-          #endif
+          }
           // No cylindrical geometry in 3D!
-        #elif GEOMETRY == POLAR
+        } else if(geometry == Geometry::Polar) {
           dTi = D_DX_I_T(Vc)/dx1(i);
-          #if DIMENSIONS >= 2
+          if(ndim >= 2) {
             if (haveSlopeLimiter) {
               dTj = 1./x1(i-1)*SL::PLMLim(SL_DY_T(Vc,k,j,i-1)/dx2(j),
                                             SL_DY_T(Vc,k,j+1,i-1)/dx2(j+1));
@@ -429,7 +432,7 @@ void BragThermalDiffusion::AddBragDiffusiveFluxLim(int dir, const real t,
             } else {
               dTj = 1./x1l(i)*D_DY_I_T(Vc)/dx2(j); // 1/r dTj/dxj
             }
-            #if DIMENSIONS == 3
+            if(ndim == 3) {
               if (haveSlopeLimiter) {
                 dTk = SL::PLMLim(SL_DZ_T(Vc,k,j,i-1)/dx3(k),
                                    SL_DZ_T(Vc,k+1,j,i-1)/dx3(k+1));
@@ -439,9 +442,9 @@ void BragThermalDiffusion::AddBragDiffusiveFluxLim(int dir, const real t,
               } else {
                 dTk = D_DZ_I_T(Vc)/dx3(k);
               }
-            #endif
-          #endif
-        #elif GEOMETRY == SPHERICAL
+            }
+          }
+        } else if(geometry == Geometry::Spherical) {
             real s_1 = sinx2(j);
 
             // Trick to ensure that the axis does not lead to Nans
@@ -453,8 +456,7 @@ void BragThermalDiffusion::AddBragDiffusiveFluxLim(int dir, const real t,
 
           dTi = D_DX_I_T(Vc)/dx1(i);
 
-          #if DIMENSIONS >= 2
-
+          if(ndim >= 2) {
             if (haveSlopeLimiter) {
               dTj = 1./x1(i-1)*SL::PLMLim(SL_DY_T(Vc,k,j,i-1)/dx2(j),
                                             SL_DY_T(Vc,k,j+1,i-1)/dx2(j+1));
@@ -464,7 +466,7 @@ void BragThermalDiffusion::AddBragDiffusiveFluxLim(int dir, const real t,
             } else {
               dTj = 1./x1l(i)*D_DY_I_T(Vc)/dx2(j); // 1/r dTj/dxj
             }
-            #if DIMENSIONS == 3
+            if(ndim == 3) {
               if (haveSlopeLimiter) {
                 dTk = s_1/x1(i-1)*SL::PLMLim(SL_DZ_T(Vc,k,j,i-1)/dx3(k),
                                                SL_DZ_T(Vc,k+1,j,i-1)/dx3(k+1));
@@ -474,9 +476,9 @@ void BragThermalDiffusion::AddBragDiffusiveFluxLim(int dir, const real t,
               } else {
                 dTk = s_1/x1l(i)*D_DZ_I_T(Vc)/dx3(k);
               }
-            #endif
-          #endif
-        #endif // GEOMETRY
+            }
+          }
+        }
 
         real gamma_m1 = eos.GetGamma(Vc(PRS,k,j,i),Vc(RHO,k,j,i)) - ONE_F;
 
@@ -537,7 +539,7 @@ void BragThermalDiffusion::AddBragDiffusiveFluxLim(int dir, const real t,
                 Bk = BZ_J; )
         Bn = BY_J;
 
-        #if GEOMETRY == CARTESIAN
+        if(geometry == Geometry::Cartesian) {
           if (haveSlopeLimiter) {
             dTi = SL::PLMLim(SL_DX_T(Vc,k,j-1,i)/dx1(i),
                               SL_DX_T(Vc,k,j-1,i+1)/dx1(i+1));
@@ -548,7 +550,7 @@ void BragThermalDiffusion::AddBragDiffusiveFluxLim(int dir, const real t,
             dTi = D_DX_J_T(Vc)/dx1(i);
           }
           dTj = D_DY_J_T(Vc)/dx2(j);
-          #if DIMENSIONS == 3
+          if(ndim == 3) {
             if (haveSlopeLimiter) {
               dTk = SL::PLMLim(SL_DX_T(Vc,k,j-1,i)/dx3(k),
                                  SL_DX_T(Vc,k+1,j-1,i)/dx3(k+1));
@@ -558,8 +560,8 @@ void BragThermalDiffusion::AddBragDiffusiveFluxLim(int dir, const real t,
             } else {
               dTk = D_DZ_J_T(Vc)/dx3(k);
             }
-          #endif
-        #elif GEOMETRY == CYLINDRICAL
+          }
+        } else if(geometry == Geometry::Cylindrical) {
           if (haveSlopeLimiter) {
             dTi = SL::PLMLim(SL_DX_T(Vc,k,j-1,i)/dx1(i),
                                SL_DX_T(Vc,k,j-1,i+1)/dx1(i+1));
@@ -571,7 +573,7 @@ void BragThermalDiffusion::AddBragDiffusiveFluxLim(int dir, const real t,
           }
           dTj = D_DY_J_T(Vc)/dx2(j);
           // No cylindrical geometry in 3D!
-        #elif GEOMETRY == POLAR
+        } else if(geometry == Geometry::Polar) {
           //gradT = ... + 1/r dT/dtheta + ...
           if (haveSlopeLimiter) {
             dTi = SL::PLMLim(SL_DX_T(Vc,k,j-1,i)/dx1(i),
@@ -583,7 +585,7 @@ void BragThermalDiffusion::AddBragDiffusiveFluxLim(int dir, const real t,
             dTi = D_DX_J_T(Vc)/dx1(i);
           }
           dTj = 1./x1(i)*D_DY_J_T(Vc)/dx2(j);
-          #if DIMENSIONS == 3
+          if(ndim == 3) {
             if (haveSlopeLimiter) {
               dTk = SL::PLMLim(SL_DX_T(Vc,k,j-1,i)/dx3(k),
                                  SL_DX_T(Vc,k+1,j-1,i)/dx3(k+1));
@@ -593,8 +595,8 @@ void BragThermalDiffusion::AddBragDiffusiveFluxLim(int dir, const real t,
             } else {
               dTk = D_DZ_J_T(Vc)/dx3(k);
             }
-          #endif
-        #elif GEOMETRY == SPHERICAL
+          }
+        } else if(geometry == Geometry::Spherical) {
           if (haveSlopeLimiter) {
             dTi = SL::PLMLim(SL_DX_T(Vc,k,j-1,i)/dx1(i),
                                SL_DX_T(Vc,k,j-1,i+1)/dx1(i+1));
@@ -605,7 +607,7 @@ void BragThermalDiffusion::AddBragDiffusiveFluxLim(int dir, const real t,
             dTi = D_DX_J_T(Vc)/dx1(i);
           }
           dTj = 1./x1(i)*D_DY_J_T(Vc)/dx2(j);
-          #if DIMENSIONS == 3
+          if(ndim == 3) {
             if (haveSlopeLimiter) {
               real s_1 = sinx2(j-1);
 
@@ -641,8 +643,8 @@ void BragThermalDiffusion::AddBragDiffusiveFluxLim(int dir, const real t,
 
               dTk = s_1/x1(i)*D_DZ_J_T(Vc)/dx3(k);
             }
-          #endif
-        #endif // GEOMETRY
+          }
+        }
 
         real gamma_m1 = eos.GetGamma(Vc(PRS,k,j,i),Vc(RHO,k,j,i)) - ONE_F;
 
@@ -701,7 +703,7 @@ void BragThermalDiffusion::AddBragDiffusiveFluxLim(int dir, const real t,
         Bk = BZ_K;
         Bn = Bk;
 
-        #if GEOMETRY == CARTESIAN
+        if(geometry == Geometry::Cartesian) {
           if (haveSlopeLimiter) {
             dTi = SL::PLMLim(SL_DX_T(Vc,k-1,j,i)/dx1(i),
                                SL_DX_T(Vc,k-1,j,i+1)/dx1(i+1));
@@ -719,7 +721,7 @@ void BragThermalDiffusion::AddBragDiffusiveFluxLim(int dir, const real t,
           }
           dTk = D_DZ_K_T(Vc)/dx3(k);
         // No cylindrical geometry in 3D!
-        #elif GEOMETRY == POLAR
+        } else if(geometry == Geometry::Polar) {
           if (haveSlopeLimiter) {
             dTi = SL::PLMLim(SL_DX_T(Vc,k-1,j,i)/dx1(i),
                                SL_DX_T(Vc,k-1,j,i+1)/dx1(i+1));
@@ -737,7 +739,7 @@ void BragThermalDiffusion::AddBragDiffusiveFluxLim(int dir, const real t,
             dTj = 1./x1(i)*D_DY_K_T(Vc)/dx2(j); // 1/r dTj/dxj
           }
           dTk = D_DZ_K_T(Vc)/dx3(k);
-        #elif GEOMETRY == SPHERICAL
+        } else if(geometry == Geometry::Spherical) {
             real s_1 = sinx2(j);
 
           // Trick to ensure that the axis does not lead to Nans
@@ -765,7 +767,7 @@ void BragThermalDiffusion::AddBragDiffusiveFluxLim(int dir, const real t,
           }
           dTk = s_1/x1(i)*D_DZ_K_T(Vc)/dx3(k);
           //gradT = ... + ... + 1/(r*sin(theta)) dTphi/dphi
-        #endif // GEOMETRY
+        }
 
         real gamma_m1 = eos.GetGamma(Vc(PRS,k,j,i),Vc(RHO,k,j,i)) - ONE_F;
 
@@ -798,9 +800,21 @@ void BragThermalDiffusion::AddBragDiffusiveFluxLim(int dir, const real t,
       }
       // From here, gradients and normal have been computed, so we just need to get the fluxes
 
-      bgradT = D_EXPAND( Bi*dTi , + Bj*dTj, +Bk*dTk);
-      Bmag = D_EXPAND( Bi*Bi , + Bj*Bj, + Bk*Bk);
-      // EXPAND can yield unexpected behaviour when DIMENSIONS < COMPONENTS
+            bgradT = Bi*dTi;
+      if(ndim >= 2) {
+        bgradT += Bj*dTj;
+      }
+      if(ndim == 3) {
+        bgradT += Bk*dTk;
+      }
+            Bmag = Bi*Bi;
+      if(ndim >= 2) {
+        Bmag += Bj*Bj;
+      }
+      if(ndim == 3) {
+        Bmag += Bk*Bk;
+      }
+      // EXPAND always expands all 3 components
       //printf("%f , %f\n", Bmag, EXPAND(Bi*Bi, + Bj*Bj, + Bk*Bk));
       Bmag = sqrt(Bmag);
       Bmag = FMAX(1e-6*SMALL_NUMBER,Bmag);

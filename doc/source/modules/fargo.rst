@@ -13,9 +13,10 @@ boundary conditions.
 
 .. note::
     By default, Fargo uses a piecewise linear advection operator. One can enable
-    a piecewise parabolic reconstruction method (ppm) setting ``Idefix_HIGH_ORDER_FARGO``
-    to ``ON`` in ``cmake`` configuration. This option is automatically enabled if the
-    reconstruction order of the main scheme relies on Limo3 or PPM, for coherence.
+    a piecewise parabolic reconstruction method (ppm) with ``highOrder = yes`` in the
+    ``[Fargo]`` section of the input file. The default can also be set at build time with
+    ``-DIdefix_HIGH_ORDER_FARGO=ON``. The Fargo advection scheme is independent of the
+    reconstruction scheme of the main integrator (``[Grid] reconstruction``).
 
 The main input of the Fargo module is the fargo velocity, that is, the azimuthal velocity which will be used
 as the mean advection velocity in the Fargo scheme. By construction, this velocity is axisymmetric, therefore,

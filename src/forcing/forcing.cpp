@@ -28,6 +28,9 @@ std::string MakeModeName(char comp, int nx, int ny, int nz) {
 Forcing::Forcing(Input &input, DataBlock *datain) {
   idfx::pushRegion("Forcing::Forcing");
   this->data = datain;
+  // Runtime physics configuration (replaces the former GEOMETRY/DIMENSIONS/
+  // COMPONENTS/ISOTHERMAL compile-time macros, which are gone from src/)
+  const Physics &physics = data->physics;
   this->seed = input.GetOrSet<int>("Forcing", "seed", 0, 0);
 
   this->write = input.GetOrSet<int>("Forcing", "write", 0, 0);
@@ -60,13 +63,14 @@ Forcing::Forcing(Input &input, DataBlock *datain) {
 
   if (input.CheckEntry("Forcing", "iso3D")>=0) {
     this->forcingType = iso3D;
-    #if GEOMETRY != CARTESIAN
+    if(physics.geometry != Geometry::Cartesian) {
       IDEFIX_ERROR("You cannot have 3D isotropic forcing in another geometry than Cartesian");
-    #endif  // GEOMETRY != CARTESIAN
-    #if COMPONENTS < 3 || DIMENSIONS < 3
-      IDEFIX_ERROR("You cannot have 3D isotropic forcing with less than 3 components "
-                   "and dimensions.");
-    #endif  // COMPONENTS < 3 || DIMENSIONS < 3
+    }
+    // COMPONENTS is fixed to 3 since the runtime-physics rework: only the
+    // active dimension count can be too small here.
+    if(physics.ndim < 3) {
+      IDEFIX_ERROR("You cannot have 3D isotropic forcing with less than 3 dimensions.");
+    }
 
     this->kmin = input.Get<real>("Forcing", "iso3D", 0);
     this->kmax = input.Get<real>("Forcing", "iso3D", 1);
@@ -137,15 +141,14 @@ Forcing::Forcing(Input &input, DataBlock *datain) {
       IDEFIX_ERROR("The normal component for 2D isotropic forcing cannot not be "
                    "something else than IDIR, JDIR or KDIR");
     }
-    #if COMPONENTS < 2 || DIMENSIONS < 2
-      IDEFIX_ERROR("You cannot have 2D isotropic forcing with less than 2 components "
-                   "and dimensions.");
-    #endif  // COMPONENTS < 2 || DIMENSIONS < 2
-    #if GEOMETRY == SPHERICAL
+    if(physics.ndim < 2) {
+      IDEFIX_ERROR("You cannot have 2D isotropic forcing with less than 2 dimensions.");
+    }
+    if(physics.geometry == Geometry::Spherical) {
       if (this->normal2DisoStr == "JDIR" || this->normal2DisoStr == "KDIR") {
         IDEFIX_ERROR("Comparing radial with angular wavenumbers is somewhat shady.");
       }
-    #endif  // GEOMETRY == SPHERICAL
+    }
 
     this->kmin = input.Get<real>("Forcing", "iso2D", 1);
     this->kmax = input.Get<real>("Forcing", "iso2D", 2);
@@ -209,20 +212,20 @@ Forcing::Forcing(Input &input, DataBlock *datain) {
   }
 
   if (input.CheckEntry("Forcing", "solenoidal")>=0) {
-    #if GEOMETRY == POLAR || GEOMETRY == CYLINDRICAL
+    if(physics.geometry == Geometry::Polar || physics.geometry == Geometry::Cylindrical) {
       IDEFIX_ERROR("Cannot have solenoidal forcing in polar in cylindrical geometry.");
-    #endif  // GEOMETRY == POLAR || GEOMETRY == CYLINDRICAL
+    }
     this->haveSolenoidalForcing = true;
   }
 
   // Allocate required arrays. The forcing term is an alias of pristine or
   // solenoidal, so it does not need its own storage. The solenoidal field is
   // only needed when the forcing is projected.
-  this->pristineForcingTerm = IdefixArray4D<real>("pristineForcingTerm", COMPONENTS,
+  this->pristineForcingTerm = IdefixArray4D<real>("pristineForcingTerm", 3,
                               data->np_tot[KDIR], data->np_tot[JDIR], data->np_tot[IDIR]);
   this->forcingTerm = this->pristineForcingTerm;
   if (this->haveSolenoidalForcing) {
-    this->solenoidalForcingTerm = IdefixArray4D<real>("solenoidalForcingTerm", COMPONENTS,
+    this->solenoidalForcingTerm = IdefixArray4D<real>("solenoidalForcingTerm", 3,
                                 data->np_tot[KDIR], data->np_tot[JDIR], data->np_tot[IDIR]);
   }
 
@@ -237,13 +240,13 @@ Forcing::Forcing(Input &input, DataBlock *datain) {
                                 data->np_tot[KDIR], nForcingModes);
   }
 
-  this->means = IdefixArray2D<real>("means", nForcingModes, COMPONENTS);
-  this->tcorrs = IdefixArray2D<real>("tcorrs", nForcingModes, COMPONENTS);
-  this->epsilons = IdefixArray2D<real>("epsilons", nForcingModes, COMPONENTS);
+  this->means = IdefixArray2D<real>("means", nForcingModes, 3);
+  this->tcorrs = IdefixArray2D<real>("tcorrs", nForcingModes, 3);
+  this->epsilons = IdefixArray2D<real>("epsilons", nForcingModes, 3);
 
-  this->hostMeans = IdefixHostArray2D<real>("hostMeans", nForcingModes, COMPONENTS);
-  this->hostTcorrs = IdefixHostArray2D<real>("hostTcorrs", nForcingModes, COMPONENTS);
-  this->hostEpsilons = IdefixHostArray2D<real>("hostEpsilons", nForcingModes, COMPONENTS);
+  this->hostMeans = IdefixHostArray2D<real>("hostMeans", nForcingModes, 3);
+  this->hostTcorrs = IdefixHostArray2D<real>("hostTcorrs", nForcingModes, 3);
+  this->hostEpsilons = IdefixHostArray2D<real>("hostEpsilons", nForcingModes, 3);
   this->machNumber = input.GetOrSet<real>("Forcing", "mach", 0, -1.);
   if (this->machNumber >= 0) {  // in this case they will be reset later
     tcorr = 1.;
@@ -252,9 +255,9 @@ Forcing::Forcing(Input &input, DataBlock *datain) {
     tcorr = input.Get<real>("Forcing", "t_corr", 0);
     epsilon = input.Get<real>("Forcing", "epsilon", 0);
   }
-  #ifdef ISOTHERMAL
+  if(physics.isothermal) {
     this->cs = input.Get<real>("Hydro", "csiso", 1);
-  #endif
+  }
 
   this->oUprocesses.InitProcesses(this->folder, this->seed, this->nForcingModes, this->modeNames);
 
@@ -310,14 +313,14 @@ void Forcing::InitForcingParameters() {
 
   if (this->machNumber >= 0) {
     real kf = HALF_F*(kmin+kmax);
-    #if HAVE_ENERGY
+    if(data->physics.haveEnergy) {
       ComputeAverageSoundSpeed();
-    #endif  // HAVE_ENERGY
+    }
     this->epsilon = pow(this->machNumber*cs, 3.)*kf/(2.*M_PI);
     this->tcorr = 2.*M_PI/(this->machNumber*cs*kf);
   }
   for (int l=0; l<nForcingModes; l++) {
-    for (int dir=IDIR; dir<COMPONENTS; dir++) {
+    for (int dir=IDIR; dir<3; dir++) {
       this->hostMeans(l,dir) = ZERO_F;
       this->hostTcorrs(l,dir) = tcorr;
       this->hostEpsilons(l,dir) = epsilon;
@@ -427,32 +430,43 @@ void Forcing::ComputeSolenoidalForcing(real dt) {
   IdefixArray1D<real> dx3 = data->dx[KDIR];
 
   real kmean = HALF_F*(kmax + kmin);
+  // physics is a trivially-copyable POD: capturing it by value in the lambda
+  // below is the supported way to branch on geometry/ndim inside kernels
+  Physics physics = data->physics;
   idefix_for("ComputeSolenoidalForcing", 1, data->np_tot[KDIR] - 1,
              1, data->np_tot[JDIR] - 1, 1, data->np_tot[IDIR] - 1,
              KOKKOS_LAMBDA (int k, int j, int i) {
-               #if GEOMETRY == CARTESIAN
-                 solenoidalForcingTerm(IDIR,k,j,i) =
-                     D_EXPAND( ZERO_F,
-                               + 1/dx2(j) * (pristineForcingTerm(KDIR,k,j+1,i)
-                                             - pristineForcingTerm(KDIR,k,j-1,i)),
-                               - 1/dx3(k) * (pristineForcingTerm(JDIR,k+1,j,i)
-                                             - pristineForcingTerm(JDIR,k-1,j,i)) );
-                 #if DIMENSIONS >= 2
+               if(physics.geometry == Geometry::Cartesian) {
+                 if(physics.ndim == 3) {
+                   solenoidalForcingTerm(IDIR,k,j,i) =
+                       + 1/dx2(j) * (pristineForcingTerm(KDIR,k,j+1,i)
+                                     - pristineForcingTerm(KDIR,k,j-1,i))
+                       - 1/dx3(k) * (pristineForcingTerm(JDIR,k+1,j,i)
+                                     - pristineForcingTerm(JDIR,k-1,j,i));
+                 } else if(physics.ndim == 2) {
+                   // 2D curl: only the in-plane derivative contributes
+                   solenoidalForcingTerm(IDIR,k,j,i) =
+                       + 1/dx2(j) * (pristineForcingTerm(KDIR,k,j+1,i)
+                                     - pristineForcingTerm(KDIR,k,j-1,i));
+                 }
+                 if(physics.ndim >= 2) {
                    solenoidalForcingTerm(JDIR,k,j,i) =
-                       D_EXPAND( - 1/dx1(i) * (pristineForcingTerm(KDIR,k,j,i+1)
-                                               - pristineForcingTerm(KDIR,k,j,i-1)),
-                                 ,
-                                 + 1/dx3(k) * (pristineForcingTerm(IDIR,k+1,j,i)
-                                               - pristineForcingTerm(IDIR,k-1,j,i)) );
-                 #endif
-                 #if DIMENSIONS == 3
+                       - 1/dx1(i) * (pristineForcingTerm(KDIR,k,j,i+1)
+                                     - pristineForcingTerm(KDIR,k,j,i-1));
+                   if(physics.ndim == 3) {
+                     solenoidalForcingTerm(JDIR,k,j,i) +=
+                         + 1/dx3(k) * (pristineForcingTerm(IDIR,k+1,j,i)
+                                       - pristineForcingTerm(IDIR,k-1,j,i));
+                   }
+                 }
+                 if(physics.ndim == 3) {
                    solenoidalForcingTerm(KDIR,k,j,i) =
                        1/dx1(i) * (pristineForcingTerm(JDIR,k,j,i+1)
                                    - pristineForcingTerm(JDIR,k,j,i-1))
                        - 1/dx2(j) * (pristineForcingTerm(IDIR,k,j+1,i)
                                      - pristineForcingTerm(IDIR,k,j-1,i));
-                 #endif
-               #endif
+                 }
+               }
 
                solenoidalForcingTerm(IDIR,k,j,i) /= 2.*kmean;
                solenoidalForcingTerm(JDIR,k,j,i) /= 2.*kmean;
@@ -470,10 +484,11 @@ void Forcing::ComputeAverageSoundSpeed() {
   d.SyncFromDevice();
   IdefixHostArray4D<real> Vc = d.Vc;
 
-  #if GEOMETRY == CARTESIAN || GEOMETRY == SPHERICAL
+  const Geometry geometry = this->data->physics.geometry;
+  if(geometry == Geometry::Cartesian || geometry == Geometry::Spherical) {
     real currentCs = ZERO_F;
     real currentVol = ZERO_F;
-    #if GEOMETRY == CARTESIAN
+    if(geometry == Geometry::Cartesian) {
       for (int i = d.beg[IDIR]; i < d.end[IDIR]; i++) {
         for (int j = d.beg[JDIR]; j < d.end[JDIR]; j++) {
           for (int k = d.beg[KDIR]; k < d.end[KDIR]; k++) {
@@ -482,8 +497,7 @@ void Forcing::ComputeAverageSoundSpeed() {
           }
         }
       }
-    #endif  // GEOMETRY == CARTESIAN
-    #if GEOMETRY == SPHERICAL
+    } else {  // Geometry::Spherical
       for (int i = d.beg[IDIR]; i < d.end[IDIR]; i++) {
         for (int j = d.beg[JDIR]; j < d.end[JDIR]; j++) {
           for (int k = d.beg[KDIR]; k < d.end[KDIR]; k++) {
@@ -492,13 +506,13 @@ void Forcing::ComputeAverageSoundSpeed() {
           }
         }
       }
-    #endif  // GEOMETRY == SPHERICAL
+    }
     #ifdef WITH_MPI
       MPI_Allreduce(MPI_IN_PLACE, &currentCs, 1, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
       MPI_Allreduce(MPI_IN_PLACE, &currentVol, 1, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
     #endif
     this->cs = currentCs/currentVol;
-  #endif  // GEOMETRY == CARTESIAN || GEOMETRY == SPHERICAL
+  }
   idfx::popRegion();
 }
 

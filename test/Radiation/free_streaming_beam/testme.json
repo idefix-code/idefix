@@ -5,8 +5,7 @@
   },
   "variants": [
     {
-      "ini": ["idefix-hllc.ini"],
-      "reconstruction": [2]
+      "ini": ["idefix-hllc.ini"]
     }
   ]
 }

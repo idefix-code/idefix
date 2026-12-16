@@ -58,9 +58,9 @@ void Setup::InitFlow(DataBlock &data) {
   for(int k = 0; k < d.np_tot[KDIR] ; k++) {
     for(int j = 0; j < d.np_tot[JDIR] ; j++) {
       for(int i = 0; i < d.np_tot[IDIR] ; i++) {
-        if (GEOMETRY==CARTESIAN){
+        if (d.physics.geometry == Geometry::Cartesian){
           r2 = d.x[IDIR](i)*d.x[IDIR](i)+d.x[JDIR](j)*d.x[JDIR](j)+d.x[KDIR](k)*d.x[KDIR](k);
-        } else if (GEOMETRY==SPHERICAL) {
+        } else if (d.physics.geometry == Geometry::Spherical) {
           r2 = d.x[IDIR](i)*d.x[IDIR](i);
         }
         d.Vc(RHO,k,j,i) = rho0;
@@ -76,11 +76,11 @@ void Setup::InitFlow(DataBlock &data) {
           d.RadVc[0](FR2,k,j,i) = ZERO_F;
           d.RadVc[0](FR3,k,j,i) = ZERO_F;
         }
-        #if MHD == YES
+        if(d.physics.mhd) {
         d.Vs(BX1s,k,j,i) = B0;
         d.Vs(BX2s,k,j,i) = 0.0;
         d.Vc(BX3,k,j,i) = 0.0;
-        #endif
+}
       }
     }
   }

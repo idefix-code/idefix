@@ -40,6 +40,10 @@ void AmbipolarFunction(DataBlock &data, real t, IdefixArray3D<real> &xAin ) {
 // User-defined boundaries
 void UserdefBoundary(Hydro *hydro, int dir, BoundarySide side, real t) {
     auto *data = hydro->data;
+    const bool haveEnergy = data->hydro->physics.haveEnergy;
+    // captured by value: must NOT dereference the host-side DataBlock pointer
+    // inside the device lambdas below
+    const int ndim = data->physics.ndim;
     if( (dir==IDIR) && (side == left)) {
         IdefixArray4D<real> Vc = hydro->Vc;
         IdefixArray4D<real> Vs = hydro->Vs;
@@ -51,19 +55,15 @@ void UserdefBoundary(Hydro *hydro, int dir, BoundarySide side, real t) {
           0, ighost,
                     KOKKOS_LAMBDA (int k, int j, int i) {
                         Vc(RHO,k,j,i) = Vc(RHO,k,j,ighost);
-                        #if HAVE_ENERGY
+                        if(haveEnergy) {
                         Vc(PRS,k,j,i) = Vc(PRS,k,j,ighost);
-                        #endif
+                        }
                         Vc(VX1,k,j,i) = Vc(VX1,k,j,ighost);
                         Vc(VX2,k,j,i) = Vc(VX2,k,j,ighost);
                         Vc(BX2,k,j,i) = Vc(BX2,k,j,ighost);
-                        #if COMPONENTS == 3
                         Vc(VX3,k,j,i) = Vc(VX3,k,j,ighost);
                         Vc(BX3,k,j,i) = Vc(BX3,k,j,ighost);
-                        #endif
-                        D_EXPAND(                          ,
-                                    Vs(BX2s,k,j,i) = Vs(BX2s,k,j,ighost);  ,
-                                    Vs(BX3s,k,j,i) = Vs(BX3s,k,j,ighost); )
+                        if(ndim>=2) { Vs(BX2s,k,j,i) = Vs(BX2s,k,j,ighost); } if(ndim==3) { Vs(BX3s,k,j,i) = Vs(BX3s,k,j,ighost); }
         });
     }
     if( (dir==IDIR) && (side == right)) {
@@ -77,19 +77,15 @@ void UserdefBoundary(Hydro *hydro, int dir, BoundarySide side, real t) {
           data->end[IDIR], data->np_tot[IDIR],
                         KOKKOS_LAMBDA (int k, int j, int i) {
                                 Vc(RHO,k,j,i) = Vc(RHO,k,j,2*ighost-i+1);
-                                #if HAVE_ENERGY
+                                if(haveEnergy) {
                                 Vc(PRS,k,j,i) = Vc(PRS,k,j,2*ighost-i+1);
-                                #endif
+                                }
                                 Vc(VX1,k,j,i) = -Vc(VX1,k,j,2*ighost-i+1);
                                 Vc(VX2,k,j,i) = Vc(VX2,k,j,2*ighost-i+1);
                                 Vc(BX2,k,j,i) = Vc(BX2,k,j,2*ighost-i+1);
-                                #if COMPONENTS == 3
                                 Vc(VX3,k,j,i) = Vc(VX3,k,j,2*ighost-i+1);
                                 Vc(BX3,k,j,i) = Vc(BX3,k,j,2*ighost-i+1);
-                                #endif
-                                D_EXPAND(                          ,
-                                         Vs(BX2s,k,j,i) = Vs(BX2s,k,j,2*ighost-i+1);  ,
-                                         Vs(BX3s,k,j,i) = Vs(BX3s,k,j,2*ighost-i+1); )
+                                if(ndim>=2) { Vs(BX2s,k,j,i) = Vs(BX2s,k,j,2*ighost-i+1); } if(ndim==3) { Vs(BX3s,k,j,i) = Vs(BX3s,k,j,2*ighost-i+1); }
 
             });
         }
@@ -172,30 +168,28 @@ void Setup::InitFlow(DataBlock &data) {
         for(int j = 0; j < d.np_tot[JDIR] ; j++) {
             for(int i = 0; i < d.np_tot[IDIR] ; i++) {
                 d.Vc(RHO,k,j,i) = 1.0;
-#if HAVE_ENERGY
+if(d.physics.haveEnergy) {
                 d.Vc(PRS,k,j,i) = 1.0;
-#endif
+}
                 d.Vc(VX1,k,j,i) = vin;
                 d.Vc(VX2,k,j,i) = 0.0;
                 d.Vc(BX1,k,j,i) = B0*cos(theta);
                 d.Vc(BX2,k,j,i) = B0*sin(theta);
                 d.Vc(BX3,k,j,i) = 0.0;
 
-                D_EXPAND( d.Vs(BX1s,k,j,i) = B0*cos(theta);  ,
-                          d.Vs(BX2s,k,j,i) = B0*sin(theta);  ,
-                          d.Vs(BX3s,k,j,i) = 0.0;              )
+                d.Vs(BX1s,k,j,i) = B0*cos(theta); if(data.physics.ndim>=2) { d.Vs(BX2s,k,j,i) = B0*sin(theta); } if(data.physics.ndim==3) { d.Vs(BX3s,k,j,i) = 0.0; }
 
                 // Init vector potential if we're requested so
                 #ifdef EVOLVE_VECTOR_POTENTIAL
-                  #if DIMENSIONS == 3
+                  if(data.physics.ndim == 3) {
                     real z = d.x[KDIR](k);
                     real y = d.x[JDIR](j);
                     d.Ve(AX1e,k,j,i) = B0*sin(theta)*z;
                     d.Ve(AX2e,k,j,i) = -B0*cos(theta)*z;
                     d.Ve(AX3e,k,j,i) = 0;
-                  #else
+                  } else {
                     IDEFIX_ERROR("Vector potential only valid in 3 dimensions for this setup");
-                  #endif
+                  }
                 #endif
 
 

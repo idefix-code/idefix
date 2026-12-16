@@ -88,9 +88,9 @@ void Setup::InitFlow(DataBlock &data) {
                 d.Vc(VX1,k,j,i) = COS(d.x[JDIR](j));
                 d.Vc(VX2,k,j,i) = -SIN(d.x[JDIR](j));
 
-#if HAVE_ENERGY
+if(d.physics.haveEnergy) {
                 d.Vc(PRS,k,j,i) = ONE_F;
-#endif
+}
 
             }
         }

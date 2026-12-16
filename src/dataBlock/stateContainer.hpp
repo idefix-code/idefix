@@ -30,6 +30,7 @@ class State{
   TypeLocation location{undefined};    ///< location of array when type==IdefixArray4D
                                        ///< (otherwise undefined)
   std::string name;               ///< Name of the full state (always applicable)
+  int nActive{-1};   ///< active field slots (extent(0) if negative)
 };
 
 class StateContainer {
@@ -37,7 +38,7 @@ class StateContainer {
   StateContainer();
   void CopyFrom(StateContainer &);    // Return a deepcopy of the current state container
   void AllocateAs(StateContainer &);    // Return a deepcopy of the current state container
-  void PushArray(IdefixArray4D<real> &, State::TypeLocation, std::string);
+  void PushArray(IdefixArray4D<real> &, State::TypeLocation, std::string, int nActive=-1);
   void AddAndStore(const real, const real, StateContainer&);
 
 

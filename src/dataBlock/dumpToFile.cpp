@@ -59,15 +59,13 @@ void DataBlock::DumpToFile(std::string filebase)  {
   //IdefixArray4D<real>::host_mirror_type locFlux = Kokkos::create_mirror_view(Kokkos::HostSpace(),
   //                                                                     this->hydro->FluxRiemann);
   //Kokkos::deep_copy(locFlux, this->FluxRiemann);
-#if MHD == YES
-
-
+if( physics.mhd) {
   IdefixArray4D<real>::host_mirror_type locJ;
   if(hydro->haveCurrent) {
     locJ = Kokkos::create_mirror_view(Kokkos::HostSpace(), this->hydro->J);
     Kokkos::deep_copy(locJ, this->hydro->J);
   }
-#endif
+}
 
   // Data format:
   // Similar to dump files, but no aggregation through cores
@@ -98,7 +96,7 @@ void DataBlock::DumpToFile(std::string filebase)  {
   dims[0] = this->np_tot[IDIR];
   dims[1] = this->np_tot[JDIR];
   dims[2] = this->np_tot[KDIR];
-  dims[3] = NVAR;
+  dims[3] = this->hydro->Vc.extent(0);
 
   std::snprintf(fieldName,NAMESIZE,"Vc");
 
@@ -119,7 +117,7 @@ void DataBlock::DumpToFile(std::string filebase)  {
   nx1=this->np_tot[IDIR];
   nx2=this->np_tot[JDIR];
   nx3=this->np_tot[KDIR];
-  nv=NVAR;
+  nv=this->hydro->Vc.extent(0);
 
   fwrite(&nx1, sizeof(real),1,fileHdl);
   fwrite(&nx2, sizeof(real),1,fileHdl);
@@ -130,15 +128,15 @@ void DataBlock::DumpToFile(std::string filebase)  {
   */
 
   // Write Vs
-#if MHD == YES
+if( physics.mhd) {
   // Write Vs
   IdefixArray4D<real>::host_mirror_type locVs = Kokkos::create_mirror_view(Kokkos::HostSpace(),
                                                                      this->hydro->Vs);
   Kokkos::deep_copy(locVs,this->hydro->Vs);
-  dims[0] = this->np_tot[IDIR]+IOFFSET;
-  dims[1] = this->np_tot[JDIR]+JOFFSET;
-  dims[2] = this->np_tot[KDIR]+KOFFSET;
-  dims[3] = DIMENSIONS;
+  dims[0] = this->np_tot[IDIR]+dirOffset(IDIR,physics.ndim);
+  dims[1] = this->np_tot[JDIR]+dirOffset(JDIR,physics.ndim);
+  dims[2] = this->np_tot[KDIR]+dirOffset(KDIR,physics.ndim);
+  dims[3] = physics.ndim;
 
   std::snprintf(fieldName,NAMESIZE,"Vs");
 
@@ -155,14 +153,14 @@ void DataBlock::DumpToFile(std::string filebase)  {
   Kokkos::deep_copy(locE,this->hydro->emf->ez);
   WriteVariable(fileHdl, 3, dims, fieldName, locE.data());
 
-  #if DIMENSIONS == 3
-  std::snprintf(fieldName,NAMESIZE,"Ex1");
-  Kokkos::deep_copy(locE,this->hydro->emf->ex);
-  WriteVariable(fileHdl, 3, dims, fieldName, locE.data());
-  std::snprintf(fieldName,NAMESIZE,"Ex2");
-  Kokkos::deep_copy(locE,this->hydro->emf->ey);
-  WriteVariable(fileHdl, 3, dims, fieldName, locE.data());
-  #endif
+  if(physics.ndim == 3) {
+    std::snprintf(fieldName,NAMESIZE,"Ex1");
+    Kokkos::deep_copy(locE,this->hydro->emf->ex);
+    WriteVariable(fileHdl, 3, dims, fieldName, locE.data());
+    std::snprintf(fieldName,NAMESIZE,"Ex2");
+    Kokkos::deep_copy(locE,this->hydro->emf->ey);
+    WriteVariable(fileHdl, 3, dims, fieldName, locE.data());
+  }
 
 
   if(hydro->haveCurrent) {
@@ -178,8 +176,7 @@ void DataBlock::DumpToFile(std::string filebase)  {
 
     WriteVariable(fileHdl, 4, dims, fieldName, locJ.data());
   }
-
-#endif
+}
 
   // Write end of file
   std::snprintf(fieldName,NAMESIZE,"eof");

@@ -20,7 +20,7 @@
 #include "dataBlock.hpp"
 #include "gravity.hpp"
 
-template<typename Phys, int dir>
+template<typename Phys, int dir, typename KP, int NDIM, Geometry G>
 struct Fluid_CorrectFluxFunctor {
   // Correct the flux to take into account non-cartesian geometries and Fargo
   //*****************************************************************
@@ -48,9 +48,9 @@ struct Fluid_CorrectFluxFunctor {
     // Rotation
     haveRotation = hydro->haveRotation;
     // disable rotation in cartesian geometry, as Coriolis is then treated as a source term
-    #if GEOMETRY == CARTESIAN
+    if constexpr(G == Geometry::Cartesian) {
       haveRotation = false;
-    #endif
+    }
     Omega = hydro->OmegaZ;
 
     // Shearing box shear rate
@@ -90,43 +90,51 @@ struct Fluid_CorrectFluxFunctor {
   // Functor Operator
   //*****************************************************************
   KOKKOS_INLINE_FUNCTION void operator() (const int k, const int j,  const int i) const {
+      constexpr int ndim = NDIM;
+      constexpr Geometry geometry = G;
       // Add Fargo velocity to the fluxes
       if(haveFargo || haveRotation) {
         // Set mean advection direction
-        #if (GEOMETRY == CARTESIAN || GEOMETRY == POLAR) && DIMENSIONS >=2
-          const int meanDir = JDIR;
-        #elif GEOMETRY == SPHERICAL && DIMENSIONS == 3
-          const int meanDir = KDIR;
-        #else
-          const int meanDir = 0;
-        #endif
+        int meanDir;
+        if(geometry == Geometry::Cartesian || geometry == Geometry::Polar) {
+          meanDir = (ndim >= 2) ? JDIR : 0;
+        } else if(geometry == Geometry::Spherical) {
+          meanDir = (ndim == 3) ? KDIR : 0;
+        } else {
+          meanDir = 0;
+        }
 
         // set mean advection velocity
         real meanV = ZERO_F;
         if constexpr(dir == IDIR) {
-          #if (GEOMETRY == CARTESIAN || GEOMETRY == POLAR) && DIMENSIONS >=2
-            if(haveFargo) {
-              if(fargoType==Fargo::userdef) {
-                meanV = HALF_F*(fargoVelocity(k,i-1)+fargoVelocity(k,i));
-              } else if(fargoType==Fargo::shearingbox) {
-                meanV = sbS * x1m(i);
+          if(geometry == Geometry::Cartesian || geometry == Geometry::Polar) {
+            if(ndim >= 2) {
+              if(haveFargo) {
+                if(fargoType==Fargo::userdef) {
+                  meanV = HALF_F*(fargoVelocity(k,i-1)+fargoVelocity(k,i));
+                } else if(fargoType==Fargo::shearingbox) {
+                  meanV = sbS * x1m(i);
+                }
+              }
+              if(geometry != Geometry::Cartesian) {
+              if(haveRotation) {
+                meanV += x1m(i)*Omega;
+              }
               }
             }
-            #if GEOMETRY != CARTESIAN
-            if(haveRotation) {
-              meanV += x1m(i)*Omega;
+          } else if(geometry == Geometry::Spherical) {
+            if(ndim == 3) {
+              if(haveFargo) {
+                meanV = HALF_F*(fargoVelocity(j,i-1)+fargoVelocity(j,i));
+              }
+              if(haveRotation) {
+                meanV += x1m(i)*sinx2(j)*Omega;
+              }
             }
-            #endif
-          #elif GEOMETRY == SPHERICAL && DIMENSIONS == 3
-            if(haveFargo) {
-              meanV = HALF_F*(fargoVelocity(j,i-1)+fargoVelocity(j,i));
-            }
-            if(haveRotation) {
-              meanV += x1m(i)*sinx2(j)*Omega;
-            }
-          #endif// GEOMETRY
+          }
         }
-        #if GEOMETRY == SPHERICAL && DIMENSIONS == 3
+        if(geometry == Geometry::Spherical) {
+          if(ndim == 3) {
           if constexpr (dir == JDIR) {
             if(haveFargo) {
               meanV = HALF_F*(fargoVelocity(j-1,i)+fargoVelocity(j,i));
@@ -135,7 +143,9 @@ struct Fluid_CorrectFluxFunctor {
               meanV += x1(i)*sinx2m(j)*Omega;
             }
           }
-        #elif (GEOMETRY == CARTESIAN || GEOMETRY == POLAR) && DIMENSIONS >=2
+          }
+        } else if(geometry == Geometry::Cartesian || geometry == Geometry::Polar) {
+          if(ndim >= 2) {
           if constexpr (dir == KDIR) {
             if(haveFargo) {
               if(fargoType==Fargo::userdef) {
@@ -145,11 +155,12 @@ struct Fluid_CorrectFluxFunctor {
               }
             }
           }
-        #endif // GEOMETRY
+          }
+        }
 
         // Should do nothing along meanV direction, automatically satisfied
         // since in that case meanV=0
-        if constexpr(Phys::pressure) {
+        if constexpr(KP::haveEnergy) {
           // Mignone (2012): second and third term of rhs of (25)
           Flux(ENG,k,j,i) += meanV * (HALF_F*meanV*Flux(RHO,k,j,i) + Flux(MX1+meanDir,k,j,i));
         }
@@ -161,43 +172,40 @@ struct Fluid_CorrectFluxFunctor {
       // Define correction factor for the fluxes
       //////////////////////////////////////////////
 
-      real Ax[Phys::nvar]; // corrected Area
-      for(int nv = 0 ; nv < Phys::nvar ; nv++) Ax[nv] = A(k,j,i);
+      real Ax[NVAR_MAX]; // corrected Area
+      #pragma unroll
+      for(int nv = 0 ; nv < NVAR_MAX ; nv++) Ax[nv] = A(k,j,i);
 
       // Curvature terms
-      #if    (GEOMETRY == POLAR       && COMPONENTS >= 2) \
-          || (GEOMETRY == CYLINDRICAL && COMPONENTS == 3)
+      if(geometry == Geometry::Polar || geometry == Geometry::Cylindrical) {
         if constexpr (dir==IDIR) {
           // Conserve angular momentum, hence flux is R*Bphi
-          Ax[iMPHI] *= FABS(x1m(i));
-          if constexpr(Phys::mhd) {
-            Ax[iBPHI] = 1.0;    // corrected Flux is simply Bphi
+          Ax[iMPHI(geometry)] *= FABS(x1m(i));
+          if constexpr(KP::mhd) {
+            Ax[iBPHI(geometry)] = 1.0;    // corrected Flux is simply Bphi
           }
         }
-      #endif // GEOMETRY==POLAR OR CYLINDRICAL
+      }
 
-      #if GEOMETRY == SPHERICAL
+      if(geometry == Geometry::Spherical) {
         if constexpr(dir==IDIR) {
-          #if COMPONENTS == 3
-            Ax[iMPHI] *= FABS(x1m(i));
-          #endif // COMPONENTS == 3
-          if constexpr(Phys::mhd) {
+          Ax[iMPHI(geometry)] *= FABS(x1m(i));
+          if constexpr(KP::mhd) {
             EXPAND(                                            ,
-                Ax[iBTH]  = x1m(i);  ,
-                Ax[iBPHI]  = x1m(i); )
-          }// Phys::mhd
+                Ax[iBTH(geometry)]  = x1m(i);  ,
+                Ax[iBPHI(geometry)]  = x1m(i); )
+          }// physics.mhd
         } else if constexpr (dir==JDIR) {
-          #if COMPONENTS == 3
-              Ax[iMPHI] *= FABS(sinx2m(j));
-              if constexpr(Phys::mhd) {
-                Ax[iBPHI] = 1.0; // corrected Flux is simply Bphi
+              Ax[iMPHI(geometry)] *= FABS(sinx2m(j));
+              if constexpr(KP::mhd) {
+                Ax[iBPHI(geometry)] = 1.0; // corrected Flux is simply Bphi
               }
-          #endif // COMPONENTS = 3
         }
-      #endif // GEOMETRY == SPHERICAL
+      }
 
       // Finally correct the flux
-      for(int nv = 0 ; nv < Phys::nvar ; nv++) {
+      #pragma unroll
+      for(int nv = 0 ; nv < NVAR_MAX ; nv++) {
         Flux(nv,k,j,i) = Flux(nv,k,j,i) * Ax[nv];
       }
     }
@@ -205,7 +213,7 @@ struct Fluid_CorrectFluxFunctor {
 
 
 
-template<typename Phys, int dir>
+template<typename Phys, int dir, typename KP, int NDIM, Geometry G>
 struct Fluid_CalcRHSFunctor {
   //*****************************************************************
   // Functor constructor
@@ -267,9 +275,9 @@ struct Fluid_CalcRHSFunctor {
     // Rotation
     haveRotation = hydro->haveRotation;
     // disable rotation in cartesian geometry, as Coriolis is then treated as a source term
-    #if GEOMETRY == CARTESIAN
+    if constexpr(G == Geometry::Cartesian) {
       haveRotation = false;
-    #endif
+    }
     Omega = hydro->OmegaZ;
 
     // Shearing box shear rate
@@ -339,44 +347,46 @@ struct Fluid_CalcRHSFunctor {
   // Functor Operator
   //*****************************************************************
   KOKKOS_INLINE_FUNCTION void operator() (const int k, const int j,  const int i) const {
+    constexpr int ndim = NDIM;
+    constexpr Geometry geometry = G;
     const int ioffset = (dir==IDIR) ? 1 : 0;
     const int joffset = (dir==JDIR) ? 1 : 0;
     const int koffset = (dir==KDIR) ? 1 : 0;
 
     real dtdV=dt / dV(k,j,i);
-    real rhs[Phys::nvar];
+    real rhs[NVAR_MAX];
 
     #pragma unroll
-    for(int nv = 0 ; nv < Phys::nvar ; nv++) {
+    for(int nv = 0 ; nv < NVAR_MAX ; nv++) {
       rhs[nv] = -  dtdV*(Flux(nv, k+koffset, j+joffset, i+ioffset) - Flux(nv, k, j, i));
     }
 
-    #if GEOMETRY != CARTESIAN
+    if(geometry != Geometry::Cartesian) {
       if constexpr(dir==IDIR) {
-        #ifdef iMPHI
-          rhs[iMPHI] = rhs[iMPHI] / x1(i);
-        #endif
-        if constexpr(Phys::mhd) {
-          #if (GEOMETRY == POLAR || GEOMETRY == CYLINDRICAL) &&  (defined iBPHI)
-            rhs[iBPHI] = - dt / dx(i) * (Flux(iBPHI, k, j, i+1) - Flux(iBPHI, k, j, i) );
+        if(geometry != Geometry::Cartesian) {
+          rhs[iMPHI(geometry)] = rhs[iMPHI(geometry)] / x1(i);
+        }
+        if constexpr(KP::mhd) {
+          if((geometry == Geometry::Polar || geometry == Geometry::Cylindrical)) {
+            rhs[iBPHI(geometry)] = - dt / dx(i) * (Flux(iBPHI(geometry), k, j, i+1) - Flux(iBPHI(geometry), k, j, i) );
 
-          #elif (GEOMETRY == SPHERICAL)
+          } else if((geometry == Geometry::Spherical)) {
             real q = dt / (x1(i)*dx(i));
             EXPAND(                                                                       ,
-                  rhs[iBTH]  = -q * ((Flux(iBTH, k, j, i+1)  - Flux(iBTH, k, j, i) ));  ,
-                  rhs[iBPHI] = -q * ((Flux(iBPHI, k, j, i+1) - Flux(iBPHI, k, j, i) )); )
-          #endif
+                  rhs[iBTH(geometry)]  = -q * ((Flux(iBTH(geometry), k, j, i+1)  - Flux(iBTH(geometry), k, j, i) ));  ,
+                  rhs[iBPHI(geometry)] = -q * ((Flux(iBPHI(geometry), k, j, i+1) - Flux(iBPHI(geometry), k, j, i) )); )
+          }
         } // MHD
       } else if constexpr(dir==JDIR) {
-        #if (GEOMETRY == SPHERICAL) && (COMPONENTS == 3)
-          rhs[iMPHI] /= FABS(sinx2(j));
-          if constexpr(Phys::mhd) {
-            rhs[iBPHI] = -dt / (x1(i)*dx(j)) * (Flux(iBPHI, k, j+1, i) - Flux(iBPHI, k, j, i));
+        if(geometry == Geometry::Spherical) {
+          rhs[iMPHI(geometry)] /= FABS(sinx2(j));
+          if constexpr(KP::mhd) {
+            rhs[iBPHI(geometry)] = -dt / (x1(i)*dx(j)) * (Flux(iBPHI(geometry), k, j+1, i) - Flux(iBPHI(geometry), k, j, i));
           } // MHD
-        #endif // GEOMETRY
+        }
       }
       // Nothing for KDIR
-    #endif // GEOMETRY != CARTESIAN
+    }
 
 
     // Fargo terms to enfore conservation (actually substract back what was added in
@@ -384,67 +394,72 @@ struct Fluid_CalcRHSFunctor {
     if(haveFargo || haveRotation) {
       // fetch fargo velocity when required
       real meanV = ZERO_F;
-      #if (GEOMETRY == POLAR || GEOMETRY == CARTESIAN) && DIMENSIONS >=2
-        if((dir==IDIR || dir == KDIR) && haveFargo) {
-          if(fargoType==Fargo::userdef) {
-            meanV = fargoVelocity(k,i);
-          } else if(fargoType==Fargo::shearingbox) {
-            meanV = sbS * x1(i);
+      int meanDir;
+      if(geometry == Geometry::Polar || geometry == Geometry::Cartesian) {
+        meanDir = (ndim >= 2) ? JDIR : 0;
+        if(ndim >= 2) {
+          if((dir==IDIR || dir == KDIR) && haveFargo) {
+            if(fargoType==Fargo::userdef) {
+              meanV = fargoVelocity(k,i);
+            } else if(fargoType==Fargo::shearingbox) {
+              meanV = sbS * x1(i);
+            }
           }
-        }
-        #if GEOMETRY != CARTESIAN
+          if(geometry != Geometry::Cartesian) {
           if((dir==IDIR) && haveRotation) {
             meanV += Omega*x1(i);
           }
-        #endif
-        const int meanDir = JDIR;
-      #elif GEOMETRY == SPHERICAL && DIMENSIONS ==3
-        if((dir==IDIR || dir == JDIR) && haveFargo) meanV = fargoVelocity(j,i);
-        if((dir==IDIR || dir == JDIR) && haveRotation) {
-          meanV += Omega*x1(i)*sinx2(j);
+          }
         }
-        const int meanDir = KDIR;
-      #else
-        const int meanDir = 0;
-      #endif
-      // NB: MX1+meanDir = iMPHI
+      } else if(geometry == Geometry::Spherical) {
+        meanDir = (ndim == 3) ? KDIR : 0;
+        if(ndim == 3) {
+          if((dir==IDIR || dir == JDIR) && haveFargo) meanV = fargoVelocity(j,i);
+          if((dir==IDIR || dir == JDIR) && haveRotation) {
+            meanV += Omega*x1(i)*sinx2(j);
+          }
+        }
+      } else {
+        meanDir = 0;
+      }
+      // NB: MX1+meanDir = iMPHI(geometry)
       // Mignone+2012, rhs of eq. 24, last term
       rhs[MX1+meanDir] -= meanV*rhs[RHO];
-      if constexpr(Phys::pressure) {
+      if constexpr(KP::haveEnergy) {
         // Mignone+2012, rhs of eq.25, 4th and 5th term. NB: rhs[MX1+meanDir] is alreay the
         // divergence of the *total* Momentum Flux F_my+w F_rho
         rhs[ENG] -= meanV * ( HALF_F*meanV*rhs[RHO] + rhs[MX1+meanDir]);
       }
     }
 
-    #if GEOMETRY != CARTESIAN
+    if(geometry != Geometry::Cartesian) {
       // Viscosity source terms
       if(haveViscosity) {
         #pragma unroll
-        for(int nv = 0 ; nv < COMPONENTS ; nv++) {
+        for(int nv = 0 ; nv < 3 ; nv++) {
           rhs[nv + VX1] += dt*viscSrc(nv,k,j,i);
         }
       } else if(haveBragViscosity) {
         #pragma unroll
-        for(int nv = 0 ; nv < COMPONENTS ; nv++) {
+        for(int nv = 0 ; nv < 3 ; nv++) {
           rhs[nv + VX1] += dt*bragViscSrc(nv,k,j,i);
         }
       }
-    #endif // GEOMETRY != CARTESIAN
+    }
 
     // elmentary length for gradient computations
     const int ig = ioffset*i + joffset*j + koffset*k;
     real dl = dx(ig);
-    #if GEOMETRY == POLAR
+    if(geometry == Geometry::Polar) {
       if constexpr (dir==JDIR)
         dl = dl*x1(i);
 
-    #elif GEOMETRY == SPHERICAL
+    } else if(geometry == Geometry::Spherical) {
       if constexpr(dir==JDIR)
         dl = dl*rt(i);
       else if constexpr(dir==KDIR)
           dl = dl*rt(i)*dmu(j)/dx2(j);
-    #endif
+    }
 
     // Potential terms
     if(needPotential) {
@@ -469,7 +484,7 @@ struct Fluid_CalcRHSFunctor {
       }
       rhs[MX1+dir] += dt * Vc(RHO,k,j,i) * dphi /dl;
 
-      if constexpr(Phys::pressure) {
+      if constexpr(KP::haveEnergy) {
         // Add gravitational force work as a source term
         // This is equivalent to rho * v . nabla(phi)
         // (note that Flux has already been multiplied by A)
@@ -481,39 +496,39 @@ struct Fluid_CalcRHSFunctor {
     // Body force
     if(needBodyForce) {
       real bf = bodyForce(dir,k,j,i);
-      #if GEOMETRY == CARTESIAN
+      if(geometry == Geometry::Cartesian) {
         if(haveFargo && dir==IDIR) {
           // Remove Body force that is already compensated by Fargo shear*Rotation
           bf -= -2*Omega*sbS * x1(i);
         }
-      #endif
+      }
       rhs[MX1+dir] += dt * Vc(RHO,k,j,i) * bf;
-      if constexpr(Phys::pressure) {
+      if constexpr(KP::haveEnergy) {
         //  rho * v . f, where rhov is taken as a  volume average of Flux(RHO)
         rhs[ENG] += HALF_F * dtdV * dl *
                       (Flux(RHO,k,j,i) + Flux(RHO, k+koffset, j+joffset, i+ioffset)) * bf;
       } // Pressure
 
       // Particular cases if we do not sweep all of the components
-      #if DIMENSIONS == 1 && COMPONENTS > 1
+      if(ndim == 1) {
         EXPAND(                                                           ,
                   rhs[MX2] += dt * Vc(RHO,k,j,i) * bodyForce(JDIR,k,j,i);   ,
                   rhs[MX3] += dt * Vc(RHO,k,j,i) * bodyForce(KDIR,k,j,i);    )
-        if constexpr(Phys::pressure) {
+        if constexpr(KP::haveEnergy) {
           rhs[ENG] += dt * (EXPAND( ZERO_F                                              ,
                                     + Vc(RHO,k,j,i) * Vc(VX2,k,j,i) * bodyForce(JDIR,k,j,i)   ,
                                     + Vc(RHO,k,j,i) * Vc(VX3,k,j,i) * bodyForce(KDIR,k,j,i) ));
         }
-      #endif
-      #if DIMENSIONS == 2 && COMPONENTS == 3
+      }
+      if(ndim == 2) {
         // Only add this term once!
         if constexpr (dir==JDIR) {
           rhs[MX3] += dt * Vc(RHO,k,j,i) * bodyForce(KDIR,k,j,i);
-          if constexpr(Phys::pressure) {
+          if constexpr(KP::haveEnergy) {
             rhs[ENG] += dt * Vc(RHO,k,j,i) * Vc(VX3,k,j,i) * bodyForce(KDIR,k,j,i);
           }
         }
-      #endif
+      }
     }
 
 
@@ -546,11 +561,11 @@ struct Fluid_CalcRHSFunctor {
 
     // Evolve the field components
     #pragma unroll
-    for(int nv = 0 ; nv < Phys::nvar ; nv++) {
+    for(int nv = 0 ; nv < NVAR_MAX ; nv++) {
       // Do not evolve the field components if they are computed by CT (i.e. if they are in Vs)
-      D_EXPAND( if(nv == BX1) { continue; }  ,
-                if(nv == BX2) { continue; }  ,
-                if(nv == BX3) { continue; }  )
+      if(nv == BX1) { continue; }
+      if(NDIM>=2 && nv == BX2) { continue; }
+      if(NDIM==3 && nv == BX3) { continue; }
 
 
       Uc(nv,k,j,i) = Uc(nv,k,j,i) + rhs[nv];
@@ -571,7 +586,28 @@ void Fluid<Phys>::CalcRightHandSide(real t, real dt) {
     data->fargo->GetFargoVelocity(t);
   }
 
-  auto fluxCorrection = Fluid_CorrectFluxFunctor<Phys,dir>(this,dt);
+  const Physics &physics = this->physics;
+  // Dispatch once on the host into compile-time tags (see physics.hpp): the functors
+  // are templated on KernelPhysics/NDIM/geometry so that physics, ndim and geometry
+  // branches are compile-time (if constexpr) inside the device kernels.
+  forEachGasPhysics(physics, [&](auto kpTag) {
+    using KP = std::decay_t<decltype(kpTag)>;
+    forEachNDim(physics.ndim, [&](auto ndTag) {
+      forEachGeometry(physics.geometry, [&](auto gTag) {
+        this->template CalcRightHandSideKernels<dir, KP, ndTag.value, gTag.value>(t, dt);
+      });
+    });
+  });
+
+  idfx::popRegion();
+}
+
+// RHS kernels (flux correction + conserved update), templated on the compile-time
+// physics flags, active dimension count and geometry
+template<typename Phys>
+template<int dir, typename KP, int NDIM, Geometry G>
+void Fluid<Phys>::CalcRightHandSideKernels(real t, real dt) {
+  auto fluxCorrection = Fluid_CorrectFluxFunctor<Phys,dir,KP,NDIM,G>(this,dt);
 
   /////////////////////////////////////////////////////////////////////////////
   // Flux correction (for fargo/non-cartesian geometry)
@@ -589,7 +625,7 @@ void Fluid<Phys>::CalcRightHandSide(real t, real dt) {
   // If user has requested specific flux functions for the boundaries, here they come
   if(boundary->haveFluxBoundary) boundary->EnforceFluxBoundaries(dir,t);
 
-  auto calcRHS = Fluid_CalcRHSFunctor<Phys,dir>(this,dt);
+  auto calcRHS = Fluid_CalcRHSFunctor<Phys,dir,KP,NDIM,G>(this,dt);
   /////////////////////////////////////////////////////////////////////////////
   // Final conserved quantity budget from fluxes divergence
   /////////////////////////////////////////////////////////////////////////////
@@ -598,8 +634,6 @@ void Fluid<Phys>::CalcRightHandSide(real t, real dt) {
              data->beg[JDIR],data->end[JDIR],
              data->beg[IDIR],data->end[IDIR],
               calcRHS);
-
-
-  idfx::popRegion();
 }
+
 #endif // FLUID_CALCRIGHTHANDSIDE_HPP_

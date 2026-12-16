@@ -22,6 +22,7 @@ import shutil
 import subprocess
 import sys
 
+import inifix
 import matplotlib.pyplot as plt
 import numpy as np
 
@@ -91,13 +92,6 @@ class idfxTest:
 
         parser.add_argument(
             "-vectPot", help="Enable vector potential formulation", action="store_true"
-        )
-
-        parser.add_argument(
-            "-reconstruction",
-            type=int,
-            default=2,
-            help="set reconstruction scheme (2=PLM, 3=LimO3, 4=PPM)",
         )
 
         parser.add_argument(
@@ -187,6 +181,10 @@ class idfxTest:
 
         # transform all arguments from args into attributes of this instance
         self.__dict__.update(vars(args))
+        # The reconstruction order is a property of the input file ([Grid]
+        # reconstruction, ADR 0004), not of the build: it is derived from the ini
+        # in run()/_readLog. Default: plm (2).
+        self.reconstruction = 2
         # store the full path of problem directory
         self.currentTestFile = current_test_file
         self.currentTestName = name
@@ -308,13 +306,6 @@ class idfxTest:
         if self.mpiGpuForceCopy:
             comm.append("-DIdefix_MPI_GPU_DIRECT=OFF")
             comm.append("-DIdefix_MPI_GPU_FORCE_COPY=ON")
-
-        if self.reconstruction == 2:
-            comm.append("-DIdefix_RECONSTRUCTION=Linear")
-        elif self.reconstruction == 3:
-            comm.append("-DIdefix_RECONSTRUCTION=LimO3")
-        elif self.reconstruction == 4:
-            comm.append("-DIdefix_RECONSTRUCTION=Parabolic")
 
         # export ccache env
         if self.ccache:
@@ -470,7 +461,36 @@ class idfxTest:
             print("***************************************************" + bcolors.ENDC)
             raise e
 
+        # The order is a property of the input file: record the ini we launched
+        # (relative to problemDir) and read [Grid] reconstruction from it (ADR 0004).
+        self._readReconstructionFromIni(inputFile if inputFile else "idefix.ini")
+
         self._readLog()
+
+    def _readReconstructionFromIni(self, iniFile):
+        """Derive self.reconstruction from [Grid] reconstruction in an input file.
+
+        An absent key means plm (the default); an unknown value is a hard error.
+        The integer encoding matches the legacy ORDER macro (constant=1, plm=2,
+        limo3=3, ppm=4) and is what _getReferenceFilename() uses.
+        """
+        path = (
+            iniFile
+            if os.path.isabs(iniFile)
+            else os.path.join(self.problemDir, iniFile)
+        )
+        with open(path) as fp:
+            params = inifix.load(fp)
+        value = params.get("Grid", {}).get("reconstruction", "plm")
+        if isinstance(value, list):
+            value = value[0]
+        mapping = {"constant": 1, "plm": 2, "limo3": 3, "ppm": 4}
+        if value not in mapping:
+            raise Exception(
+                f"Unknown reconstruction '{value}' in [Grid] of {path}. "
+                "Use constant, plm, limo3 or ppm."
+            )
+        self.reconstruction = mapping[value]
 
     def _readLog(self):
         if self.fake:
@@ -498,13 +518,6 @@ class idfxTest:
         else:
             self.hip = False
 
-        self.reconstruction = 2
-        if "3rd order (LimO3)" in log:
-            self.reconstruction = 3
-
-        if "4th order (PPM)" in log:
-            self.reconstruction = 4
-
         self.mpi = False
         if "MPI ENABLED" in log:
             self.mpi = True
@@ -512,6 +525,10 @@ class idfxTest:
         # Get input file from log
         line = re.search("(?<=Input Parameters using input file )(.*)", log)
         self.inifile = line.group(0)[:-1]
+
+        # The reconstruction order comes from the input file named in the log
+        # (ADR 0004), not from a banner string anymore.
+        self._readReconstructionFromIni(self.inifile)
 
         # Get performances from log
         line = re.search("Main: Perfs are (.*) cell", log)

@@ -31,9 +31,17 @@
 #endif
 
 DataBlock::DataBlock(Grid &grid, Input &input, bool init_phys) {
+  [[maybe_unused]] const Physics &physics = this->physics;
   idfx::pushRegion("DataBlock::DataBlock");
 
   this->mygrid=&grid;
+
+  // Parse the runtime physics configuration (mhd, eos, ...) from the input file
+  this->physics = ParsePhysics(input);
+  // Active dimensions, geometry and reconstruction come from the grid
+  this->physics.ndim = grid.ndim;
+  this->physics.geometry = grid.geometry;
+  this->physics.reconstruction = grid.reconstruction;
 
   // Make a local copy of the grid for future usage.
   GridHost gridHost(grid);
@@ -96,19 +104,21 @@ DataBlock::DataBlock(Grid &grid, Input &input, bool init_phys) {
 
     label = "DataBlock_A" + std::to_string(dir);
     A[dir] = IdefixArray3D<real>(label,
-                                 np_tot[KDIR]+KOFFSET, np_tot[JDIR]+JOFFSET, np_tot[IDIR]+IOFFSET);
+                                 np_tot[KDIR]+dirOffset(KDIR,physics.ndim),
+                                 np_tot[JDIR]+dirOffset(JDIR,physics.ndim),
+                                 np_tot[IDIR]+dirOffset(IDIR,physics.ndim));
   }
 
   dV = IdefixArray3D<real>("DataBlock_dV",np_tot[KDIR],np_tot[JDIR],np_tot[IDIR]);
 
-#if GEOMETRY == SPHERICAL
+  // Spherical-geometry helper arrays (allocated in all geometries; only used
+  // when physics.geometry == Geometry::Spherical)
   rt = IdefixArray1D<real>("DataBlock_rt",np_tot[IDIR]);
   sinx2m = IdefixArray1D<real>("DataBlock_sinx2m",np_tot[JDIR]);
   tanx2m = IdefixArray1D<real>("DataBlock_tanx2m",np_tot[JDIR]);
   sinx2 = IdefixArray1D<real>("DataBlock_sinx2",np_tot[JDIR]);
   tanx2 = IdefixArray1D<real>("DataBlock_tanx2",np_tot[JDIR]);
   dmu = IdefixArray1D<real>("DataBlock_dmu",np_tot[JDIR]);
-#endif
 
   // Initialize our sub-domain
   this->ExtractSubdomain();
@@ -128,6 +138,83 @@ DataBlock::DataBlock(Grid &grid, Input &input, bool init_phys) {
     this->InitPhysics(grid, input);
 
   idfx::popRegion();
+}
+
+void DataBlock::InitStorage(Input & input) {
+  // Initialize the Dump object
+  this->dump = std::make_unique<Dump>(input, this);
+
+  // Initialize the VTK object
+  this->vtk = std::make_unique<Vtk>(input, this, "data");
+
+  // Init XDMF objects for HDF5 outputs
+  #ifdef WITH_HDF5
+    this->xdmf= std::make_unique<Xdmf>(input,this);
+  #endif
+
+  // Register variables that need to be saved in case of restart dump
+  dump->RegisterVariable(&t, "time");
+  dump->RegisterVariable(&dt, "dt");
+}
+
+void DataBlock::InitPhysics(Grid & grid, Input & input) {
+  [[maybe_unused]] const Physics &physics = this->physics;
+
+  // Initialize the hydro object attached to this datablock
+  this->hydro = std::make_unique<Fluid<DefaultPhysics>>(grid, input, this);
+
+  // Initialise Fargo if needed
+  if(input.CheckBlock("Fargo")) {
+    this->fargo = std::make_unique<Fargo>(input, physics.nvar, this);
+    this->haveFargo = true;
+  }
+
+  // initialise planets if needed
+  if(input.CheckBlock("Planet")) {
+    this->planetarySystem = std::make_unique<PlanetarySystem>(input, this);
+    this->haveplanetarySystem = true;
+  }
+
+  // Initialise gravity if needed (automatically if planets are present)
+  if(input.CheckBlock("Gravity") || haveplanetarySystem) {
+    this->gravity = std::make_unique<Gravity>(input, this);
+    this->haveGravity = true;
+  }
+
+  // Initialise forcing if needed
+  if(input.CheckBlock("Forcing")) {
+    this->forcing = std::make_unique<Forcing>(input, this);
+    this->haveForcing = true;
+  }
+
+  // Initialise dust grains if needed
+  if(input.CheckBlock("Dust")) {
+    haveDust = true;
+    int nSpecies = input.Get<int>("Dust","nSpecies",0);
+    for(int i = 0 ; i < nSpecies ; i++) {
+      dust.emplace_back(std::make_unique<Fluid<DustPhysics>>(grid, input, this, i));
+    }
+  }
+
+  // Initialise radiation fluid if needed
+  if(input.CheckBlock("Rad")) {
+    haveRadiation = true;
+    int nFrequencies = input.Get<int>("Rad","nFrequencies",0);
+    if (nFrequencies < 1) {
+      std::stringstream msg;
+      msg << "nFrequencies should be a strictly positive integer." << std::endl
+          << "Set nFrequencies to 1 in your input file." << std::endl;
+      IDEFIX_ERROR(msg);
+    }
+    if (nFrequencies >1) {
+      std::stringstream msg;
+      msg << "Only 1 frequency group is currently accepted." << std::endl;
+      IDEFIX_ERROR(msg);
+    }
+    for(int i = 0 ; i < nFrequencies ; i++) {
+      radiation.emplace_back(std::make_unique<Fluid<RadiationPhysics>>(grid, input, this, i));
+    }
+  }
 }
 
 /**
@@ -268,9 +355,9 @@ void DataBlock::SetBoundaries() {
   if(haveGridCoarsening) {
     ComputeGridCoarseningLevels();
     hydro->CoarsenFlow(hydro->Vc);
-    #if MHD==YES
+    if( physics.mhd) {
       hydro->CoarsenMagField(hydro->Vs);
-    #endif
+    }
     if(haveDust) {
       for(int i = 0 ; i < dust.size() ; i++) {
         dust[i]->CoarsenFlow(dust[i]->Vc);
@@ -301,7 +388,7 @@ void DataBlock::ShowConfig() {
   if(idfx::psize>1) {
     idfx::cout << "DataBlock: this process grid size is " << std::endl;
 
-    for(int dir = 0 ; dir < DIMENSIONS ; dir++) {
+    for(int dir = 0 ; dir < physics.ndim ; dir++) {
       idfx::cout << "\t Direction X" << (dir+1) << ": " << xbeg[dir] << "...." << np_int[dir]
         << "...." << xend[dir] << std::endl;
     }
@@ -385,89 +472,9 @@ real DataBlock::ComputeTimestep() {
   return(dt);
 }
 
-/**
- * @brief Initialise the IO storage part of the datablock.
- *
- * Initialise the IO storage part of the datablock.
- */
-void DataBlock::InitStorage(Input & input) {
-  // Initialize the Dump object
-  this->dump = std::make_unique<Dump>(input, this);
-
-  // Initialize the VTK object
-  this->vtk = std::make_unique<Vtk>(input, this, "data");
-
-  // Init XDMF objects for HDF5 outputs
-  #ifdef WITH_HDF5
-    this->xdmf= std::make_unique<Xdmf>(input,this);
-  #endif
-
-  // Register variables that need to be saved in case of restart dump
-  dump->RegisterVariable(&t, "time");
-  dump->RegisterVariable(&dt, "dt");
-}
-
-void DataBlock::InitPhysics(Grid & grid, Input & input) {
-  // Initialize the hydro object attached to this datablock
-  this->hydro = std::make_unique<Fluid<DefaultPhysics>>(grid, input, this);
-
-  // Initialise Fargo if needed
-  if(input.CheckBlock("Fargo")) {
-    this->fargo = std::make_unique<Fargo>(input, DefaultPhysics::nvar, this);
-    this->haveFargo = true;
-  }
-
-  // initialise planets if needed
-  if(input.CheckBlock("Planet")) {
-    this->planetarySystem = std::make_unique<PlanetarySystem>(input, this);
-    this->haveplanetarySystem = true;
-  }
-
-  // Initialise gravity if needed (automatically if planets are present)
-  if(input.CheckBlock("Gravity") || haveplanetarySystem) {
-    this->gravity = std::make_unique<Gravity>(input, this);
-    this->haveGravity = true;
-  }
-
-  // Initialise forcing if needed
-  if(input.CheckBlock("Forcing")) {
-    this->forcing = std::make_unique<Forcing>(input, this);
-    this->haveForcing = true;
-  }
-
-  // Initialise dust grains if needed
-  if(input.CheckBlock("Dust")) {
-    haveDust = true;
-    int nSpecies = input.Get<int>("Dust","nSpecies",0);
-    for(int i = 0 ; i < nSpecies ; i++) {
-      dust.emplace_back(std::make_unique<Fluid<DustPhysics>>(grid, input, this, i));
-    }
-  }
-
-  // Initialise radiation fluid if needed
-  if(input.CheckBlock("Rad")) {
-    haveRadiation = true;
-    int nFrequencies = input.Get<int>("Rad","nFrequencies",0);
-    if (nFrequencies < 1) {
-      std::stringstream msg;
-      msg << "nFrequencies should be a strictly positive integer." << std::endl
-          << "Set nFrequencies to 1 in your input file." << std::endl;
-      IDEFIX_ERROR(msg);
-    }
-    if (nFrequencies >1) {
-      std::stringstream msg;
-      msg << "Only 1 frequency group is currently accepted." << std::endl;
-      IDEFIX_ERROR(msg);
-    }
-    for(int i = 0 ; i < nFrequencies ; i++) {
-      radiation.emplace_back(std::make_unique<Fluid<RadiationPhysics>>(grid, input, this, i));
-    }
-  }
-}
-
 // Recompute magnetic fields from vector potential in dedicated fluids
 void DataBlock::DeriveVectorPotential() {
-  if constexpr(DefaultPhysics::mhd) {
+  if(physics.mhd) {
     #ifdef EVOLVE_VECTOR_POTENTIAL
       hydro->emf->EnforceVectorPotentialBoundary(hydro->Ve);
       hydro->emf->ComputeMagFieldFromA(hydro->Ve, hydro->Vs);

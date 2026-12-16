@@ -117,7 +117,7 @@ void Exchanger::Init(
     bufferSizeSend[face] = mapNVars * Buffer::ComputeBoxSize(boxSend[face]);
     bufferSizeRecv[face] = mapNVars * Buffer::ComputeBoxSize(boxRecv[face]);
     if(haveVs) {
-      for(int component = 0 ; component <DIMENSIONS ; component++) {
+      for(int component = 0 ; component <grid->ndim ; component++) {
         bufferSizeSend[face] += Buffer::ComputeBoxSize( boxSendVs[component][face] );
         bufferSizeRecv[face] += Buffer::ComputeBoxSize( boxRecvVs[component][face] );
       }
@@ -212,7 +212,7 @@ void Exchanger::Exchange(IdefixArray4D<real> Vc, IdefixArray4D<real> Vs) {
   BufferRight.Pack(Vc, map, boxSend[faceRight]);
   // Load face-centered field in the buffer
   if(haveVs) {
-    for(int component = 0 ; component < DIMENSIONS ; component++) {
+    for(int component = 0 ; component < Vs.extent(0) ; component++) {
       BufferLeft.Pack(Vs, component, boxSendVs[component][faceLeft]);
       BufferRight.Pack(Vs, component, boxSendVs[component][faceRight]);
     }
@@ -290,7 +290,7 @@ BufferRight.ResetPointer();
 if(recvLeft) {
     BufferLeft.Unpack(Vc, map, boxRecv[faceLeft]);
   if(haveVs) {
-    for(int component = 0 ; component < DIMENSIONS ; component++) {
+    for(int component = 0 ; component < Vs.extent(0) ; component++) {
       BufferLeft.Unpack(Vs, component, boxRecvVs[component][faceLeft]);
     }
   }
@@ -298,7 +298,7 @@ if(recvLeft) {
 if(recvRight) {
   BufferRight.Unpack(Vc, map, boxRecv[faceRight]);
   if(haveVs) {
-    for(int component = 0 ; component < DIMENSIONS ; component++) {
+    for(int component = 0 ; component < Vs.extent(0) ; component++) {
       BufferRight.Unpack(Vs, component, boxRecvVs[component][faceRight]);
     }
   }

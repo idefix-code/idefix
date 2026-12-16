@@ -34,7 +34,6 @@ def test_genTests():
             {
                 "dumpname": "dump.0001.dmp",
                 "noplot": True,
-                "reconstruction": 2,
                 "tolerance": 1e-14,
                 "ini": "idefix.ini",
                 "testfile": dir + "/test/pb1/testme.json",
@@ -47,7 +46,6 @@ def test_genTests():
             {
                 "dumpname": "dump.0001.dmp",
                 "noplot": True,
-                "reconstruction": 2,
                 "tolerance": 1e-14,
                 "ini": "idefix-implicit.ini",
                 "testfile": dir + "/test/pb1/testme.json",
@@ -60,7 +58,6 @@ def test_genTests():
             {
                 "dumpname": "dump.0001.dmp",
                 "noplot": True,
-                "reconstruction": 2,
                 "tolerance": 1e-14,
                 "ini": "idefix.ini",
                 "testfile": dir + "/test/pb2/testme.json",
@@ -73,7 +70,6 @@ def test_genTests():
             {
                 "dumpname": "dump.0001.dmp",
                 "noplot": True,
-                "reconstruction": 2,
                 "tolerance": 1e-14,
                 "ini": "idefix-implicit.ini",
                 "testfile": dir + "/test/pb2/testme.json",
@@ -86,7 +82,6 @@ def test_genTests():
             {
                 "dumpname": "dump.0001.dmp",
                 "noplot": False,
-                "reconstruction": 2,
                 "tolerance": 1e-14,
                 "ini": "idefix.ini",
                 "testfile": dir + "/test/pb2/testme.json",
@@ -99,7 +94,6 @@ def test_genTests():
             {
                 "dumpname": "dump.0001.dmp",
                 "noplot": False,
-                "reconstruction": 2,
                 "tolerance": 1e-14,
                 "ini": "idefix-implicit.ini",
                 "testfile": dir + "/test/pb2/testme.json",

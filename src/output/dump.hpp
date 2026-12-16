@@ -579,7 +579,12 @@ class Dump {
     void Init(DataBlock*);
     DataBlock *data;
     int dumpFileNumber;
-    int geometry{GEOMETRY};
+    int geometry{static_cast<int>(Geometry::Cartesian)};  ///< set from the runtime
+                                                           ///< configuration in Init()
+    int reconstruction{static_cast<int>(Reconstruction::PLM)};  ///< set from the runtime
+                                                                 ///< configuration in Init()
+                                                                 ///< (integer values match the
+                                                                 ///< legacy ORDER macro)
     int periodicity[3];
 
     real *scrch;                            // Scratch array in host space

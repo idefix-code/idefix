@@ -93,7 +93,7 @@ void Setup::InitFlow(DataBlock &data) {
           d.Vs(componentDir,k,j,i) = fabs(x) < 0.1 ? 0.1 : 0.0;
 
           real Pmag = 0;
-          for(int n = 0 ; n < DIMENSIONS ; n++) {
+          for(int n = 0 ; n < d.physics.ndim ; n++) {
             Pmag += 0.5 * d.Vs(n,k,j,i) * d.Vs(n,k,j,i);
           }
 

@@ -31,22 +31,26 @@
 
 void BragViscosity::InitArrays() {
   // Allocate and fill arrays when needed
-  #if GEOMETRY != CARTESIAN
+  const Geometry geometry = data->physics.geometry;
+  if(geometry != Geometry::Cartesian) {
     one_dmu = IdefixArray1D<real>("BragViscosity_1dmu", data->np_tot[JDIR]);
     IdefixArray1D<real> dmu = one_dmu;
     IdefixArray1D<real> th = data->x[JDIR];
     idefix_for("ViscousInitGeometry",1,data->np_tot[JDIR],
       KOKKOS_LAMBDA(int j) {
-        real scrch =  FABS((1.0-cos(th(j)))*(sin(th(j)) >= 0.0 ? 1.0:-1.0)
-                     -(1.0-cos(th(j-1))) * (sin(th(j-1)) > 0.0 ? 1.0:-1.0));
+        // ONE_F/COS/SIN keep the expression in `real`: with double literals, fabsf would
+        // be given a double argument and icpx -Wabsolute-value (with -Werror) fails
+        real scrch =  FABS((ONE_F-COS(th(j)))*(SIN(th(j)) >= 0.0 ? ONE_F:-ONE_F)
+                     -(ONE_F-COS(th(j-1))) * (SIN(th(j-1)) > 0.0 ? ONE_F:-ONE_F));
         dmu(j) = 1.0/scrch;
       });
-  #endif
-  bragViscSrc = IdefixArray4D<real>("BragViscosity_source", COMPONENTS, data->np_tot[KDIR],
+  }
+  bragViscSrc = IdefixArray4D<real>("BragViscosity_source", 3, data->np_tot[KDIR],
                                                                 data->np_tot[JDIR],
                                                                 data->np_tot[IDIR]);
 }
 void BragViscosity::ShowConfig() {
+  const Geometry geometry = data->physics.geometry;
   if(status.status==Constant) {
     idfx::cout << "Braginskii Viscosity: ENABLED with constant braginskii viscosity etaBrag="
                     << this->etaBrag << " ."<< std::endl;
@@ -78,10 +82,10 @@ void BragViscosity::ShowConfig() {
     }
   }
 
-  #if GEOMETRY == CYLINDRICAL || GEOMETRY == POLAR
+  if(geometry == Geometry::Cylindrical || geometry == Geometry::Polar) {
     IDEFIX_WARNING("Braginskii viscosity in cylindrical and polar coordinates "
                    "has been implemented but never tested so far.");
-  #endif
+  }
 }
 
 void BragViscosity::EnrollBragViscousDiffusivity(DiffusivityFunc myFunc) {

@@ -1,22 +1,44 @@
 {
-  "namings": "ini,reconstruction,mpi",
+  "namings": "ini,mpi",
   "default": {
     "dumpname": "dump.0001.dmp",
     "noplot": true,
-    "dec": [2,2,2],
+    "dec": [
+      2,
+      2,
+      2
+    ],
     "tolerance": 2e-13
   },
   "variants": [
     {
-      "ini": ["idefix-fast.ini","idefix-slow.ini","idefix-alfven.ini","idefix-entropy.ini"],
+      "ini": [
+        "idefix-fast.ini",
+        "idefix-slow.ini",
+        "idefix-alfven.ini",
+        "idefix-entropy.ini"
+      ],
       "single": false,
-      "reconstruction": [2],
-      "mpi": [false,true]
-    },{
-      "ini": ["idefix-fast.ini","idefix-slow.ini","idefix-alfven.ini","idefix-entropy.ini"],
+      "mpi": [
+        false,
+        true
+      ]
+    },
+    {
+      "ini": [
+        "idefix-fast-limo3.ini",
+        "idefix-slow-limo3.ini",
+        "idefix-alfven-limo3.ini",
+        "idefix-entropy-limo3.ini",
+        "idefix-fast-ppm.ini",
+        "idefix-slow-ppm.ini",
+        "idefix-alfven-ppm.ini",
+        "idefix-entropy-ppm.ini"
+      ],
       "single": false,
-      "reconstruction": [3, 4],
-      "mpi": [false]
+      "mpi": [
+        false
+      ]
     }
   ]
 }

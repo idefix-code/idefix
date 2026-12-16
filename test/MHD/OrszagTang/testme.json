@@ -1,9 +1,12 @@
 {
-  "namings": "ini,reconstruction,mpi,single,vectPot",
+  "namings": "ini,mpi,single,vectPot",
   "default": {
     "dumpname": "dump.0001.dmp",
     "noplot": true,
-    "dec": [2,2],
+    "dec": [
+      2,
+      2
+    ],
     "tolerance": 1e-12,
     "standardTest": false
   },
@@ -19,11 +22,44 @@
         "idefix-hlld.ini",
         "idefix-tvdlf.ini"
       ],
-      "vectPot": [false],
+      "vectPot": [
+        false
+      ],
       "single": false,
-      "reconstruction": [2,3,4],
-      "mpi": [false, true]
-    },{
+      "mpi": [
+        false,
+        true
+      ]
+    },
+    {
+      "ini": [
+        "idefix-limo3.ini",
+        "idefix-hll-limo3.ini",
+        "idefix-hlld-arithmetic-limo3.ini",
+        "idefix-hlld-hll-limo3.ini",
+        "idefix-hlld-hlld-limo3.ini",
+        "idefix-hlld-uct0-limo3.ini",
+        "idefix-hlld-limo3.ini",
+        "idefix-tvdlf-limo3.ini",
+        "idefix-ppm.ini",
+        "idefix-hll-ppm.ini",
+        "idefix-hlld-arithmetic-ppm.ini",
+        "idefix-hlld-hll-ppm.ini",
+        "idefix-hlld-hlld-ppm.ini",
+        "idefix-hlld-uct0-ppm.ini",
+        "idefix-hlld-ppm.ini",
+        "idefix-tvdlf-ppm.ini"
+      ],
+      "vectPot": [
+        false
+      ],
+      "single": false,
+      "mpi": [
+        false,
+        true
+      ]
+    },
+    {
       "ini": [
         "idefix.ini",
         "idefix-hll.ini",
@@ -34,11 +70,15 @@
         "idefix-hlld.ini",
         "idefix-tvdlf.ini"
       ],
-      "vectPot": [false],
+      "vectPot": [
+        false
+      ],
       "single": true,
-      "reconstruction": [2],
-      "mpi": [false]
-    },{
+      "mpi": [
+        false
+      ]
+    },
+    {
       "ini": [
         "idefix.ini",
         "idefix-hll.ini",
@@ -49,18 +89,21 @@
         "idefix-hlld.ini",
         "idefix-tvdlf.ini"
       ],
-      "vectPot": [true],
+      "vectPot": [
+        true
+      ],
       "single": false,
-      "reconstruction": [2],
-      "mpi": [false]
+      "mpi": [
+        false
+      ]
     }
   ],
   "when": {
     "conditions": {
       "single": true
     },
-    "apply" : {
-      "tolerance": 1e-5
+    "apply": {
+      "tolerance": 1e-05
     }
   }
 }

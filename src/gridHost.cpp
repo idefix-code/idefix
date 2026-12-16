@@ -53,6 +53,7 @@ GridHost::GridHost(Grid &grid) {
 }
 
 void GridHost::MakeGrid(Input &input) {
+  const Geometry geometry = grid->geometry;
   idfx::pushRegion("GridHost::MakeGrid");
 
   real xstart[3];
@@ -63,7 +64,7 @@ void GridHost::MakeGrid(Input &input) {
   for(int dir = 0 ; dir < 3 ; dir++) {
     // These are extra dimensions that are not being used.
 
-    if(dir<DIMENSIONS) {
+    if(dir<grid->ndim) {
       std::string label = std::string("X")+std::to_string(dir+1)+std::string("-grid");
       int numPatch = input.Get<int>("Grid",label,0);
 
@@ -209,13 +210,13 @@ void GridHost::MakeGrid(Input &input) {
         idxstart += patchSize;
       }
     } else {
-      // dir >= DIMENSIONS/ Init simple uniform grid
+      // dir >= ndim: Init simple uniform grid
       for(int i = 0 ; i < np_tot[dir] ; i++) {
         // Initialize to default values
-        #if GEOMETRY != SPHERICAL
+        if(geometry != Geometry::Spherical) {
           xstart[dir] = -0.5;
           xend[dir] = 0.5;
-        #elif GEOMETRY == SPHERICAL
+        } else if(geometry == Geometry::Spherical) {
           if(dir == JDIR) {
             xstart[dir] = 0;
             xend[dir] = M_PI;
@@ -224,7 +225,7 @@ void GridHost::MakeGrid(Input &input) {
             xstart[dir] = -0.5;
             xend[dir] = 0.5;
           }
-        #endif
+        }
         this->xbeg[dir] = xstart[dir];
         this->xend[dir] = xend[dir];
         dx[dir](i) = xend[dir] - xstart[dir];
@@ -237,12 +238,11 @@ void GridHost::MakeGrid(Input &input) {
 
   // Check that axis treatment is compatible with the domain
 if(haveAxis) {
-  #if GEOMETRY != SPHERICAL
+  if(geometry != Geometry::Spherical) {
     IDEFIX_ERROR("Axis boundaries only compatible with Spherical boundary conditions");
-  #endif
-  #if DIMENSIONS < 2
-    IDEFIX_ERROR("Axis Boundaries requires at least two dimenions");
-  #endif
+  }
+  if(grid->ndim < 2)
+    IDEFIX_ERROR("Axis Boundaries requires at least two active dimensions");
   #ifdef SINGLE_PRECISION
     const real smallNumber = 1e-5;
   #else

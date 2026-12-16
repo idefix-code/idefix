@@ -59,13 +59,11 @@ class ConstrainedTransport {
   IdefixArray3D<real> axR;
   IdefixArray3D<real> ayL;
   IdefixArray3D<real> ayR;
-  #if DIMENSIONS == 3
   IdefixArray3D<real> azL;
   IdefixArray3D<real> azR;
 
   IdefixArray3D<real> dzL;
   IdefixArray3D<real> dzR;
-  #endif
   IdefixArray3D<real> dxL;
   IdefixArray3D<real> dxR;
   IdefixArray3D<real> dyL;
@@ -92,6 +90,10 @@ class ConstrainedTransport {
   void ShowConfig();
 
   // Different flavors of EMF average schemes
+  // CalcRiemannAverage is templated on the reconstruction order (ADR 0004): only two
+  // instantiations are useful (PPM vs McLim for every other order), dispatched once
+  // per launch in CalcCornerEMF.
+  template<Reconstruction REC>
   void CalcRiemannAverage();
   void CalcArithmeticAverage();
   void CalcCellCenteredEMF();
@@ -127,6 +129,7 @@ class ConstrainedTransport {
  private:
   DataBlock *data;
   Fluid<Phys> *hydro;
+  Physics physics;  ///< runtime physics config (copied from the Fluid)
 
 #ifdef WITH_MPI
   enum {faceRight, faceLeft};
@@ -165,6 +168,8 @@ class ConstrainedTransport {
 // Init the emf from a datablock pointer
 template<typename Phys>
 ConstrainedTransport<Phys>::ConstrainedTransport(Input &input, Fluid<Phys> *hydro) {
+  physics = hydro->physics;
+  const int ndim = physics.ndim;
   idfx::pushRegion("ConstrainedTransport::Init");
 
   if(input.CheckEntry("Hydro","emf")>=0) {
@@ -202,68 +207,78 @@ ConstrainedTransport<Phys>::ConstrainedTransport(Input &input, Fluid<Phys> *hydr
     sbEyRL = idfx::IdefixCommArray2D<real>("EMF_sbEyRL", data->np_tot[KDIR], data->np_tot[JDIR]);
   }
 
-  D_EXPAND( ez = IdefixArray3D<real>("EMF_ez",
-                              data->np_tot[KDIR], data->np_tot[JDIR], data->np_tot[IDIR]);  ,
-                                                                                            ,
-            ex = IdefixArray3D<real>("EMF_ex",
+  ez = IdefixArray3D<real>("EMF_ez",
+                            data->np_tot[KDIR], data->np_tot[JDIR], data->np_tot[IDIR]);
+  if(ndim==3) {
+    ex = IdefixArray3D<real>("EMF_ex",
                               data->np_tot[KDIR], data->np_tot[JDIR], data->np_tot[IDIR]);
-            ey = IdefixArray3D<real>("EMF_ey",
-                              data->np_tot[KDIR], data->np_tot[JDIR], data->np_tot[IDIR]);  )
+    ey = IdefixArray3D<real>("EMF_ey",
+                              data->np_tot[KDIR], data->np_tot[JDIR], data->np_tot[IDIR]);
+  }
 
-  D_EXPAND( ezi = IdefixArray3D<real>("EMF_ezi",
+  ezi = IdefixArray3D<real>("EMF_ezi",
+                            data->np_tot[KDIR], data->np_tot[JDIR], data->np_tot[IDIR]);
+  ezj = IdefixArray3D<real>("EMF_ezj",
+                            data->np_tot[KDIR], data->np_tot[JDIR], data->np_tot[IDIR]);
+  if(ndim==3) {
+    exj = IdefixArray3D<real>("EMF_exj",
                               data->np_tot[KDIR], data->np_tot[JDIR], data->np_tot[IDIR]);
-            ezj = IdefixArray3D<real>("EMF_ezj",
-                              data->np_tot[KDIR], data->np_tot[JDIR], data->np_tot[IDIR]);  ,
-                                                                                            ,
-            exj = IdefixArray3D<real>("EMF_exj",
+    exk = IdefixArray3D<real>("EMF_exk",
                               data->np_tot[KDIR], data->np_tot[JDIR], data->np_tot[IDIR]);
-            exk = IdefixArray3D<real>("EMF_exj",
+    eyi = IdefixArray3D<real>("EMF_eyi",
                               data->np_tot[KDIR], data->np_tot[JDIR], data->np_tot[IDIR]);
-            eyi = IdefixArray3D<real>("EMF_eyi",
+    eyk = IdefixArray3D<real>("EMF_eyk",
                               data->np_tot[KDIR], data->np_tot[JDIR], data->np_tot[IDIR]);
-            eyk = IdefixArray3D<real>("EMF_eyi",
-                              data->np_tot[KDIR], data->np_tot[JDIR], data->np_tot[IDIR]); )
+  }
 
   if(averaging==uct_contact) {
-    D_EXPAND( svx = IdefixArray3D<real>("EMF_svx",
-                                data->np_tot[KDIR], data->np_tot[JDIR], data->np_tot[IDIR]);  ,
-              svy = IdefixArray3D<real>("EMF_svy",
-                                data->np_tot[KDIR], data->np_tot[JDIR], data->np_tot[IDIR]);  ,
-              svz = IdefixArray3D<real>("EMF_svz",
-                                data->np_tot[KDIR], data->np_tot[JDIR], data->np_tot[IDIR]);  )
+    svx = IdefixArray3D<real>("EMF_svx",
+                              data->np_tot[KDIR], data->np_tot[JDIR], data->np_tot[IDIR]);
+    if(ndim>=2) {
+      svy = IdefixArray3D<real>("EMF_svy",
+                                data->np_tot[KDIR], data->np_tot[JDIR], data->np_tot[IDIR]);
+    }
+    if(ndim==3) {
+      svz = IdefixArray3D<real>("EMF_svz",
+                                data->np_tot[KDIR], data->np_tot[JDIR], data->np_tot[IDIR]);
+    }
   }
 
 
   if(averaging==uct_hll || averaging==uct_hlld) {
-    D_EXPAND( axL = IdefixArray3D<real>("EMF_axL",
+    axL = IdefixArray3D<real>("EMF_axL",
+                              data->np_tot[KDIR], data->np_tot[JDIR], data->np_tot[IDIR]);
+    axR = IdefixArray3D<real>("EMF_axR",
+                              data->np_tot[KDIR], data->np_tot[JDIR], data->np_tot[IDIR]);
+    if(ndim>=2) {
+      ayL = IdefixArray3D<real>("EMF_ayL",
                                 data->np_tot[KDIR], data->np_tot[JDIR], data->np_tot[IDIR]);
-              axR = IdefixArray3D<real>("EMF_axR",
-                                data->np_tot[KDIR], data->np_tot[JDIR], data->np_tot[IDIR]);  ,
+      ayR = IdefixArray3D<real>("EMF_ayR",
+                                data->np_tot[KDIR], data->np_tot[JDIR], data->np_tot[IDIR]);
+    }
+    if(ndim==3) {
+      azL = IdefixArray3D<real>("EMF_azL",
+                                data->np_tot[KDIR], data->np_tot[JDIR], data->np_tot[IDIR]);
+      azR = IdefixArray3D<real>("EMF_azR",
+                                data->np_tot[KDIR], data->np_tot[JDIR], data->np_tot[IDIR]);
+    }
 
-              ayL = IdefixArray3D<real>("EMF_ayL",
+    dxL = IdefixArray3D<real>("EMF_dxL",
+                              data->np_tot[KDIR], data->np_tot[JDIR], data->np_tot[IDIR]);
+    dxR = IdefixArray3D<real>("EMF_dxR",
+                              data->np_tot[KDIR], data->np_tot[JDIR], data->np_tot[IDIR]);
+    if(ndim>=2) {
+      dyL = IdefixArray3D<real>("EMF_dyL",
                                 data->np_tot[KDIR], data->np_tot[JDIR], data->np_tot[IDIR]);
-              ayR = IdefixArray3D<real>("EMF_ayR",
-                                data->np_tot[KDIR], data->np_tot[JDIR], data->np_tot[IDIR]);  ,
-
-              azL = IdefixArray3D<real>("EMF_azL",
+      dyR = IdefixArray3D<real>("EMF_dyR",
                                 data->np_tot[KDIR], data->np_tot[JDIR], data->np_tot[IDIR]);
-              azR = IdefixArray3D<real>("EMF_azR",
-                                data->np_tot[KDIR], data->np_tot[JDIR], data->np_tot[IDIR]);  )
-
-    D_EXPAND( dxL = IdefixArray3D<real>("EMF_dxL",
+    }
+    if(ndim==3) {
+      dzL = IdefixArray3D<real>("EMF_dzL",
                                 data->np_tot[KDIR], data->np_tot[JDIR], data->np_tot[IDIR]);
-              dxR = IdefixArray3D<real>("EMF_dxR",
-                                data->np_tot[KDIR], data->np_tot[JDIR], data->np_tot[IDIR]);  ,
-
-              dyL = IdefixArray3D<real>("EMF_dyL",
+      dzR = IdefixArray3D<real>("EMF_dzR",
                                 data->np_tot[KDIR], data->np_tot[JDIR], data->np_tot[IDIR]);
-              dyR = IdefixArray3D<real>("EMF_dyR",
-                                data->np_tot[KDIR], data->np_tot[JDIR], data->np_tot[IDIR]);  ,
-
-              dzL = IdefixArray3D<real>("EMF_dzL",
-                                data->np_tot[KDIR], data->np_tot[JDIR], data->np_tot[IDIR]);
-              dzR = IdefixArray3D<real>("EMF_dzR",
-                                data->np_tot[KDIR], data->np_tot[JDIR], data->np_tot[IDIR]);  )
+    }
   }
   if(averaging==uct_hlld) {
     if(   hydro->rSolver->GetSolver() == RiemannSolver<Phys>::Solver::HLL_MHD
@@ -289,12 +304,12 @@ ConstrainedTransport<Phys>::ConstrainedTransport(Input &input, Fluid<Phys> *hydr
   bufferSizeX3 = 0;
 
   // in X1, we exchage ez
-  bufferSizeX1 = (data->np_int[JDIR]+JOFFSET) * data->np_int[KDIR];
+  bufferSizeX1 = (data->np_int[JDIR]+dirOffset(JDIR,ndim)) * data->np_int[KDIR];
 
-  #if DIMENSIONS == 3
+  if(ndim == 3) {
   // We also have ey
-  bufferSizeX1 += data->np_int[JDIR] * (data->np_int[KDIR]+KOFFSET);
-  #endif
+  bufferSizeX1 += data->np_int[JDIR] * (data->np_int[KDIR]+dirOffset(KDIR,ndim));
+  }
 
   BufferRecvX1[faceLeft ] = Buffer(bufferSizeX1);
   BufferRecvX1[faceRight] = Buffer(bufferSizeX1);
@@ -302,33 +317,31 @@ ConstrainedTransport<Phys>::ConstrainedTransport(Input &input, Fluid<Phys> *hydr
   BufferSendX1[faceRight] = Buffer(bufferSizeX1);
 
   // Number of cells in X2 boundary condition (only required when problem >2D):
-#if DIMENSIONS >= 2
+if(ndim >= 2) {
+  bufferSizeX2 = (data->np_int[IDIR]+dirOffset(IDIR,ndim)) * data->np_int[KDIR];
 
-  bufferSizeX2 = (data->np_int[IDIR]+IOFFSET) * data->np_int[KDIR];
-
-  #if DIMENSIONS == 3
+  if(ndim == 3) {
   // We also have ex
-  bufferSizeX2 += data->np_int[IDIR] * (data->np_int[KDIR]+KOFFSET);
-  #endif
+  bufferSizeX2 += data->np_int[IDIR] * (data->np_int[KDIR]+dirOffset(KDIR,ndim));
+  }
 
   BufferRecvX2[faceLeft ] = Buffer(bufferSizeX2);
   BufferRecvX2[faceRight] = Buffer(bufferSizeX2);
   BufferSendX2[faceLeft ] = Buffer(bufferSizeX2);
   BufferSendX2[faceRight] = Buffer(bufferSizeX2);
-
-#endif
+}
 // Number of cells in X3 boundary condition (only required when problem is 3D):
-#if DIMENSIONS ==3
+if(ndim == 3) {
   // ex
-  bufferSizeX3 = data->np_int[IDIR] * (data->np_int[JDIR]+JOFFSET);
+  bufferSizeX3 = data->np_int[IDIR] * (data->np_int[JDIR]+dirOffset(JDIR,ndim));
   // ey
-  bufferSizeX3 += (data->np_int[IDIR]+IOFFSET) * data->np_int[JDIR];
+  bufferSizeX3 += (data->np_int[IDIR]+dirOffset(IDIR,ndim)) * data->np_int[JDIR];
 
   BufferRecvX3[faceLeft ] = Buffer(bufferSizeX3);
   BufferRecvX3[faceRight] = Buffer(bufferSizeX3);
   BufferSendX3[faceLeft ] = Buffer(bufferSizeX3);
   BufferSendX3[faceRight] = Buffer(bufferSizeX3);
-#endif // DIMENSIONS
+}
 
   // Init persistent MPI communications
   int procSend, procRecv;
@@ -359,7 +372,7 @@ ConstrainedTransport<Phys>::ConstrainedTransport(Input &input, Fluid<Phys> *hydr
   MPI_SAFE_CALL(idfx::MPI_Recv_init(BufferRecvX1[faceRight].commView(), bufferSizeX1,
                  realMPI, procRecv, 101, mygrid->CartComm, &recvRequestX1[faceRight]));
 
-  #if DIMENSIONS >= 2
+  if(ndim >= 2) {
   // We receive from procRecv, and we send to procSend
   MPI_SAFE_CALL(MPI_Cart_shift(mygrid->CartComm,1,1,&procRecv,&procSend ));
 
@@ -378,9 +391,9 @@ ConstrainedTransport<Phys>::ConstrainedTransport(Input &input, Fluid<Phys> *hydr
 
   MPI_SAFE_CALL(idfx::MPI_Recv_init(BufferRecvX2[faceRight].commView(), bufferSizeX2,
                  realMPI, procRecv, 201, mygrid->CartComm, &recvRequestX2[faceRight]));
-  #endif
+  }
 
-  #if DIMENSIONS == 3
+  if(ndim == 3) {
   // We receive from procRecv, and we send to procSend
   MPI_SAFE_CALL(MPI_Cart_shift(mygrid->CartComm,2,1,&procRecv,&procSend ));
 
@@ -399,7 +412,7 @@ ConstrainedTransport<Phys>::ConstrainedTransport(Input &input, Fluid<Phys> *hydr
 
   MPI_SAFE_CALL(idfx::MPI_Recv_init(BufferRecvX3[faceRight].commView(), bufferSizeX3,
                  realMPI, procRecv, 301, mygrid->CartComm, &recvRequestX3[faceRight]));
-  #endif
+  }
 
 #endif  // WITH_MPI
 
@@ -413,7 +426,8 @@ ConstrainedTransport<Phys>::ConstrainedTransport(Input &input, Fluid<Phys> *hydr
 // Destructor (clean up persistent communication channels)
 template<typename Phys>
 ConstrainedTransport<Phys>::~ConstrainedTransport() {
-  #if MHD == YES
+  [[maybe_unused]] const int ndim = physics.ndim;
+  if( physics.mhd) {
     #ifdef WITH_MPI
     // Properly clean up the mess
     idfx::cout << "Emf: Cleaning up MPI persistent communication channels" << std::endl;
@@ -421,18 +435,18 @@ ConstrainedTransport<Phys>::~ConstrainedTransport() {
       idfx::MPI_Request_free( &sendRequestX1[i]);
       idfx::MPI_Request_free( &recvRequestX1[i]);
 
-    #if DIMENSIONS >= 2
+    if(ndim >= 2) {
       idfx::MPI_Request_free( &sendRequestX2[i]);
       idfx::MPI_Request_free( &recvRequestX2[i]);
-    #endif
+    }
 
-    #if DIMENSIONS == 3
+    if(ndim == 3) {
       idfx::MPI_Request_free( &sendRequestX3[i]);
       idfx::MPI_Request_free( &recvRequestX3[i]);
-    #endif
+    }
     }
     #endif
-  #endif
+  }
 }
 
 template<typename Phys>

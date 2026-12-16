@@ -17,6 +17,7 @@
 
 #include <string>
 #include "idefix.hpp"
+#include "physics.hpp"
 #include "slopeLimiter.hpp"
 
 // Forward class hydro declaration
@@ -25,6 +26,7 @@ class DataBlock;
 
 
 class Tracer {
+  Physics physics;  ///< runtime physics config
  public:
   template <typename Phys> Tracer(Fluid<Phys> *, int n);
   void ConvertConsToPrim();
@@ -51,11 +53,12 @@ class Tracer {
 template <typename Phys>
 Tracer::Tracer(Fluid<Phys> *fluid, int n) {
   idfx::pushRegion("Tracer::Tracer");
+  physics = fluid->physics;
   nTracer = n;
   Vc = fluid->Vc;
   Uc = fluid->Uc;
   data = fluid->data;
-  nVar = Phys::nvar;
+  nVar = physics.nvar;
   idfx::popRegion();
 }
 
@@ -63,6 +66,7 @@ Tracer::Tracer(Fluid<Phys> *fluid, int n) {
 // Compute the upwinded flux
 template <int dir, typename Phys>
 void Tracer::CalcFlux(IdefixArray4D<real> &Flux) {
+  [[maybe_unused]] const Physics &physics = this->physics;
   idfx::pushRegion("Tracer::CalcFlux");
 
   IdefixArray4D<real> Vc = this->Vc;
@@ -74,7 +78,7 @@ void Tracer::CalcFlux(IdefixArray4D<real> &Flux) {
   constexpr int koffset = (dir==KDIR ? 1 : 0);
 
   idefix_for("ComputeTracerFlux",
-             Phys::nvar, Phys::nvar+nTracer,   // Loop on the index where tracers are lying
+             physics.nvar, physics.nvar+nTracer,   // Loop on the index where tracers are lying
              data->beg[KDIR],data->end[KDIR]+koffset,
              data->beg[JDIR],data->end[JDIR]+joffset,
              data->beg[IDIR],data->end[IDIR]+ioffset,
@@ -108,6 +112,7 @@ void Tracer::CalcFlux(IdefixArray4D<real> &Flux) {
 
 template <int dir, typename Phys>
 void Tracer::CalcRightHandSide(IdefixArray4D<real> &Flux, real t, real dt) {
+  [[maybe_unused]] const Physics &physics = this->physics;
   idfx::pushRegion("Tracer::ComputeRHS");
 
   IdefixArray4D<real> Uc = this->Uc;
@@ -118,7 +123,7 @@ void Tracer::CalcRightHandSide(IdefixArray4D<real> &Flux, real t, real dt) {
   constexpr int koffset = (dir==KDIR ? 1 : 0);
 
   idefix_for("ComputeTracerRHS",
-             Phys::nvar, Phys::nvar+nTracer,   // Loop on the index where tracers are lying
+             physics.nvar, physics.nvar+nTracer,   // Loop on the index where tracers are lying
              data->beg[KDIR],data->end[KDIR],
              data->beg[JDIR],data->end[JDIR],
              data->beg[IDIR],data->end[IDIR],

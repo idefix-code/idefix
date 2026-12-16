@@ -68,13 +68,15 @@ void StateContainer::AllocateAs(StateContainer &in) {
 
 void StateContainer::PushArray(IdefixArray4D<real>& in,
                                State::TypeLocation loc,
-                               std::string name) {
+                               std::string name,
+                               int nActive) {
   idfx::pushRegion("StateContainer::PushArray");
   State state;
   state.array = in;
   state.type = State::idefixArray4D;
   state.name = name;
   state.location = loc;
+  state.nActive = (nActive >= 0) ? nActive : static_cast<int>(in.extent(0));
   this->stateVector.push_back(state);
   idfx::popRegion();
 }
@@ -94,10 +96,15 @@ void StateContainer::AddAndStore(const real wl, const real wr, StateContainer & 
       IDEFIX_ERROR("Cannot add and store states of different type");
     }
     if(stateIn.type == State::idefixArray4D) {
+      if(stateIn.nActive != stateOut.nActive) {
+        IDEFIX_ERROR("Cannot add and store states with different active field counts");
+      }
       auto Vin = stateIn.array;
       auto Vout = stateOut.array;
+      // Only the active field slots are evolved/stored; inactive slots are left untouched
+      int nActive = stateIn.nActive;
       idefix_for("StateContainer::AddAndStore",
-                  0, Vin.extent(0),
+                  0, nActive,
                   0, Vin.extent(1),
                   0, Vin.extent(2),
                   0, Vin.extent(3),

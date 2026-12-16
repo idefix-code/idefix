@@ -1,9 +1,8 @@
 {
-  "namings": "definitionFile,ini",
+  "namings": "ini",
   "default": {
     "dumpname": "dump.0001.dmp",
     "vectPot": false,
-    "reconstruction": 2,
     "single": false,
     "mpi": true,
     "dec": [2, 2, 2 ],
@@ -16,7 +15,7 @@
       "definitionFile": "definitions.hpp",
       "ini": ["idefix.ini"]
     },{
-      "definitionFile": "definitions-spherical.hpp",
+      "definitionFile": "definitions.hpp",
       "ini": ["idefix-spherical.ini"]
     }
   ]

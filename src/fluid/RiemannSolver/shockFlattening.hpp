@@ -32,6 +32,7 @@ class ShockFlattening {
   void FindShock();
 
   Fluid<Phys> *hydro;
+  Physics physics;  ///< runtime physics config (copied from the Fluid)
   EquationOfState *eos;
   IdefixArray3D<FlagShock> flagArray;
   bool isActive{false};
@@ -47,22 +48,25 @@ struct ShockFlattening_FindShockFunctor {
   //*****************************************************************
   // Functor constructor
   //*****************************************************************
+  Physics physics;
+  Geometry geometry{Geometry::Cartesian};
+
   explicit ShockFlattening_FindShockFunctor(ShockFlattening<Phys>  *sf) {
+    physics = sf->hydro->physics;
+    geometry = physics.geometry;
     flags = sf->flagArray;
     Vc = sf->hydro->Vc;
     smoothing = sf->smoothing;
 
-    #if GEOMETRY == CARTESIAN
-      dx1 = sf->hydro->data->dx[IDIR];
-      dx2 = sf->hydro->data->dx[JDIR];
-      dx3 = sf->hydro->data->dx[KDIR];
-    #else
-      Ax1 = sf->hydro->data->A[IDIR];
-      Ax2 = sf->hydro->data->A[JDIR];
-      Ax3 = sf->hydro->data->A[KDIR];
-      dV  = sf->hydro->data->dV;
-    #endif
-    if constexpr(Phys::isothermal) {
+    // All geometrical arrays are always allocated: assign them unconditionally
+    dx1 = sf->hydro->data->dx[IDIR];
+    dx2 = sf->hydro->data->dx[JDIR];
+    dx3 = sf->hydro->data->dx[KDIR];
+    Ax1 = sf->hydro->data->A[IDIR];
+    Ax2 = sf->hydro->data->A[JDIR];
+    Ax3 = sf->hydro->data->A[KDIR];
+    dV  = sf->hydro->data->dV;
+    if(physics.isothermal) {
       eos = *(sf->hydro->eos.get());
     }
   }
@@ -72,11 +76,8 @@ struct ShockFlattening_FindShockFunctor {
   real smoothing;
   IdefixArray3D<FlagShock> flags;
   IdefixArray4D<real> Vc;
-  #if GEOMETRY == CARTESIAN
-    IdefixArray1D<real> dx1, dx2, dx3;
-  #else
-    IdefixArray3D<real> Ax1,Ax2,Ax3, dV;
-  #endif
+  IdefixArray1D<real> dx1, dx2, dx3;
+  IdefixArray3D<real> Ax1,Ax2,Ax3, dV;
 
   EquationOfState eos;
 
@@ -84,24 +85,31 @@ struct ShockFlattening_FindShockFunctor {
   // Functor Operator
   //*****************************************************************
   KOKKOS_INLINE_FUNCTION void operator() (const int k, const int j,  const int i) const {
+    const int ndim = physics.ndim;
+    const Geometry geometry = physics.geometry;
     flags(k,j,i) = FlagShock::None;
-    #if GEOMETRY == CARTESIAN
-      real divV = D_EXPAND(   (Vc(VX1,k,j,i+1) - Vc(VX1,k,j,i-1))/(2*dx1(i)) ,
-                            + (Vc(VX2,k,j+1,i) - Vc(VX2,k,j-1,i))/(2*dx2(j)) ,
-                            + (Vc(VX3,k+1,j,i) - Vc(VX3,k-1,j,i))/(2*dx3(k)) );
-    #else
-      real divV = D_EXPAND(   (Vc(VX1,k,j,i+1) + Vc(VX1,k,j,i))*Ax1(k,j,i+1) -
-                              (Vc(VX1,k,j,i-1) + Vc(VX1,k,j,i))*Ax1(k,j,i)     ,
-                            + (Vc(VX2,k,j+1,i) + Vc(VX2,k,j,i))*Ax2(k,j+1,i) -
-                              (Vc(VX2,k,j-1,i) + Vc(VX2,k,j,i))*Ax2(k,j,i)     ,
-                            + (Vc(VX3,k+1,j,i) + Vc(VX3,k,j,i))*Ax3(k+1,j,i) -
-                              (Vc(VX3,k-1,j,i) + Vc(VX3,k,j,i))*Ax3(k,j,i)     );
+    real divV;
+    if(geometry == Geometry::Cartesian) {
+      divV = (Vc(VX1,k,j,i+1) - Vc(VX1,k,j,i-1))/(2*dx1(i));
+      if(ndim >= 2) {
+        divV += (Vc(VX2,k,j+1,i) - Vc(VX2,k,j-1,i))/(2*dx2(j));
+      }
+      if(ndim == 3) {
+        divV += (Vc(VX3,k+1,j,i) - Vc(VX3,k-1,j,i))/(2*dx3(k));
+      }
+    } else {
+      divV = (Vc(VX1,k,j,i+1) + Vc(VX1,k,j,i))*Ax1(k,j,i+1) -
+                  (Vc(VX1,k,j,i-1) + Vc(VX1,k,j,i))*Ax1(k,j,i);
+      if(ndim>=2) divV += (Vc(VX2,k,j+1,i) + Vc(VX2,k,j,i))*Ax2(k,j+1,i) -
+                          (Vc(VX2,k,j-1,i) + Vc(VX2,k,j,i))*Ax2(k,j,i);
+      if(ndim==3) divV += (Vc(VX3,k+1,j,i) + Vc(VX3,k,j,i))*Ax3(k+1,j,i) -
+                          (Vc(VX3,k-1,j,i) + Vc(VX3,k,j,i))*Ax3(k,j,i);
       divV = 0.5*divV/dV(k,j,i);
-    #endif
+    }
 
     if(divV<ZERO_F) {
       [[maybe_unused]] real pmin, gradP;
-      if constexpr(Phys::isothermal) {
+      if(physics.isothermal) {
         real cs = eos.GetWaveSpeed(k,j,i);
         pmin = Vc(RHO,k,j,i)*cs*cs;
         cs = eos.GetWaveSpeed(k,j,i+1);
@@ -113,7 +121,7 @@ struct ShockFlattening_FindShockFunctor {
         pmin = FMIN(pmin,pR);
 
         gradP = FABS(pR - pL);
-        #if DIMENSIONS >= 2
+        if(ndim >= 2) {
           cs = eos.GetWaveSpeed(k,j+1,i);
           pR = Vc(RHO,k,j+1,i)*cs*cs;
           cs = eos.GetWaveSpeed(k,j-1,i);
@@ -123,8 +131,8 @@ struct ShockFlattening_FindShockFunctor {
           pmin = FMIN(pmin,pR);
 
           gradP += FABS(pR - pL);
-        #endif
-        #if DIMENSIONS == 3
+        }
+        if(ndim == 3) {
           cs = eos.GetWaveSpeed(k+1,j,i);
           pR = Vc(RHO,k+1,j,i)*cs*cs;
           cs = eos.GetWaveSpeed(k-1,j,i);
@@ -134,39 +142,39 @@ struct ShockFlattening_FindShockFunctor {
           pmin = FMIN(pmin,pR);
 
           gradP += FABS(pR - pL);
-        #endif
-      } else if constexpr(Phys::pressure) {
+        }
+      } else if(physics.haveEnergy) {
         pmin = Vc(PRS,k,j,i);
         pmin = FMIN(pmin,Vc(PRS,k,j,i+1));
         pmin = FMIN(pmin,Vc(PRS,k,j,i-1));
         gradP = FABS(Vc(PRS,k,j,i+1) - Vc(PRS,k,j,i-1));
-        #if DIMENSIONS >= 2
+        if(ndim >= 2) {
           pmin = FMIN(pmin,Vc(PRS,k,j+1,i));
           pmin = FMIN(pmin,Vc(PRS,k,j-1,i));
           gradP += FABS(Vc(PRS,k,j+1,i) - Vc(PRS,k,j-1,i));
-        #endif
-        #if DIMENSIONS == 3
+        }
+        if(ndim == 3) {
           pmin = FMIN(pmin,Vc(PRS,k+1,j,i));
           pmin = FMIN(pmin,Vc(PRS,k-1,j,i));
           gradP += FABS(Vc(PRS,k+1,j,i) - Vc(PRS,k-1,j,i));
-        #endif
-      } else if constexpr(Phys::radiation) {
+        }
+      } else if(physics.radiation) {
         pmin = Vc(ER,k,j,i);
         pmin = FMIN(pmin,Vc(ER,k,j,i+1));
         pmin = FMIN(pmin,Vc(ER,k,j,i-1));
         gradP = FABS(Vc(ER,k,j,i+1) - Vc(ER,k,j,i-1));
-        #if DIMENSIONS >= 2
+        if(ndim >= 2) {
           pmin = FMIN(pmin,Vc(ER,k,j+1,i));
           pmin = FMIN(pmin,Vc(ER,k,j-1,i));
           gradP += FABS(Vc(ER,k,j+1,i) - Vc(ER,k,j-1,i));
-        #endif
-        #if DIMENSIONS == 3
+        }
+        if(ndim == 3) {
           pmin = FMIN(pmin,Vc(ER,k+1,j,i));
           pmin = FMIN(pmin,Vc(ER,k-1,j,i));
           gradP += FABS(Vc(ER,k+1,j,i) - Vc(ER,k-1,j,i));
-        #endif
+        }
       }
-      if constexpr(Phys::pressure || Phys::isothermal || Phys::radiation) {
+      if(physics.haveEnergy || physics.isothermal || physics.radiation) {
         if(gradP > smoothing*pmin) {
           flags(k,j,i) = FlagShock::Shock;
         }
@@ -178,6 +186,7 @@ struct ShockFlattening_FindShockFunctor {
 
 template<typename Phys>
 ShockFlattening<Phys>::ShockFlattening(Fluid<Phys> *h, real smoothing) {
+  physics = h->physics;
   hydro = h;
   flagArray = IdefixArray3D<FlagShock>("flagArray",h->data->np_tot[KDIR],
                                               h->data->np_tot[JDIR],
@@ -194,10 +203,11 @@ void ShockFlattening<Phys>::FindShock() {
 
   auto beg = hydro->data->beg;
   auto end = hydro->data->end;
+  const int ndim = physics.ndim;
   idefix_for("findshocks",
-             beg[KDIR]-KOFFSET, end[KDIR]+KOFFSET,
-             beg[JDIR]-JOFFSET, end[JDIR]+JOFFSET,
-             beg[IDIR]-IOFFSET, end[IDIR]+IOFFSET,
+             beg[KDIR]-dirOffset(KDIR,ndim), end[KDIR]+dirOffset(KDIR,ndim),
+             beg[JDIR]-dirOffset(JDIR,ndim), end[JDIR]+dirOffset(JDIR,ndim),
+             beg[IDIR]-dirOffset(IDIR,ndim), end[IDIR]+dirOffset(IDIR,ndim),
              func);
 
   if (haveUserShockFlag) {

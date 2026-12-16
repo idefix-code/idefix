@@ -18,6 +18,7 @@
 #include <string>
 
 #include "idefix.hpp"
+#include "physics.hpp"
 #include "input.hpp"
 #include "grid.hpp"
 #include "fluid_defs.hpp"
@@ -32,6 +33,8 @@ using ViscousDiffusivityFunc = void (*) (DataBlock &, const real t,
                                          IdefixArray3D<real> &, IdefixArray3D<real> &);
 
 class Viscosity {
+  Physics physics;  ///< runtime physics config
+
  public:
   template <typename Phys>
   Viscosity(Input &, Grid &, Fluid<Phys> *);
@@ -76,6 +79,7 @@ Viscosity::Viscosity(Input &input, Grid &grid, Fluid<Phys> *hydroin):
                       Vc(hydroin->Vc),
                       dMax(hydroin->dMax),
                       status(hydroin->viscosityStatus) {
+  physics = hydroin->physics;
   idfx::pushRegion("Viscosity::Viscosity");
   // Save the parent hydro object
   this->data = hydroin->data;

@@ -48,9 +48,9 @@ void Setup::InitFlow(DataBlock &data) {
 
                 d.Vc(RHO,k,j,i) = (d.x[IDIR](i)>HALF_F) ? 0.125 : 1.0;
                 d.Vc(VX1,k,j,i) = ZERO_F;
-#if HAVE_ENERGY
+if(d.physics.haveEnergy) {
                 d.Vc(PRS,k,j,i) = (d.x[IDIR](i)>HALF_F) ? 0.1 : 1.0;
-#endif
+}
 
             }
         }

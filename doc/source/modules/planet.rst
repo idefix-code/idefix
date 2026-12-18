@@ -69,18 +69,21 @@ Parameters specific to each planet (each entry is followed by a list of values f
 .. note::
   Note that ``integrator=analytical`` is incompatible with ``feelDisk=true``, ``feelPlanet=true``, ``initialEccentricity!=0``, ``initialInclination!=0``.
 
-``smoothing`` takes 3 values. The first one gives the shape of the planet potential. The last two values (noted here ``a`` and ``b``) give the expression of the smoothing length, of the form :math:`\epsilon=ax_1^b`. In planet-disk interaction modeling, we usually choose ``a = aspect_ratio*thickness_smoothing`` and ``b = flaring_index``, with ``thickness_smoothing = 0.6`` typically in 2D (see, e.g., Masset & Benitez-Llambay, ApJ 817, 19 (2016)).
+``smoothing`` takes 3 values. The first one gives the shape of the planet potential. The last two values (noted here ``a`` and ``b``) give the expression of the smoothing length. This is of the form :math:`\epsilon=ar_\text{p}^{1+b}`, where :math:`r_\text{p}` is the planet's distance from the origin. In planet-disk interaction modeling, we usually choose ``a = aspect_ratio*thickness_smoothing`` and ``b = flaring_index``, with ``thickness_smoothing = 0.6`` typically in 2D (see, e.g., Masset & Benitez-Llambay, ApJ 817, 19 (2016)).
 
 * A ``plummer`` potential has the form:
-.. math::
+
+  .. math::
     \Phi_\mathrm{p}=\displaystyle-\frac{\mathrm{planetToPrimary}}{\sqrt{D_\mathrm{p}^2+\epsilon^2}}
-in cartesian coordinates :math:`(x,y,z)`, for a planet located at :math:`(x_\mathrm{p},y_\mathrm{p},z_\mathrm{p})` and with :math:`D_\mathrm{p}=\sqrt{(x-x_\mathrm{p})^2+(y-y_\mathrm{p})^2+(z-z_\mathrm{p})^2}`.
+
+  in cartesian coordinates :math:`(x,y,z)`, for a planet located at :math:`(x_\mathrm{p},y_\mathrm{p},z_\mathrm{p})` and with :math:`D_\mathrm{p}=\sqrt{(x-x_\mathrm{p})^2+(y-y_\mathrm{p})^2+(z-z_\mathrm{p})^2}`.
 
 * A ``polynomial`` potential has the form:
-.. math::
+
+  .. math::
     \Phi_\mathrm{p}=\left\{
         \begin{array}{ll}
-        \displaystyle-\mathrm{planetToPrimary}(\frac{D_\mathrm{p}}{\epsilon}^4 - 2\frac{D_\mathrm{p}}{\epsilon}^3 + 2\frac{D_\mathrm{p}}{\epsilon}) & \mbox{if}~D_\mathrm{p}<\epsilon \\
+        \displaystyle-\frac{\mathrm{planetToPrimary}}{D_\mathrm{p}}\left(\left(\frac{D_\mathrm{p}}{\epsilon}\right)^4 - 2\left(\frac{D_\mathrm{p}}{\epsilon}\right)^3 + 2\left(\frac{D_\mathrm{p}}{\epsilon}\right)\right) & \mbox{if}~D_\mathrm{p}<\epsilon \\
         \displaystyle-\frac{\mathrm{planetToPrimary}}{D_\mathrm{p}} & \mbox{else}
         \end{array}
         \right.
